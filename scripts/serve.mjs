@@ -7,7 +7,7 @@ import path from 'node:path';
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const port = +process.env.PORT || 8080;
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css',
-  '.json': 'application/json', '.geojson': 'application/geo+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.pmtiles': 'application/octet-stream' };
+  '.json': 'application/json', '.gz': 'application/gzip', '.geojson': 'application/geo+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.pmtiles': 'application/octet-stream' };
 
 http.createServer((req, res) => {
   let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);

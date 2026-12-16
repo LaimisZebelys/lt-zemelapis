@@ -22,7 +22,8 @@ Atsidaryk http://localhost:8080. Failo tiesiog atidaryti dvigubu paspaudimu nega
 | Reljefas | aukščiai spalvomis (0–300 m gradientas), šešėliavimas, 3D reljefas |
 | Ribos | apskritys (10), savivaldybės (60), seniūnijos (544); užvedus pele rodomas pavadinimas, paspaudus – kortelė |
 | Oficialios ribos | Registrų centro ribos, kasdien atnaujinamos (raudona punktyrinė linija) |
-| Statistika | choropletas pagal pasirinktą lygį ir rodiklį: gyventojai, tankis, plotas; 5 didžiausių sąrašas |
+| Statistika | choropletas pagal pasirinktą lygį ir rodiklį; 5 didžiausių sąrašas |
+| Visi VDA rodikliai | 1 219 rodiklių su skaidiniu pagal savivaldybes, apskritis, seniūnijas ar regionus: paieška, temos, skaidinio (lytis, amžius ir kt.) ir laikotarpio pasirinkimas |
 | Braižymas | taškas, linija, poligonas, stačiakampis, apskritimas, laisva ranka, koregavimas; išsaugoma naršyklėje |
 | Matavimai | plotas, perimetras, ilgis, apytikslis gyventojų skaičius poligone |
 | Koordinatės | WGS84 ir LKS94 (EPSG:3346); kai įjungtas 3D režimas – ir aukštis |
@@ -36,8 +37,19 @@ Atsidaryk http://localhost:8080. Failo tiesiog atidaryti dvigubu paspaudimu nega
 - `data/apskritys.json`, `savivaldybes.json`, `seniunijos.json` – OpenStreetMap ribos (ODbL), paimtos iš [seporaitis/lt-geojson](https://github.com/seporaitis/lt-geojson) (2019 m. eksportas) ir supaprastintos su mapshaper. Jos naudojamos spaudimui, statistikai ir koregavimui.
 - Gyventojai 2024-01-01 – Valstybės duomenų agentūros rodiklis „Nuolatinių gyventojų skaičius metų pradžioje“ (per Vikipedijos lentelę). Suma 2 886 515 sutampa su oficialiu šalies skaičiumi.
 - Apskričių gyventojai – jų savivaldybių suma. Seniūnijų ir nubraižytų poligonų gyventojai – įvertis pagal savivaldybės gyventojų tankį (tolygaus pasiskirstymo prielaida).
+- Visi VDA rodikliai – [Lietuvos duomenų portalo API](https://guides.dataportal.gov.lt/lt/docs/api) (Valstybės duomenų agentūra, CC BY 4.0). Paruošti failai guli `data/stat/`: `catalog.json.gz` (sąrašas) ir `t/<lentelė>.json.gz` (vieno rodiklio duomenys, įkeliami tik jį pasirinkus). Savivaldybės ir apskritys susiejamos pagal pavadinimą, seniūnijos – pagal savivaldybę ir pavadinimą.
 - Oficialios ribos – [govlt/national-boundaries](https://github.com/govlt/national-boundaries), Registrų centro duomenys, CC BY 4.0.
 - Aukščiai – AWS Terrain Tiles (Terrarium), apie 30 m tikslumo Lietuvoje. Vėliau planuojama naudoti LiDAR DEM.
+
+### Rodiklių atnaujinimas
+
+```
+python3 scripts/stat-update.py
+```
+
+Skriptas pats suranda visas VDA lenteles su teritoriniu skaidiniu, parsisiunčia jas ir perrašo `data/stat/`. Užtrunka apie valandą ir reikia kelių GB laikinos vietos (`.stat-cache/`). API nesiunčia CORS antraščių, todėl svetainė naršyklėje jo tiesiogiai kviesti negali – dėl to duomenys paruošiami iš anksto.
+
+Neįtraukta 12 labai didelių lentelių (eksportas pagal prekę ir šalį partnerę, turistai ir nakvynės pagal šalį): suspaustos jos užima 8–55 MB ir naršyklei per sunkios. Ribą keičia `--max-kb`.
 
 ### Sklypų įjungimas
 
@@ -53,10 +65,12 @@ Internete failą reikia talpinti ten, kur veikia Range užklausos ir CORS (pvz. 
 index.html             puslapis
 src/config.js          visi šaltiniai ir rodikliai (čia pridėsi naujus)
 src/app.js             žemėlapio logika
+src/stat-catalog.js    visų VDA rodiklių meniu
+scripts/stat-update.py rodiklių atnaujinimas iš API
 src/terrain-export.js  3D / aukščių eksportas
 src/lks94.js           WGS84 → LKS94
 src/style.css          išvaizda
-data/                  ribos (GeoJSON)
+data/                  ribos (GeoJSON), data/stat/ – rodikliai
 vendor/                MapLibre GL 5.24, Terra Draw 1.40, Turf 7.4, PMTiles 4.5
 scripts/serve.mjs      vietinis serveris
 ```
@@ -69,7 +83,7 @@ scripts/serve.mjs      vietinis serveris
 
 ## Kiti žingsniai
 
-1. OSP API (`osp-rs.stat.gov.lt/rest_json/data/{kodas}`) – rodiklių katalogas ir automatinis atnaujinimas (gimstamumas, mirtingumas, migracija, atlyginimai, nedarbas).
+1. Automatinis rodiklių atnaujinimas (GitHub Actions kartą per savaitę), didžiųjų lentelių skaidymas.
 2. Geoportal.lt WMS: ORT10LT ortofoto, inžineriniai tinklai, Regia sluoksniai su patogia legenda ir iššokančia lentele.
 3. Gruntai ir naudingosios iškasenos (LGT), žemės naudojimas (CORINE).
 4. Rinkimai (VRK), valdžia (merai, seniūnai), biudžetai.

@@ -100,14 +100,25 @@ async function init() {
   $$('#baseSeg button').forEach(x => x.classList.toggle('on', x.dataset.base === b0));
   themeLines(b0);
   syncAdminVisibility();
+  initCatalog();
   fillIndicators();
 }
 
 function computeProps() {
+  const K = StatCatalog.keys;
   for (const lvl of ORDER) for (const f of data[lvl].features) {
     const p = f.properties;
     p.plotas_km2 = +(turf.area(f) / 1e6).toFixed(2);
     if (lvl === 'savivaldybes') { p.gyventojai = p.gyventojai_2024; p.tankis = p.gyventojai ? +(p.gyventojai / p.plotas_km2).toFixed(1) : null; }
+    // raktas statistikos katalogo reikšmėms susieti
+    if (lvl === 'apskritys') p._k = K.norm(p.name);
+    if (lvl === 'savivaldybes') p._k = K.savKey(p.name);
+  }
+  // seniūnijų pavadinimai kartojasi (pvz. Senamiesčio), todėl raktas – savivaldybė + seniūnija
+  for (const f of data.seniunijos.features) {
+    if (f.properties._k) continue;
+    const m = parentOf(f, 'savivaldybes');
+    f.properties._k = (m ? K.savKey(m.properties.name) : '') + '|' + K.senKey(f.properties.name);
   }
   // apskričių gyventojai = savivaldybių suma
   for (const a of data.apskritys.features) {
@@ -121,16 +132,47 @@ function computeProps() {
 }
 
 // ---------- statistika ----------
+let catInd = null, catalog = null; // pasirinktas rodiklis iš viso VDA katalogo
+const activeInd = () => catInd || C.indicators.find(i => i.id === $('#statInd').value);
+
+function initCatalog() {
+  catalog = StatCatalog({
+    root: $('#statCatalog'), base: C.statBase || 'data/stat/',
+    getLevel: () => $('#statLevel').value,
+    onChange: ind => {
+      catInd = ind ? { ...ind, prop: '_sc' } : null;
+      if (ind) $('#statInd').value = '';
+      applyStats();
+    }
+  });
+  catalog.ready.then(c => { if (c) $('#statCatN').textContent = c.n.toLocaleString('lt-LT'); });
+}
+
 function fillIndicators() {
   const lvl = $('#statLevel').value, sel = $('#statInd'), cur = sel.value;
   sel.innerHTML = '<option value="">— nerodyti —</option>' + C.indicators.filter(i => i.levels.includes(lvl))
     .map(i => `<option value="${esc(i.id)}">${esc(i.label)}</option>`).join('');
   if ([...sel.options].some(o => o.value === cur)) sel.value = cur;
-  applyStats();
+  if (catalog) catalog.levelChanged(); // perskaičiuoja katalogo rodiklį naujam lygiui (iškviečia applyStats)
+  if (!catInd) applyStats();
+}
+
+// katalogo reikšmes surašo į pasirinkto lygio objektų savybę _sc
+function writeCatalogValues(lvl) {
+  for (const l of ORDER) for (const f of data[l].features) delete f.properties._sc;
+  if (!catInd) return;
+  for (const f of data[lvl].features) {
+    const p = f.properties;
+    const key = catInd.regMode ? (p.name === 'Vilniaus apskritis' ? 'LT01' : 'LT02') : p._k;
+    const v = catInd.values.get(key);
+    if (v != null) p._sc = v;
+  }
+  map.getSource(lvl)?.setData(data[lvl]);
 }
 
 function applyStats() {
-  const lvl = $('#statLevel').value, ind = C.indicators.find(i => i.id === $('#statInd').value);
+  const lvl = $('#statLevel').value, ind = activeInd();
+  writeCatalogValues(lvl);
   for (const l of ORDER) map.setPaintProperty(l + '-fill', 'fill-color', 'rgba(0,0,0,0)');
   const leg = $('#statLegend'), top = $('#statTop');
   if (!ind) { leg.hidden = top.hidden = true; return; }
@@ -143,9 +185,16 @@ function applyStats() {
   map.setPaintProperty(lvl + '-fill', 'fill-color', ['case', ['==', ['typeof', ['get', ind.prop]], 'number'], expr, 'rgba(0,0,0,0)']);
   leg.hidden = false;
   $('#statTitle').textContent = ind.label;
+  $('#statSub').textContent = [ind.sub, ind.period].filter(Boolean).join(' · ');
+  $('#statSub').hidden = !$('#statSub').textContent;
+  if (!vals.length) {
+    $('#statMin').textContent = $('#statMax').textContent = '';
+    $('#statSrc').textContent = 'Šiam lygiui ir pasirinkimui duomenų nėra.';
+    top.hidden = true; return;
+  }
   $('#statMin').textContent = fmt(vals[0], 1) + ' ' + ind.unit;
   $('#statMax').textContent = fmt(vals[vals.length - 1], 1) + ' ' + ind.unit;
-  $('#statSrc').textContent = 'Šaltinis: ' + ind.source + '. Spalvos – pagal kvartilius.';
+  $('#statSrc').textContent = (ind.lt != null ? `Lietuva: ${fmt(ind.lt, 1)} ${ind.unit}. ` : '') + 'Šaltinis: ' + ind.source + '. Spalvos – pagal kvartilius.';
   const best = [...data[lvl].features].filter(f => f.properties[ind.prop] != null)
     .sort((a, b) => b.properties[ind.prop] - a.properties[ind.prop]).slice(0, 5);
   const mx = best[0]?.properties[ind.prop] || 1;
@@ -235,6 +284,9 @@ function adminCard(lvl, f, lngLat) {
   let parent = '';
   if (lvl === 'seniunijos') { const m = parentOf(f, 'savivaldybes'); if (m) parent = m.properties.name; }
   if (lvl === 'savivaldybes') { const a = parentOf(f, 'apskritys'); if (a) parent = a.properties.name; }
+  const ind = activeInd();
+  const statRow = ind && $('#statLevel').value === lvl && p[ind.prop] != null
+    ? row(ind.label + (ind.period ? ` (${ind.period})` : ''), fmt(p[ind.prop], 1) + ' ' + esc(ind.unit)) : '';
   let pop = '';
   if (p.gyventojai) pop = row('Gyventojai (2024)', fmt(p.gyventojai)) + row('Tankis', fmt(p.tankis, 1) + ' gyv./km²');
   else { const est = populationIn(f); if (est.sum) pop = row('Gyventojai ≈', fmt(Math.round(est.sum / 10) * 10) + ' <small>(pagal savivaldybės tankį)</small>'); }
@@ -242,7 +294,7 @@ function adminCard(lvl, f, lngLat) {
   showCard(`
     <p class="eyebrow">${esc(LEVELS[lvl].label)}${parent ? ' · ' + esc(parent) : ''}</p>
     <h3>${esc(p.name)}</h3>
-    ${row('Plotas', fmt(p.plotas_km2, 2) + ' km²')}${pop}
+    ${row('Plotas', fmt(p.plotas_km2, 2) + ' km²')}${pop}${statRow}
     ${pointRows(lngLat)}
     ${edited ? '<p class="note">Šios ribos geometrija pakeista tavo naršyklėje.</p>' : ''}
     <div class="btnrow">
@@ -437,7 +489,7 @@ function bindUI() {
   $('#lyr-parcels').onchange = e => toggleParcels(e.target.checked);
   map.on('zoomend', () => { if ($('#lyr-parcels').checked) toggleParcels(true); });
   $('#statLevel').onchange = fillIndicators;
-  $('#statInd').onchange = applyStats;
+  $('#statInd').onchange = () => { if (catInd && $('#statInd').value) catalog.back(); else applyStats(); };
 
   $('#toolbar').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setTool(b.dataset.tool); });
   $('#drawBtn').onclick = e => { e.stopPropagation(); openDraw(!drawOpen); };
@@ -514,7 +566,7 @@ function bindUI() {
     hovered = { source: hit.source, id: hit.id };
     map.setFeatureState(hovered, { hover: true });
     map.getCanvas().style.cursor = 'pointer';
-    const ind = C.indicators.find(i => i.id === $('#statInd').value);
+    const ind = activeInd();
     const val = ind && $('#statLevel').value === hit.source && hit.properties[ind.prop] != null ? ` · ${fmt(hit.properties[ind.prop], 1)} ${ind.unit}` : '';
     tip.textContent = hit.properties.name + val;
     tip.style.transform = `translate(${e.point.x + 14}px, ${e.point.y + 14}px)`;

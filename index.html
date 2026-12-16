@@ -53,9 +53,9 @@
       </div>
     </div>
 
-    <div class="menu-item">
+    <div class="menu-item" id="statMenu">
       <button class="menu-btn" aria-expanded="false">Statistika</button>
-      <div class="drop">
+      <div class="drop wide">
         <h2>Statistika žemėlapyje</h2>
         <div class="field">
           <label for="statLevel">Lygis</label>
@@ -66,9 +66,11 @@
           </select>
         </div>
         <div class="field">
-          <label for="statInd">Rodiklis</label>
+          <label for="statInd">Pagrindiniai</label>
           <select id="statInd"></select>
         </div>
+        <h2 class="sub">Visi VDA rodikliai <small class="muted" id="statCatN"></small></h2>
+        <div id="statCatalog" class="sc"></div>
         <ol id="statTop" class="toplist" hidden></ol>
       </div>
     </div>
@@ -79,7 +81,6 @@
         <h2>Netrukus</h2>
         <ul class="soon">
           <li>Inžineriniai tinklai (Regia, Geoportal.lt)</li>
-          <li>Visi OSP rodikliai: gimstamumas, migracija, atlyginimai</li>
           <li>Gruntai, naudingosios iškasenos, žemės naudojimas</li>
           <li>Rinkimų rezultatai ir prognozės</li>
           <li>Valdžia ir finansai: merai, seniūnai, biudžetai</li>
@@ -132,6 +133,7 @@
   <div id="legends">
     <div id="statLegend" class="legend" hidden>
       <b id="statTitle"></b>
+      <p class="src" id="statSub" hidden></p>
       <div class="ramp stat"></div>
       <div class="ticks"><span id="statMin"></span><span id="statMax"></span></div>
       <p class="src" id="statSrc"></p>
@@ -158,6 +160,7 @@
 <script src="data/seniunijos.js"></script>
 <script src="src/lks94.js"></script>
 <script src="src/terrain-export.js"></script>
+<script src="src/stat-catalog.js"></script>
 <script src="src/app.js"></script>
 </body>
 </html>
