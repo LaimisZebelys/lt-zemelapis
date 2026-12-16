@@ -41,6 +41,7 @@ const map = new maplibregl.Map({
   center: C.center, zoom: C.zoom, maxPitch: 80, hash: true,
   attributionControl: { compact: true }
 });
+window.ltMap = map; // derinimui naršyklės konsolėje
 map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
 map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
 
