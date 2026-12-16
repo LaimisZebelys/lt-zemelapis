@@ -1,0 +1,468 @@
+{
+const C = window.CONFIG;
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const fmt = (n, d = 0) => (n == null || isNaN(n)) ? '—' : Number(n).toLocaleString('lt-LT', { maximumFractionDigits: d });
+const ls = {
+  get(k, def) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch { return def; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+function download(name, content, type) {
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  const a = Object.assign(document.createElement('a'), { href: url, download: name });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+function fmtArea(m2) {
+  if (m2 >= 1e6) return fmt(m2 / 1e6, 2) + ' km²';
+  if (m2 >= 1e4) return fmt(m2 / 1e4, 2) + ' ha';
+  return fmt(m2, 0) + ' m²';
+}
+const fmtLen = m => m >= 1000 ? fmt(m / 1000, 2) + ' km' : fmt(m, 1) + ' m';
+
+const LEVELS = {
+  seniunijos:   { file: 'data/seniunijos.json',   label: 'Seniūnija',   line: '#6b6f80', width: 0.7 },
+  savivaldybes: { file: 'data/savivaldybes.json', label: 'Savivaldybė', line: '#14110f', width: 1.3 },
+  apskritys:    { file: 'data/apskritys.json',    label: 'Apskritis',   line: '#1d2bd8', width: 2.4 }
+};
+const ORDER = ['seniunijos', 'savivaldybes', 'apskritys']; // nuo smulkiausio
+const RAMP = ['#eef0ff', '#b9c0fb', '#7c87f2', '#3c48e0', '#141c8f'];
+const data = {}, originals = {};
+let overrides = ls.get('ltz-overrides', {});
+
+// ---------- žemėlapis ----------
+const pm = new pmtiles.Protocol();
+maplibregl.addProtocol('pmtiles', pm.tile);
+
+const map = new maplibregl.Map({
+  container: 'map',
+  style: { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#e9e6df' } }] },
+  center: C.center, zoom: C.zoom, maxPitch: 80, hash: true,
+  attributionControl: { compact: true }
+});
+map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
+map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
+
+map.on('load', () => init().catch(e => { $('#coords').textContent = 'Klaida: ' + e.message; console.error(e); }));
+async function init() {
+  // pagrindai
+  for (const [id, b] of Object.entries(C.basemaps)) {
+    map.addSource('base-' + id, { type: 'raster', tiles: b.tiles, tileSize: 256, maxzoom: b.maxzoom, attribution: b.attribution });
+    map.addLayer({ id: 'base-' + id, type: 'raster', source: 'base-' + id, layout: { visibility: id === 'osm' ? 'visible' : 'none' } });
+  }
+  // reljefas
+  const dem = { type: 'raster-dem', tiles: C.dem.tiles, tileSize: 256, maxzoom: C.dem.maxzoom, encoding: C.dem.encoding, attribution: C.dem.attribution };
+  map.addSource('dem', dem);
+  map.addSource('dem-terrain', { ...dem });
+  map.addLayer({
+    id: 'relief', type: 'color-relief', source: 'dem', layout: { visibility: 'none' },
+    paint: {
+      'color-relief-opacity': 0.72,
+      'color-relief-color': ['interpolate', ['linear'], ['elevation'],
+        -5, '#4f8fc0', 0, '#2f7d4f', 40, '#6aa84f', 80, '#b8cf6b', 120, '#ecdf8c', 160, '#e0b264', 200, '#c47c43', 250, '#8f4f34', 300, '#6b3b2e']
+    }
+  });
+  map.addLayer({ id: 'hillshade', type: 'hillshade', source: 'dem', layout: { visibility: 'none' },
+    paint: { 'hillshade-exaggeration': 0.6, 'hillshade-shadow-color': '#3b3430' } });
+
+  // administracinės ribos
+  await Promise.all(ORDER.map(async lvl => {
+    const fc = window.LT_DATA?.[lvl] || await (await fetch(LEVELS[lvl].file)).json();
+    fc.features.forEach((f, i) => { f.id = i; originals[lvl + '|' + f.properties.name] = f.geometry; });
+    for (const [name, g] of Object.entries(overrides[lvl] || {})) {
+      const f = fc.features.find(x => x.properties.name === name);
+      if (f) f.geometry = g;
+    }
+    data[lvl] = fc;
+  }));
+  computeProps();
+
+  for (const lvl of ORDER) {
+    map.addSource(lvl, { type: 'geojson', data: data[lvl] });
+    map.addLayer({ id: lvl + '-fill', type: 'fill', source: lvl, layout: { visibility: 'none' },
+      paint: { 'fill-color': 'rgba(0,0,0,0)', 'fill-opacity': ['case', ['boolean', ['feature-state', 'hover'], false], 0.9, 0.72] } });
+  }
+  for (const lvl of ORDER) {
+    const L = LEVELS[lvl];
+    map.addLayer({ id: lvl + '-line', type: 'line', source: lvl, layout: { visibility: 'none', 'line-join': 'round' },
+      paint: { 'line-color': L.line, 'line-width': ['interpolate', ['linear'], ['zoom'], 6, L.width, 12, L.width * 2], 'line-opacity': 0.85 } });
+  }
+  // oficialios RC ribos (vektorinės plytelės)
+  // pažymėtas objektas
+  map.addSource('sel', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+  map.addLayer({ id: 'sel-line', type: 'line', source: 'sel', paint: { 'line-color': '#ff6a00', 'line-width': 3.5 } });
+
+  initDraw();
+  bindUI();
+  syncAdminVisibility();
+  fillIndicators();
+}
+
+function computeProps() {
+  for (const lvl of ORDER) for (const f of data[lvl].features) {
+    const p = f.properties;
+    p.plotas_km2 = +(turf.area(f) / 1e6).toFixed(2);
+    if (lvl === 'savivaldybes') { p.gyventojai = p.gyventojai_2024; p.tankis = p.gyventojai ? +(p.gyventojai / p.plotas_km2).toFixed(1) : null; }
+  }
+  // apskričių gyventojai = savivaldybių suma
+  for (const a of data.apskritys.features) {
+    let sum = 0;
+    for (const m of data.savivaldybes.features) {
+      if (turf.booleanPointInPolygon(turf.pointOnFeature(m), a)) sum += m.properties.gyventojai || 0;
+    }
+    a.properties.gyventojai = sum || null;
+    a.properties.tankis = sum ? +(sum / a.properties.plotas_km2).toFixed(1) : null;
+  }
+}
+
+// ---------- statistika ----------
+function fillIndicators() {
+  const lvl = $('#statLevel').value, sel = $('#statInd'), cur = sel.value;
+  sel.innerHTML = '<option value="">— nerodyti —</option>' + C.indicators.filter(i => i.levels.includes(lvl))
+    .map(i => `<option value="${esc(i.id)}">${esc(i.label)}</option>`).join('');
+  if ([...sel.options].some(o => o.value === cur)) sel.value = cur;
+  applyStats();
+}
+
+function applyStats() {
+  const lvl = $('#statLevel').value, ind = C.indicators.find(i => i.id === $('#statInd').value);
+  for (const l of ORDER) map.setPaintProperty(l + '-fill', 'fill-color', 'rgba(0,0,0,0)');
+  const leg = $('#statLegend'), top = $('#statTop');
+  if (!ind) { leg.hidden = top.hidden = true; return; }
+  $('#lyr-' + lvl).checked = true; syncAdminVisibility();
+  const vals = data[lvl].features.map(f => f.properties[ind.prop]).filter(v => v != null).sort((a, b) => a - b);
+  const q = p => vals[Math.min(vals.length - 1, Math.floor(p * (vals.length - 1)))];
+  const stops = [];
+  [0, .25, .5, .75, 1].forEach((p, i) => { const v = q(p); if (!stops.length || v > stops[stops.length - 2]) stops.push(v, RAMP[i]); });
+  const expr = stops.length > 2 ? ['interpolate', ['linear'], ['get', ind.prop], ...stops] : RAMP[2];
+  map.setPaintProperty(lvl + '-fill', 'fill-color', ['case', ['==', ['typeof', ['get', ind.prop]], 'number'], expr, 'rgba(0,0,0,0)']);
+  leg.hidden = false;
+  $('#statMin').textContent = fmt(vals[0], 1) + ' ' + ind.unit;
+  $('#statMax').textContent = fmt(vals[vals.length - 1], 1) + ' ' + ind.unit;
+  $('#statSrc').textContent = 'Šaltinis: ' + ind.source + '. Spalvos – pagal kvartilius.';
+  const best = [...data[lvl].features].filter(f => f.properties[ind.prop] != null)
+    .sort((a, b) => b.properties[ind.prop] - a.properties[ind.prop]).slice(0, 5);
+  const mx = best[0]?.properties[ind.prop] || 1;
+  top.innerHTML = best.map(f => `<li><span>${esc(f.properties.name)}</span><b>${fmt(f.properties[ind.prop], 1)}</b><i style="width:${(f.properties[ind.prop] / mx * 100).toFixed(1)}%"></i></li>`).join('');
+  top.hidden = false;
+}
+
+// ---------- matomumas ----------
+function setVis(id, on) { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); }
+function syncAdminVisibility() {
+  for (const l of ORDER) { const on = $('#lyr-' + l).checked; setVis(l + '-line', on); setVis(l + '-fill', on); }
+  const off = $('#lyr-official').checked;
+  for (const [key, url] of Object.entries(C.official)) {
+    if (off && !map.getSource('off-' + key)) { // įkeliama tik įjungus
+      map.addSource('off-' + key, { type: 'vector', url: 'pmtiles://' + url, attribution: '© Registrų centras (CC BY 4.0)' });
+      map.addLayer({ id: 'off-' + key, type: 'line', source: 'off-' + key, 'source-layer': key,
+        paint: { 'line-color': '#c1121f', 'line-width': key === 'counties' ? 2 : key === 'municipalities' ? 1.3 : 0.6, 'line-dasharray': [3, 2] } }, 'sel-line');
+    }
+    setVis('off-' + key, off);
+  }
+}
+const visibleLevels = () => ORDER.filter(l => $('#lyr-' + l).checked);
+
+// ---------- sklypai ----------
+async function toggleParcels(on) {
+  const note = $('#parcelsNote');
+  if (on && !map.getSource('parcels')) {
+    try {
+      const r = await fetch(C.parcels, { headers: { Range: 'bytes=0-15' } });
+      if (!r.ok && r.status !== 206) throw 0;
+    } catch {
+      note.hidden = false;
+      note.textContent = 'Sklypų failas nerastas. Parsisiųsk parcels.pmtiles iš Registrų centro atvirų duomenų (nuoroda README faile) ir padėk į data/ aplanką.';
+      $('#lyr-parcels').checked = false; return;
+    }
+    map.addSource('parcels', { type: 'vector', url: 'pmtiles://' + new URL(C.parcels, location.href).href, attribution: '© Registrų centras (CC BY 4.0)' });
+    map.addLayer({ id: 'parcels-fill', type: 'fill', source: 'parcels', 'source-layer': 'parcels', minzoom: 14, paint: { 'fill-color': '#ff6a00', 'fill-opacity': 0.04 } }, 'sel-line');
+    map.addLayer({ id: 'parcels-line', type: 'line', source: 'parcels', 'source-layer': 'parcels', minzoom: 14, paint: { 'line-color': '#c1121f', 'line-width': 0.8 } }, 'sel-line');
+  }
+  note.hidden = !on || map.getZoom() >= 14;
+  if (on && map.getZoom() < 14) note.textContent = 'Priartink iki 14 lygio (kelių gatvių mastelio), kad matytum sklypus.';
+  setVis('parcels-fill', on); setVis('parcels-line', on);
+}
+
+// ---------- gyventojų įvertis poligonui ----------
+function populationIn(poly) {
+  const bb = turf.bbox(poly); let sum = 0; const parts = [];
+  for (const m of data.savivaldybes.features) {
+    const p = m.properties; if (!p.gyventojai) continue;
+    const mb = turf.bbox(m);
+    if (mb[0] > bb[2] || mb[2] < bb[0] || mb[1] > bb[3] || mb[3] < bb[1]) continue;
+    try {
+      const inter = turf.intersect(turf.featureCollection([poly, m]));
+      if (!inter) continue;
+      const share = turf.area(inter) / turf.area(m);
+      sum += share * p.gyventojai; parts.push({ name: p.name, share });
+    } catch {}
+  }
+  return { sum, parts: parts.sort((a, b) => b.share - a.share) };
+}
+const parentOf = (f, lvl) => data[lvl].features.find(x => turf.booleanPointInPolygon(turf.pointOnFeature(f), x));
+
+// ---------- kortelė ----------
+function showCard(html) { $('#cardBody').innerHTML = html; $('#card').hidden = false; }
+function hideCard() { $('#card').hidden = true; setSel(null); }
+function setSel(f) { map.getSource('sel')?.setData({ type: 'FeatureCollection', features: f ? [f] : [] }); }
+const row = (k, v) => `<div class="kv"><span>${esc(k)}</span><b>${v}</b></div>`;
+
+function pointRows(lngLat) {
+  const [E, N] = toLKS94(lngLat.lng, lngLat.lat);
+  let h = '';
+  if (map.getTerrain()) { const el = map.queryTerrainElevation(lngLat); if (el != null) h = row('Aukštis ≈', fmt(el / (map.getTerrain().exaggeration || 1), 0) + ' m'); }
+  return row('WGS84', `${lngLat.lat.toFixed(5)}, ${lngLat.lng.toFixed(5)}`) + row('LKS94 (E, N)', `${fmt(E, 1)}; ${fmt(N, 1)}`) + h;
+}
+
+let cardFeature = null;
+function adminCard(lvl, f, lngLat) {
+  cardFeature = { lvl, f };
+  setSel(f);
+  const p = f.properties;
+  let parent = '';
+  if (lvl === 'seniunijos') { const m = parentOf(f, 'savivaldybes'); if (m) parent = m.properties.name; }
+  if (lvl === 'savivaldybes') { const a = parentOf(f, 'apskritys'); if (a) parent = a.properties.name; }
+  let pop = '';
+  if (p.gyventojai) pop = row('Gyventojai (2024)', fmt(p.gyventojai)) + row('Tankis', fmt(p.tankis, 1) + ' gyv./km²');
+  else { const est = populationIn(f); if (est.sum) pop = row('Gyventojai ≈', fmt(Math.round(est.sum / 10) * 10) + ' <small>(pagal savivaldybės tankį)</small>'); }
+  const edited = overrides[lvl]?.[p.name];
+  showCard(`
+    <p class="eyebrow">${esc(LEVELS[lvl].label)}${parent ? ' · ' + esc(parent) : ''}</p>
+    <h3>${esc(p.name)}</h3>
+    ${row('Plotas', fmt(p.plotas_km2, 2) + ' km²')}${pop}
+    ${pointRows(lngLat)}
+    ${edited ? '<p class="note">Šios ribos geometrija pakeista tavo naršyklėje.</p>' : ''}
+    <div class="btnrow">
+      <button data-act="edit">Koreguoti ribą</button>
+      <button data-act="obj">3D reljefas (.obj)</button>
+      <button data-act="r16">Aukščių žemėlapis (.r16)</button>
+      ${edited ? '<button data-act="reset">Grąžinti originalą</button>' : ''}
+      <a class="btn" href="https://lt.wikipedia.org/wiki/${encodeURIComponent(p.name.replace(/ /g, '_'))}" target="_blank" rel="noopener">Vikipedija</a>
+    </div>
+    <p class="prog" id="prog"></p>`);
+}
+
+function parcelCard(f, lngLat) {
+  cardFeature = null; setSel(null);
+  const p = f.properties;
+  showCard(`<p class="eyebrow">Žemės sklypas</p><h3>${esc(p.cadastral_number || 'Sklypas')}</h3>
+    ${row('Plotas', esc(p.area_ha) + ' ha')}${row('Unikalus Nr.', esc(p.unique_number))}
+    ${row('Paskirties kodas', esc(p.purpose_id ?? '—'))}${row('Statuso kodas', esc(p.status_id ?? '—'))}
+    ${pointRows(lngLat)}
+    <p class="src">Šaltinis: Registrų centras, atviri duomenys (CC BY 4.0).</p>`);
+}
+
+function drawCard(id) {
+  const f = draw.getSnapshotFeature(id); if (!f) return;
+  cardFeature = { lvl: null, f }; setSel(null);
+  const g = f.geometry; let body = '';
+  if (g.type === 'Polygon') {
+    const est = populationIn(f);
+    body = row('Plotas', fmtArea(turf.area(f))) + row('Perimetras', fmtLen(turf.length(turf.polygonToLine(f)) * 1000))
+      + row('Gyventojai ≈', fmt(Math.round(est.sum / 10) * 10))
+      + (est.parts.length ? `<p class="src">Apima: ${est.parts.slice(0, 4).map(x => esc(x.name.replace(' savivaldybė', '')) + ' ' + fmt(x.share * 100, 1) + '%').join(', ')}${est.parts.length > 4 ? '…' : ''}. Įvertis pagal savivaldybių gyventojų tankį.</p>` : '');
+  } else if (g.type === 'LineString') {
+    body = row('Ilgis', fmtLen(turf.length(f) * 1000)) + row('Taškų', g.coordinates.length);
+  } else {
+    body = pointRows({ lng: g.coordinates[0], lat: g.coordinates[1] });
+  }
+  const label = { Polygon: 'Poligonas', LineString: 'Linija', Point: 'Taškas' }[g.type];
+  showCard(`<p class="eyebrow">Mano brėžinys</p><h3>${label}</h3>${body}
+    <div class="btnrow">
+      ${g.type === 'Polygon' ? '<button data-act="obj">3D reljefas (.obj)</button><button data-act="r16">Aukščių žemėlapis (.r16)</button>' : ''}
+      <button data-act="del" class="danger">Ištrinti</button>
+    </div><p class="prog" id="prog"></p>`);
+  cardFeature.drawId = id;
+}
+
+async function exportCurrent(kind) {
+  const f = cardFeature?.f; if (!f) return;
+  const prog = $('#prog');
+  prog.textContent = 'Renkami aukščių duomenys…';
+  try {
+    const res = await exportTerrain(f, { tiles: C.dem.tiles, onProgress: x => prog.textContent = `Renkami aukščių duomenys… ${Math.round(x * 100)}%` });
+    const base = (f.properties.name || 'reljefas').replace(/[^\p{L}\p{N} _-]/gu, '').trim().replace(/\s+/g, '_') || 'reljefas';
+    const i = res.info;
+    if (kind === 'obj') download(base + '.obj', res.obj, 'text/plain');
+    else download(`${base}_${i.cols}x${i.rows}.r16`, res.r16, 'application/octet-stream');
+    prog.textContent = `Paruošta: ${i.cols}×${i.rows} taškų, žingsnis ${fmt(i.step, 1)} m, aukščiai ${fmt(i.rawMin, 0)}–${fmt(i.rawMax, 0)} m.`;
+  } catch (e) { prog.textContent = 'Nepavyko: ' + e.message; }
+}
+
+// ---------- braižymas ----------
+let draw, tool = 'static', editing = null;
+function initDraw() {
+  const T = window.terraDraw;
+  const editable = { feature: { draggable: true, coordinates: { draggable: true, midpoints: true, deletable: true } } };
+  draw = new T.TerraDraw({
+    adapter: new window.terraDrawMaplibreGlAdapter.TerraDrawMapLibreGLAdapter({ map }),
+    modes: [
+      new T.TerraDrawPointMode(), new T.TerraDrawLineStringMode(), new T.TerraDrawPolygonMode(),
+      new T.TerraDrawRectangleMode(), new T.TerraDrawCircleMode(), new T.TerraDrawFreehandMode(),
+      new T.TerraDrawSelectMode({ flags: { point: { feature: { draggable: true } }, linestring: editable, polygon: editable,
+        rectangle: { feature: { draggable: true } }, circle: { feature: { draggable: true } }, freehand: { feature: { draggable: true } } } })
+    ]
+  });
+  draw.start();
+  const saved = ls.get('ltz-drawings', []);
+  if (saved.length) draw.addFeatures(saved);
+  let t;
+  draw.on('change', () => { clearTimeout(t); t = setTimeout(saveDrawings, 300); });
+  draw.on('finish', id => { if (!editing) drawCard(id); });
+  draw.on('select', id => { if (!editing) drawCard(id); });
+  renderDrawList();
+}
+const myDrawings = () => draw.getSnapshot().filter(f => !f.properties.adminEdit);
+function saveDrawings() { ls.set('ltz-drawings', myDrawings()); renderDrawList(); }
+function renderDrawList() {
+  const list = myDrawings();
+  $('#drawList').innerHTML = list.length ? list.map((f, i) => {
+    const g = f.geometry;
+    const m = g.type === 'Polygon' ? fmtArea(turf.area(f)) : g.type === 'LineString' ? fmtLen(turf.length(f) * 1000) : `${g.coordinates[1].toFixed(4)}, ${g.coordinates[0].toFixed(4)}`;
+    const name = { Polygon: 'Poligonas', LineString: 'Linija', Point: 'Taškas' }[g.type];
+    return `<li><button data-id="${esc(f.id)}">${name} ${i + 1}<span>${m}</span></button></li>`;
+  }).join('') : '<li class="empty">Dar nieko nenubraižyta. Pasirink įrankį viršuje.</li>';
+}
+function setTool(t) {
+  if (editing && t !== 'select') return;
+  tool = t; draw.setMode(t);
+  $$('#toolbar button').forEach(b => b.classList.toggle('on', b.dataset.tool === t));
+  $('#hoverTip').hidden = true;
+}
+
+// ribos koregavimas
+function startEdit() {
+  const { lvl, f } = cardFeature;
+  const polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
+  const res = draw.addFeatures(polys.map(rings => ({ type: 'Feature', geometry: { type: 'Polygon', coordinates: rings }, properties: { mode: 'polygon', adminEdit: true } })));
+  const ids = res.filter(r => r.valid).map(r => r.id);
+  if (!ids.length) { $('#prog').textContent = 'Šios ribos geometrija netinkama redaguoti (persikerta).'; return; }
+  editing = { lvl, name: f.properties.name, ids };
+  $('#card').hidden = true; setSel(null);
+  const bb = turf.bbox(f); map.fitBounds([[bb[0], bb[1]], [bb[2], bb[3]]], { padding: 90 });
+  $('#editTitle').textContent = 'Koreguojama: ' + f.properties.name + ' – tempk taškus';
+  $('#editBar').hidden = false;
+  setTool('select');
+  draw.selectFeature?.(ids[0]);
+}
+function endEdit(save) {
+  if (!editing) return;
+  const { lvl, name, ids } = editing;
+  if (save) {
+    const polys = ids.map(id => draw.getSnapshotFeature(id)).filter(Boolean).map(f => f.geometry.coordinates);
+    const geom = polys.length === 1 ? { type: 'Polygon', coordinates: polys[0] } : { type: 'MultiPolygon', coordinates: polys };
+    applyGeometry(lvl, name, geom);
+  }
+  draw.removeFeatures(ids.filter(id => draw.hasFeature(id)));
+  editing = null; $('#editBar').hidden = true; setTool('static');
+}
+function applyGeometry(lvl, name, geom) {
+  const f = data[lvl].features.find(x => x.properties.name === name);
+  f.geometry = geom;
+  overrides[lvl] = overrides[lvl] || {};
+  if (geom === originals[lvl + '|' + name]) delete overrides[lvl][name]; else overrides[lvl][name] = geom;
+  ls.set('ltz-overrides', overrides);
+  computeProps();
+  for (const l of ORDER) map.getSource(l).setData(data[l]);
+  applyStats();
+}
+
+// ---------- sąsaja ----------
+function bindUI() {
+  $('#baseSeg').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    $$('#baseSeg button').forEach(x => x.classList.toggle('on', x === b));
+    for (const id of Object.keys(C.basemaps)) setVis('base-' + id, id === b.dataset.base);
+  });
+  $('#reliefColor').onchange = e => { setVis('relief', e.target.checked); $('#reliefLegend').hidden = !e.target.checked; };
+  $('#hillshade').onchange = e => setVis('hillshade', e.target.checked);
+  $('#terrain3d').onchange = e => {
+    if (e.target.checked) { map.setTerrain({ source: 'dem-terrain', exaggeration: 2 }); map.easeTo({ pitch: 60, duration: 900 }); }
+    else { map.setTerrain(null); map.easeTo({ pitch: 0, duration: 600 }); }
+  };
+  for (const l of ORDER) $('#lyr-' + l).onchange = () => { syncAdminVisibility(); if (!$('#lyr-' + l).checked && $('#statLevel').value === l) { $('#statInd').value = ''; applyStats(); } };
+  $('#lyr-official').onchange = syncAdminVisibility;
+  $('#lyr-parcels').onchange = e => toggleParcels(e.target.checked);
+  map.on('zoomend', () => { if ($('#lyr-parcels').checked) toggleParcels(true); });
+  $('#statLevel').onchange = fillIndicators;
+  $('#statInd').onchange = applyStats;
+
+  $('#toolbar').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setTool(b.dataset.tool); });
+  $('#editSave').onclick = () => endEdit(true);
+  $('#editCancel').onclick = () => endEdit(false);
+  $('#cardClose').onclick = hideCard;
+  $('#cardBody').addEventListener('click', e => {
+    const a = e.target.closest('[data-act]')?.dataset.act; if (!a) return;
+    if (a === 'edit') startEdit();
+    if (a === 'obj' || a === 'r16') exportCurrent(a);
+    if (a === 'reset') { const { lvl, f } = cardFeature; applyGeometry(lvl, f.properties.name, originals[lvl + '|' + f.properties.name]); hideCard(); }
+    if (a === 'del') { draw.removeFeatures([cardFeature.drawId]); hideCard(); saveDrawings(); }
+  });
+  $('#drawList').addEventListener('click', e => {
+    const id = e.target.closest('button')?.dataset.id; if (!id) return;
+    const f = myDrawings().find(x => String(x.id) === id); if (!f) return;
+    const bb = turf.bbox(f);
+    if (f.geometry.type === 'Point') map.flyTo({ center: f.geometry.coordinates, zoom: Math.max(map.getZoom(), 14) });
+    else map.fitBounds([[bb[0], bb[1]], [bb[2], bb[3]]], { padding: 80, maxZoom: 17 });
+    drawCard(f.id);
+  });
+  $('#exportGeo').onclick = () => download('brezniai.geojson', JSON.stringify({ type: 'FeatureCollection', features: myDrawings() }, null, 1), 'application/geo+json');
+  $('#importGeo').onchange = async e => {
+    const file = e.target.files[0]; if (!file) return;
+    try {
+      const fc = JSON.parse(await file.text());
+      const feats = [];
+      turf.flattenEach(fc, f => {
+        const mode = { Point: 'point', LineString: 'linestring', Polygon: 'polygon' }[f.geometry?.type];
+        if (mode) feats.push({ type: 'Feature', geometry: f.geometry, properties: { mode } });
+      });
+      const res = draw.addFeatures(feats);
+      const ok = res.filter(r => r.valid).length;
+      saveDrawings();
+      showCard(`<p class="eyebrow">Importas</p><h3>Įkelta ${ok} iš ${feats.length}</h3>${ok < feats.length ? '<p class="note">Dalis objektų netinkami (pvz. persikertantys poligonai).</p>' : ''}`);
+    } catch { showCard('<p class="eyebrow">Importas</p><h3>Nepavyko perskaityti failo</h3><p class="note">Reikia GeoJSON failo WGS84 koordinatėmis.</p>'); }
+    e.target.value = '';
+  };
+  $('#clearDraw').onclick = () => {
+    const b = $('#clearDraw');
+    if (b.dataset.confirm) { draw.removeFeatures(myDrawings().map(f => f.id)); saveDrawings(); delete b.dataset.confirm; b.textContent = 'Ištrinti viską'; }
+    else { b.dataset.confirm = 1; b.textContent = 'Tikrai ištrinti?'; setTimeout(() => { delete b.dataset.confirm; b.textContent = 'Ištrinti viską'; }, 3000); }
+  };
+  $('#panelToggle').onclick = () => document.body.classList.toggle('collapsed');
+
+  // pelė
+  let hovered = null;
+  const fillLayers = () => visibleLevels().map(l => l + '-fill');
+  map.on('mousemove', e => {
+    const [E, N] = toLKS94(e.lngLat.lng, e.lngLat.lat);
+    $('#coords').textContent = `${e.lngLat.lat.toFixed(5)}, ${e.lngLat.lng.toFixed(5)}  ·  LKS94 ${Math.round(E)} ${Math.round(N)}`;
+    if (tool !== 'static') return;
+    const hit = map.queryRenderedFeatures(e.point, { layers: fillLayers() }).sort((a, b) => ORDER.indexOf(a.source) - ORDER.indexOf(b.source))[0];
+    if (hovered && (!hit || hit.id !== hovered.id || hit.source !== hovered.source)) { map.setFeatureState(hovered, { hover: false }); hovered = null; }
+    const tip = $('#hoverTip');
+    if (!hit) { tip.hidden = true; map.getCanvas().style.cursor = ''; return; }
+    hovered = { source: hit.source, id: hit.id };
+    map.setFeatureState(hovered, { hover: true });
+    map.getCanvas().style.cursor = 'pointer';
+    const ind = C.indicators.find(i => i.id === $('#statInd').value);
+    const val = ind && $('#statLevel').value === hit.source && hit.properties[ind.prop] != null ? ` · ${fmt(hit.properties[ind.prop], 1)} ${ind.unit}` : '';
+    tip.textContent = hit.properties.name + val;
+    tip.style.transform = `translate(${e.point.x + 14}px, ${e.point.y + 14}px)`;
+    tip.hidden = false;
+  });
+  map.on('mouseout', () => { $('#hoverTip').hidden = true; });
+  map.on('click', e => {
+    if (tool !== 'static' || editing) return;
+    if (map.getLayer('parcels-fill') && map.getLayoutProperty('parcels-fill', 'visibility') === 'visible') {
+      const p = map.queryRenderedFeatures(e.point, { layers: ['parcels-fill'] })[0];
+      if (p) return parcelCard(p, e.lngLat);
+    }
+    const hit = map.queryRenderedFeatures(e.point, { layers: fillLayers() }).sort((a, b) => ORDER.indexOf(a.source) - ORDER.indexOf(b.source))[0];
+    if (!hit) { showCard(`<p class="eyebrow">Taškas</p><h3>Koordinatės</h3>${pointRows(e.lngLat)}`); setSel(null); cardFeature = null; return; }
+    const f = data[hit.source].features[hit.id];
+    adminCard(hit.source, f, e.lngLat);
+  });
+}
+}

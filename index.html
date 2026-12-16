@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="lt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lietuvos žemėlapis</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Spectral:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+<div id="app">
+  <aside id="panel">
+    <header class="brand">
+      <h1>Lietuvos žemėlapis</h1>
+      <p>Ribos, statistika, reljefas ir braižymas viename žemėlapyje.</p>
+      <button id="panelToggle" class="iconbtn" aria-label="Suskleisti skydelį">☰</button>
+    </header>
+
+    <div class="scroll-area">
+      <section>
+        <h2>Pagrindas</h2>
+        <div class="seg" id="baseSeg">
+          <button data-base="osm" class="on">Žemėlapis</button>
+          <button data-base="light">Šviesus</button>
+          <button data-base="sat">Ortofoto</button>
+          <button data-base="topo">Topografinis</button>
+        </div>
+      </section>
+
+      <section>
+        <h2>Reljefas</h2>
+        <label class="row"><input type="checkbox" id="reliefColor"> Aukščiai spalvomis</label>
+        <label class="row"><input type="checkbox" id="hillshade"> Šešėliavimas</label>
+        <label class="row"><input type="checkbox" id="terrain3d"> 3D reljefas <small>pakreipk dešiniu pelės mygtuku</small></label>
+        <div id="reliefLegend" class="legend" hidden>
+          <div class="ramp relief"></div>
+          <div class="ticks"><span>0 m</span><span>100</span><span>200</span><span>300 m</span></div>
+        </div>
+      </section>
+
+      <section>
+        <h2>Administracinės ribos</h2>
+        <label class="row"><input type="checkbox" id="lyr-apskritys"> Apskritys <small>10</small></label>
+        <label class="row"><input type="checkbox" id="lyr-savivaldybes" checked> Savivaldybės <small>60</small></label>
+        <label class="row"><input type="checkbox" id="lyr-seniunijos"> Seniūnijos <small>544</small></label>
+        <label class="row"><input type="checkbox" id="lyr-official"> Oficialios RC ribos <small>internetu, kasdien atnaujinamos</small></label>
+      </section>
+
+      <section>
+        <h2>Statistika</h2>
+        <div class="field">
+          <label for="statLevel">Lygis</label>
+          <select id="statLevel">
+            <option value="savivaldybes">Savivaldybės</option>
+            <option value="apskritys">Apskritys</option>
+            <option value="seniunijos">Seniūnijos</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="statInd">Rodiklis</label>
+          <select id="statInd"></select>
+        </div>
+        <div id="statLegend" class="legend" hidden>
+          <div class="ramp stat"></div>
+          <div class="ticks"><span id="statMin"></span><span id="statMax"></span></div>
+          <p class="src" id="statSrc"></p>
+        </div>
+        <ol id="statTop" class="toplist" hidden></ol>
+      </section>
+
+      <section>
+        <h2>Sklypai</h2>
+        <label class="row"><input type="checkbox" id="lyr-parcels"> Žemės sklypų ribos <small>matosi priartinus</small></label>
+        <p class="note" id="parcelsNote" hidden></p>
+      </section>
+
+      <section>
+        <h2>Mano brėžiniai</h2>
+        <div class="btnrow">
+          <button id="exportGeo">Eksportuoti GeoJSON</button>
+          <label class="filebtn">Importuoti<input type="file" id="importGeo" accept=".geojson,.json"></label>
+          <button id="clearDraw" class="danger">Ištrinti viską</button>
+        </div>
+        <ul id="drawList" class="drawlist"></ul>
+      </section>
+
+      <section class="soon">
+        <h2>Ruošiama</h2>
+        <ul>
+          <li>Inžineriniai tinklai (Regia, Geoportal.lt)</li>
+          <li>Visi OSP rodikliai (gimstamumas, migracija, atlyginimai…)</li>
+          <li>Gruntai, naudingosios iškasenos, žemės naudojimas</li>
+          <li>Rinkimų rezultatai ir prognozės</li>
+          <li>Valdžia ir finansai: merai, seniūnai, biudžetai</li>
+          <li>3D pastatai ir LiDAR reljefas</li>
+        </ul>
+      </section>
+    </div>
+  </aside>
+
+  <main id="mapwrap">
+    <div id="map"></div>
+
+    <div id="toolbar" role="toolbar" aria-label="Braižymo įrankiai">
+      <button data-tool="static" class="on" title="Naršyti ir spausti ant ribų">Naršyti</button>
+      <button data-tool="point" title="Taškas">Taškas</button>
+      <button data-tool="linestring" title="Linija (atstumas)">Linija</button>
+      <button data-tool="polygon" title="Poligonas (plotas, gyventojai)">Poligonas</button>
+      <button data-tool="rectangle" title="Stačiakampis">Stačiakampis</button>
+      <button data-tool="circle" title="Apskritimas">Apskritimas</button>
+      <button data-tool="freehand" title="Laisva ranka">Ranka</button>
+      <button data-tool="select" title="Pasirinkti ir koreguoti">Koreguoti</button>
+    </div>
+
+    <div id="editBar" hidden>
+      <span id="editTitle">Koreguojama riba</span>
+      <button id="editSave" class="primary">Išsaugoti</button>
+      <button id="editCancel">Atšaukti</button>
+    </div>
+
+    <div id="card" hidden>
+      <button id="cardClose" class="iconbtn" aria-label="Uždaryti">×</button>
+      <div id="cardBody"></div>
+    </div>
+
+    <div id="hoverTip" hidden></div>
+    <div id="status"><span id="coords">Užvesk pelę ant žemėlapio</span></div>
+  </main>
+</div>
+
+<script src="vendor/maplibre-gl.js"></script>
+<script src="vendor/pmtiles.js"></script>
+<script src="vendor/turf.min.js"></script>
+<script src="vendor/terra-draw.umd.js"></script>
+<script src="vendor/terra-draw-maplibre-gl-adapter.umd.js"></script>
+<script src="src/config.js"></script>
+<script src="data/apskritys.js"></script>
+<script src="data/savivaldybes.js"></script>
+<script src="data/seniunijos.js"></script>
+<script src="src/lks94.js"></script>
+<script src="src/terrain-export.js"></script>
+<script src="src/app.js"></script>
+</body>
+</html>
