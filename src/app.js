@@ -216,7 +216,7 @@ const parentOf = (f, lvl) => data[lvl].features.find(x => turf.booleanPointInPol
 
 // ---------- kortelė ----------
 function showCard(html) { $('#cardBody').innerHTML = html; $('#card').hidden = false; }
-function hideCard() { $('#card').hidden = true; setSel(null); }
+function hideCard() { $('#card').hidden = true; $('#cardBody').innerHTML = ''; setSel(null); }
 function setSel(f) { map.getSource('sel')?.setData({ type: 'FeatureCollection', features: f ? [f] : [] }); }
 const row = (k, v) => `<div class="kv"><span>${esc(k)}</span><b>${v}</b></div>`;
 
@@ -265,27 +265,54 @@ function parcelCard(f, lngLat) {
     <p class="src">Šaltinis: Registrų centras, atviri duomenys (CC BY 4.0).</p>`);
 }
 
+const HINTS = {
+  polygon: 'Spausk žemėlapyje kampų taškus. Užbaik paspaudęs pirmąjį tašką.',
+  linestring: 'Spausk taškus. Užbaik paspaudęs paskutinį tašką dar kartą.',
+  point: 'Spausk žemėlapyje, kur padėti tašką.',
+  rectangle: 'Spausk vieną kampą, tada priešingą.',
+  circle: 'Spausk centrą, tada spindulio galą.',
+  freehand: 'Spausk, vesk pelę ir spausk dar kartą, kad užbaigtum.',
+  select: 'Spausk ant brėžinio: tempk taškus arba visą figūrą. Delete – ištrinti tašką.'
+};
+function measureRows(f, withPop) {
+  const g = f.geometry;
+  if (g.type === 'Polygon') {
+    let html = row('Plotas', fmtArea(turf.area(f))) + row('Perimetras', fmtLen(turf.length(turf.polygonToLine(f)) * 1000));
+    if (withPop) {
+      const est = populationIn(f);
+      html += row('Gyventojai ≈', fmt(Math.round(est.sum / 10) * 10))
+        + (est.parts.length ? `<p class="src">Apima: ${est.parts.slice(0, 4).map(x => esc(x.name.replace(' savivaldybė', '')) + ' ' + fmt(x.share * 100, 1) + '%').join(', ')}${est.parts.length > 4 ? '…' : ''}. Įvertis pagal savivaldybių gyventojų tankį.</p>` : '');
+    }
+    return html;
+  }
+  if (g.type === 'LineString') return row('Ilgis', fmtLen(turf.length(f) * 1000)) + row('Taškų', g.coordinates.length);
+  return pointRows({ lng: g.coordinates[0], lat: g.coordinates[1] });
+}
+const KIND = { Polygon: 'Poligonas', LineString: 'Linija', Point: 'Taškas' };
 function drawCard(id) {
   const f = draw.getSnapshotFeature(id); if (!f) return;
-  cardFeature = { lvl: null, f }; setSel(null);
-  const g = f.geometry; let body = '';
-  if (g.type === 'Polygon') {
-    const est = populationIn(f);
-    body = row('Plotas', fmtArea(turf.area(f))) + row('Perimetras', fmtLen(turf.length(turf.polygonToLine(f)) * 1000))
-      + row('Gyventojai ≈', fmt(Math.round(est.sum / 10) * 10))
-      + (est.parts.length ? `<p class="src">Apima: ${est.parts.slice(0, 4).map(x => esc(x.name.replace(' savivaldybė', '')) + ' ' + fmt(x.share * 100, 1) + '%').join(', ')}${est.parts.length > 4 ? '…' : ''}. Įvertis pagal savivaldybių gyventojų tankį.</p>` : '');
-  } else if (g.type === 'LineString') {
-    body = row('Ilgis', fmtLen(turf.length(f) * 1000)) + row('Taškų', g.coordinates.length);
-  } else {
-    body = pointRows({ lng: g.coordinates[0], lat: g.coordinates[1] });
-  }
-  const label = { Polygon: 'Poligonas', LineString: 'Linija', Point: 'Taškas' }[g.type];
-  showCard(`<p class="eyebrow">Mano brėžinys</p><h3>${label}</h3>${body}
+  if (!drawOpen) openDraw(true, true);
+  hideCard();
+  cardFeature = { lvl: null, f, drawId: id };
+  $('#drawInfo').innerHTML = `<h4>${KIND[f.geometry.type]}</h4>${measureRows(f, true)}
     <div class="btnrow">
-      ${g.type === 'Polygon' ? '<button data-act="obj">3D reljefas (.obj)</button><button data-act="r16">Aukščių žemėlapis (.r16)</button>' : ''}
+      ${f.geometry.type === 'Polygon' ? '<button data-act="obj">3D reljefas (.obj)</button><button data-act="r16">Aukščių žemėlapis (.r16)</button>' : ''}
       <button data-act="del" class="danger">Ištrinti</button>
-    </div><p class="prog" id="prog"></p>`);
-  cardFeature.drawId = id;
+    </div><p class="prog" id="prog"></p>`;
+}
+let liveRaf = 0;
+function liveMeasure(ids) {
+  if (!drawOpen || tool === 'select' || tool === 'static') return;
+  cancelAnimationFrame(liveRaf);
+  liveRaf = requestAnimationFrame(() => {
+    for (const id of ids) {
+      const f = draw.hasFeature(id) && draw.getSnapshotFeature(id);
+      if (!f || f.properties.adminEdit || f.geometry.type === 'Point' || f.properties.mode !== tool) continue;
+      if (f.geometry.type === 'Polygon' && f.geometry.coordinates[0].length < 4) continue;
+      $('#drawInfo').innerHTML = `<h4>${KIND[f.geometry.type]} <small class="muted">braižoma…</small></h4>${measureRows(f, false)}`;
+      return;
+    }
+  });
 }
 
 async function exportCurrent(kind) {
@@ -303,7 +330,7 @@ async function exportCurrent(kind) {
 }
 
 // ---------- braižymas ----------
-let draw, tool = 'static', editing = null;
+let draw, tool = 'static', editing = null, drawOpen = false;
 function initDraw() {
   const T = window.terraDraw;
   const editable = { feature: { draggable: true, coordinates: { draggable: true, midpoints: true, deletable: true } } };
@@ -320,7 +347,7 @@ function initDraw() {
   const saved = ls.get('ltz-drawings', []);
   if (saved.length) draw.addFeatures(saved);
   let t;
-  draw.on('change', () => { clearTimeout(t); t = setTimeout(saveDrawings, 300); });
+  draw.on('change', (ids) => { liveMeasure(ids); clearTimeout(t); t = setTimeout(saveDrawings, 300); });
   draw.on('finish', id => { if (!editing) drawCard(id); });
   draw.on('select', id => { if (!editing) drawCard(id); });
   renderDrawList();
@@ -334,15 +361,22 @@ function renderDrawList() {
     const m = g.type === 'Polygon' ? fmtArea(turf.area(f)) : g.type === 'LineString' ? fmtLen(turf.length(f) * 1000) : `${g.coordinates[1].toFixed(4)}, ${g.coordinates[0].toFixed(4)}`;
     const name = { Polygon: 'Poligonas', LineString: 'Linija', Point: 'Taškas' }[g.type];
     return `<li><button data-id="${esc(f.id)}">${name} ${i + 1}<span>${m}</span></button></li>`;
-  }).join('') : '<li class="empty">Dar nieko nenubraižyta. Pasirink įrankį viršuje.</li>';
+  }).join('') : '<li class="empty">Dar nieko nenubraižyta.</li>';
+  $('#drawCount').textContent = list.length ? '(' + list.length + ')' : '';
+}
+function openDraw(on, keepTool) {
+  if (editing) return;
+  drawOpen = on;
+  $('#drawPanel').hidden = !on;
+  $('#drawBtn').setAttribute('aria-pressed', String(on));
+  if (on) { hideCard(); if (!keepTool) { $('#drawInfo').innerHTML = ''; setTool('polygon'); } else if (tool === 'static') setTool('select'); }
+  else setTool('static');
 }
 function setTool(t) {
   if (editing && t !== 'select') return;
   tool = t; draw.setMode(t);
   $$('#toolbar button').forEach(b => b.classList.toggle('on', b.dataset.tool === t));
-  const badge = $('#toolBadge'), lbl = $(`#toolbar [data-tool="${t}"]`)?.textContent;
-  badge.hidden = t === 'static';
-  badge.textContent = 'Įrankis: ' + lbl + ' · Esc – baigti';
+  $('#drawHint').textContent = HINTS[t] || '';
   $('#hoverTip').hidden = true;
 }
 
@@ -353,6 +387,7 @@ function startEdit() {
   const res = draw.addFeatures(polys.map(rings => ({ type: 'Feature', geometry: { type: 'Polygon', coordinates: rings }, properties: { mode: 'polygon', adminEdit: true } })));
   const ids = res.filter(r => r.valid).map(r => r.id);
   if (!ids.length) { $('#prog').textContent = 'Šios ribos geometrija netinkama redaguoti (persikerta).'; return; }
+  if (drawOpen) openDraw(false);
   editing = { lvl, name: f.properties.name, ids };
   $('#card').hidden = true; setSel(null);
   const bb = turf.bbox(f); map.fitBounds([[bb[0], bb[1]], [bb[2], bb[3]]], { padding: 90 });
@@ -405,6 +440,13 @@ function bindUI() {
   $('#statInd').onchange = applyStats;
 
   $('#toolbar').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setTool(b.dataset.tool); });
+  $('#drawBtn').onclick = e => { e.stopPropagation(); openDraw(!drawOpen); };
+  $('#drawClose').onclick = () => openDraw(false);
+  $('#drawInfo').addEventListener('click', e => {
+    const a = e.target.closest('[data-act]')?.dataset.act; if (!a) return;
+    if (a === 'obj' || a === 'r16') exportCurrent(a);
+    if (a === 'del') { draw.removeFeatures([cardFeature.drawId]); $('#drawInfo').innerHTML = ''; saveDrawings(); }
+  });
   $('#editSave').onclick = () => endEdit(true);
   $('#editCancel').onclick = () => endEdit(false);
   $('#cardClose').onclick = hideCard;
@@ -455,8 +497,7 @@ function bindUI() {
     e.currentTarget.setAttribute('aria-expanded', String(open));
   }));
   document.addEventListener('click', e => { if (!e.target.closest('.menu-item')) closeMenus(); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('.menu-item.open')) closeMenus(); else if (tool !== 'static' && !editing) setTool('static'); } });
-  $('#toolbar').addEventListener('click', e => { if (e.target.closest('button')) closeMenus(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('.menu-item.open')) closeMenus(); });
   $('#drawList').addEventListener('click', () => closeMenus());
 
   // pelė

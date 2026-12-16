@@ -74,30 +74,6 @@
     </div>
 
     <div class="menu-item">
-      <button class="menu-btn" aria-expanded="false" id="drawMenuBtn">Braižymas</button>
-      <div class="drop">
-        <h2>Įrankiai</h2>
-        <div id="toolbar" class="tools" role="toolbar" aria-label="Braižymo įrankiai">
-          <button data-tool="static" class="on">Naršyti</button>
-          <button data-tool="point">Taškas</button>
-          <button data-tool="linestring">Linija</button>
-          <button data-tool="polygon">Poligonas</button>
-          <button data-tool="rectangle">Stačiakampis</button>
-          <button data-tool="circle">Apskritimas</button>
-          <button data-tool="freehand">Laisva ranka</button>
-          <button data-tool="select">Koreguoti</button>
-        </div>
-        <h2 class="sub">Mano brėžiniai</h2>
-        <ul id="drawList" class="drawlist"></ul>
-        <div class="btnrow">
-          <button id="exportGeo">Eksportuoti GeoJSON</button>
-          <label class="filebtn">Importuoti<input type="file" id="importGeo" accept=".geojson,.json"></label>
-          <button id="clearDraw" class="danger">Ištrinti viską</button>
-        </div>
-      </div>
-    </div>
-
-    <div class="menu-item">
       <button class="menu-btn" aria-expanded="false">Ruošiama</button>
       <div class="drop">
         <h2>Netrukus</h2>
@@ -112,7 +88,7 @@
       </div>
     </div>
   </nav>
-  <span id="toolBadge" hidden></span>
+  <button id="drawBtn" aria-pressed="false" title="Braižyti, matuoti ir eksportuoti"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><rect x="10.5" y="10.5" width="10" height="10" rx="1"/></svg><span>Braižyti</span></button>
 </header>
 
 <main id="mapwrap">
@@ -128,6 +104,30 @@
     <button id="cardClose" class="iconbtn" aria-label="Uždaryti">×</button>
     <div id="cardBody"></div>
   </div>
+
+  <section id="drawPanel" hidden aria-label="Braižymas">
+    <header><b>Braižymas</b><button id="drawClose" class="iconbtn" aria-label="Uždaryti braižymą">×</button></header>
+    <div id="toolbar" class="tools" role="toolbar" aria-label="Braižymo įrankiai">
+      <button data-tool="polygon" title="Poligonas" aria-label="Poligonas"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7l7-4 7 5-2 11H7z"/><circle cx="5" cy="7" r="1.3" fill="currentColor"/><circle cx="12" cy="3" r="1.3" fill="currentColor"/><circle cx="19" cy="8" r="1.3" fill="currentColor"/></svg><span>Poligonas</span></button>
+      <button data-tool="linestring" title="Linija" aria-label="Linija"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19l6-9 4 5 6-11"/><circle cx="4" cy="19" r="1.3" fill="currentColor"/><circle cx="20" cy="4" r="1.3" fill="currentColor"/></svg><span>Linija</span></button>
+      <button data-tool="point" title="Taškas" aria-label="Taškas"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.6-6-11a6 6 0 0112 0c0 5.4-6 11-6 11z"/><circle cx="12" cy="10" r="2"/></svg><span>Taškas</span></button>
+      <button data-tool="rectangle" title="Stačiakampis" aria-label="Stačiakampis"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="6" width="16" height="12" rx="1"/></svg><span>Stačiakampis</span></button>
+      <button data-tool="circle" title="Apskritimas" aria-label="Apskritimas"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 12h8"/></svg><span>Apskritimas</span></button>
+      <button data-tool="freehand" title="Laisva ranka" aria-label="Laisva ranka"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16c2-6 5-9 7-7s-2 6 1 7 5-5 8-7"/></svg><span>Laisva ranka</span></button>
+      <button data-tool="select" title="Koreguoti" aria-label="Koreguoti"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3l12 8-5 1.5L9.5 18z"/></svg><span>Koreguoti</span></button>
+    </div>
+    <p id="drawHint" class="hint"></p>
+    <div id="drawInfo"></div>
+    <details id="drawMine">
+      <summary>Mano brėžiniai <span id="drawCount"></span></summary>
+      <ul id="drawList" class="drawlist"></ul>
+      <div class="btnrow">
+        <button id="exportGeo">Eksportuoti GeoJSON</button>
+        <label class="filebtn">Importuoti<input type="file" id="importGeo" accept=".geojson,.json"></label>
+        <button id="clearDraw" class="danger">Ištrinti viską</button>
+      </div>
+    </details>
+  </section>
 
   <div id="legends">
     <div id="statLegend" class="legend" hidden>
