@@ -18,7 +18,7 @@ Atsidaryk http://localhost:8080. Failo tiesiog atidaryti dvigubu paspaudimu nega
 
 | Funkcija | Kaip |
 |---|---|
-| Pagrindai | OSM žemėlapis, šviesus (CARTO), ortofoto (Esri), topografinis (OpenTopoMap) |
+| Pagrindai | gatvių, šviesus, tamsus, ortofoto (Esri, be API rakto), topografinis (OpenTopoMap), OpenStreetMap |
 | Reljefas | aukščiai spalvomis (0–300 m gradientas), šešėliavimas, 3D reljefas |
 | Ribos | apskritys (10), savivaldybės (60), seniūnijos (544); užvedus pele rodomas pavadinimas, paspaudus – kortelė |
 | Oficialios ribos | Registrų centro ribos, kasdien atnaujinamos (raudona punktyrinė linija) |
