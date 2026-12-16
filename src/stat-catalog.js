@@ -1,47 +1,57 @@
-// Visų VDA rodiklių katalogas (Lietuvos duomenų portalas, api.dataportal.gov.lt, CC BY 4.0).
-// Duomenys paruošiami scripts/stat-update.py ir guli data/stat/:
-//   catalog.json.gz      – rodiklių sąrašas (pavadinimas, tema, lygiai, skaidiniai, laikotarpiai)
-//   t/<lentelė>.json.gz  – vienos lentelės duomenys, įkeliami tik pasirinkus rodiklį
-// Lentelės formatas: codes[] (teritorijų kodai), tn{kodas: pavadinimas}, dims[{n, v[]}], per[], units[],
+// Statistika: pagrindinių rodiklių kategorijos (src/stat-presets.js) ir visų VDA rodiklių naršyklė.
+// Duomenys (Lietuvos duomenų portalas, api.dataportal.gov.lt, CC BY 4.0) paruošiami scripts/stat-update.py:
+//   data/stat/catalog.json.gz      – rodiklių sąrašas
+//   data/stat/t/<lentelė>.json.gz  – vienos lentelės duomenys, įkeliami tik pasirinkus rodiklį
+// Lentelės formatas: codes[], tn{kodas: pavadinimas}, dims[{n, v[]}], per[], units[],
 //   rows[[kodo_idx, skaidinio_idx..., laikotarpio_idx, reikšmė, (vieneto_idx)]]
 (function () {
   const esc = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  const SRC = 'Valstybės duomenų agentūra, Lietuvos duomenų portalas (CC BY 4.0)';
+  let BASE = 'data/stat/';
 
   async function fetchJsonGz(url) {
     const r = await fetch(url);
     if (!r.ok) throw new Error('Nepavyko įkelti ' + url + ' (' + r.status + ')');
     const buf = new Uint8Array(await r.arrayBuffer());
-    // kai kurie serveriai .gz jau išpakuoja patys – tada tai paprastas JSON
-    if (buf[0] === 0x1f && buf[1] === 0x8b) {
+    if (buf[0] === 0x1f && buf[1] === 0x8b) { // kai kurie serveriai .gz išpakuoja patys
       const s = new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'));
       return JSON.parse(await new Response(s).text());
     }
     return JSON.parse(new TextDecoder().decode(buf));
+  }
+  const cache = new Map();
+  function loadTable(t) {
+    if (!cache.has(t)) {
+      const p = fetchJsonGz(BASE + 't/' + t + '.json.gz').catch(e => { cache.delete(t); throw e; });
+      cache.set(t, p);
+      if (cache.size > 12) cache.delete(cache.keys().next().value);
+    }
+    return cache.get(t);
   }
 
   // Pavadinimų suvienodinimas, kad sutaptų su žemėlapio ribomis
   const norm = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
   const savKey = s => norm(s).replace(/ savivaldybė$/, '').replace(/ sav\.$/, '').replace(/ m\.$/, ' miesto').replace(/ r\.$/, ' rajono');
   const senKey = s => norm(s).replace(/ seniūnija$/, '').replace(/ sen\.$/, '');
-
-  const TOTAL_RE = /^(iš viso|viso|abi lytys|visos|visi|bendras|bendra|visų|visa)/i;
+  const TOTAL_RE = /^(iš viso|viso|abi lytys|visos|visi|bendras|bendra|visų|visa|vyrai ir moterys|miestas ir kaimas)/i;
   const PRETTY = s => (s || '').replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
-  // žemėlapio lygis → katalogo lygiai
-  const LV = { savivaldybes: ['sav'], apskritys: ['apskr', 'reg'], seniunijos: ['sen'] };
+  const LV = { savivaldybes: ['sav'], apskritys: ['apskr', 'reg'], seniunijos: ['sen'] }; // žemėlapio lygis → katalogo lygiai
+  const yearOf = p => +(String(p).match(/\d{4}/) || [0])[0];
+  const sortedPer = tab => tab.per.map((p, i) => [String(p), i]).sort((a, b) => b[0].localeCompare(a[0])); // naujausias pirmas
+  const defaultSel = (tab, sel = {}) => tab.dims.map(d => {
+    if (sel[d.n] != null) { const i = d.v.indexOf(sel[d.n]); if (i >= 0) return i; }
+    const i = d.v.findIndex(v => TOTAL_RE.test(String(v))); return i >= 0 ? i : 0;
+  });
 
-  // Iš lentelės eilutių surenka reikšmes pasirinktam lygiui. Grąžina Map(raktas → reikšmė), raktas toks pat kaip keyOf().
-  function extract(tab, level, dimSel, per) {
+  // Reikšmės pasirinktam lygiui. Grąžina Map(raktas → reikšmė); raktas sutampa su app.js savybe _k.
+  function extract(tab, level, dimSel, per, unitIdx = null) {
     const nd = tab.dims.length, out = new Map();
-    let lt = null, unit = tab.units.length === 1 ? tab.units[0] : null, mode = null;
-    const isSenTab = tab.ter === 'administracine_teritorija_seniunijos';
-    // seniūnijų lentelėse tėvinė savivaldybė – paskutinė „sav.“ eilutė prieš ją (kodai eina iš eilės)
+    let lt = null, unit = tab.units.length === 1 ? tab.units[0] : (unitIdx != null ? tab.units[unitIdx] : null), regMode = false;
+    const isSen = tab.ter === 'administracine_teritorija_seniunijos';
     let parentOf = null;
-    if (isSenTab) {
+    if (isSen) { // seniūnijų lentelėse tėvinė savivaldybė – paskutinė „sav.“ eilutė prieš ją
       parentOf = {}; let cur = '';
-      for (const c of [...tab.codes].sort((a, b) => (+a) - (+b))) {
-        const n = tab.tn[c];
-        if (/ sav\.$/.test(n)) cur = savKey(n); else parentOf[c] = cur;
-      }
+      for (const c of [...tab.codes].sort((a, b) => (+a) - (+b))) { const n = tab.tn[c]; if (/ sav\.$/.test(n)) cur = savKey(n); else parentOf[c] = cur; }
     }
     const hasApskr = tab.codes.some(c => /^(0[1-9]|10)$/.test(c));
     for (const r of tab.rows) {
@@ -49,27 +59,151 @@
       let ok = true;
       for (let k = 0; k < nd; k++) if (r[1 + k] !== dimSel[k]) { ok = false; break; }
       if (!ok) continue;
+      const ui = r.length > 3 + nd ? r[3 + nd] : 0;
+      if (unitIdx != null && tab.units.length > 1 && ui !== unitIdx) continue;
       const v = r[2 + nd]; if (typeof v !== 'number') continue;
+      if (unit == null) unit = tab.units[ui];
       const code = tab.codes[r[0]], name = tab.tn[code];
-      if (tab.units.length > 1 && r.length > 3 + nd) unit = tab.units[r[3 + nd]];
       if (code === '00' || name === 'Lietuvos Respublika') { lt = v; continue; }
-      if (isSenTab) {
+      if (isSen) {
         if (level === 'seniunijos' && / sen\.$/.test(name)) out.set(parentOf[code] + '|' + senKey(name), v);
         else if (level === 'savivaldybes' && / sav\.$/.test(name)) out.set(savKey(name), v);
         else if (level === 'apskritys' && / apskritis$/.test(name)) out.set(norm(name), v);
         continue;
       }
       if (level === 'apskritys') {
-        if (/^(0[1-9]|10)$/.test(code)) { out.set(norm(name), v); mode = 'apskr'; }
-        else if (!hasApskr && (code === 'LT01' || code === 'LT02')) { out.set(code, v); mode = 'reg'; }
+        if (/^(0[1-9]|10)$/.test(code)) out.set(norm(name), v);
+        else if (!hasApskr && (code === 'LT01' || code === 'LT02')) { out.set(code, v); regMode = true; }
       } else if (level === 'savivaldybes' && /^\d\d$/.test(code) && +code > 10) out.set(savKey(name), v);
     }
-    return { values: out, lt, unit, regMode: mode === 'reg' };
+    return { values: out, lt, unit, regMode };
   }
 
-  window.StatCatalog = function ({ root, base = 'data/stat/', getLevel, onChange }) {
-    const st = { cat: null, tab: null, meta: null, dimSel: [], per: null };
-    const cache = new Map();
+  // ---------- pagrindiniai rodikliai (kategorijos) ----------
+  // spec: {tab, dimSel, unitIdx, ratio:{k, num, den}, change, perPop, pop:{tab, dimSel}}
+  function computeSpec(spec, level, per) {
+    const { tab } = spec;
+    let res;
+    if (spec.ratio) {
+      const a = [...spec.dimSel], b = [...spec.dimSel];
+      a[spec.ratio.k] = spec.ratio.num; b[spec.ratio.k] = spec.ratio.den;
+      const n = extract(tab, level, a, per, spec.unitIdx), d = extract(tab, level, b, per, spec.unitIdx);
+      const values = new Map();
+      for (const [k, v] of n.values) { const dv = d.values.get(k); if (dv) values.set(k, +(v / dv * 100).toFixed(2)); }
+      res = { values, lt: n.lt != null && d.lt ? +(n.lt / d.lt * 100).toFixed(2) : null, regMode: n.regMode };
+    } else if (spec.change) {
+      const order = sortedPer(tab), pos = order.findIndex(([, i]) => i === per);
+      const prev = order[pos + 1];
+      const cur = extract(tab, level, spec.dimSel, per, spec.unitIdx);
+      if (!prev) return { values: new Map(), lt: null };
+      const old = extract(tab, level, spec.dimSel, prev[1], spec.unitIdx);
+      const f = (a, b) => spec.change === 'pct' ? +((a - b) / b * 100).toFixed(2) : a - b;
+      const values = new Map();
+      for (const [k, v] of cur.values) { const o = old.values.get(k); if (o) values.set(k, f(v, o)); }
+      res = { values, lt: cur.lt != null && old.lt ? f(cur.lt, old.lt) : null, regMode: cur.regMode, prevPer: prev[0] };
+    } else res = extract(tab, level, spec.dimSel, per, spec.unitIdx);
+    if (spec.perPop && spec.pop) {
+      // tų metų (arba artimiausių turimų) gyventojų skaičius
+      const y = yearOf(tab.per[per]);
+      const ps = spec.pop.tab.per.map((p, i) => [Math.abs(yearOf(p) - y), i]).sort((a, b) => a[0] - b[0]);
+      const pop = extract(spec.pop.tab, level, spec.pop.dimSel, ps[0][1]);
+      const values = new Map();
+      for (const [k, v] of res.values) { const p = pop.values.get(k); if (p) values.set(k, +(v / p * spec.perPop).toFixed(2)); }
+      res = { ...res, values, lt: res.lt != null && pop.lt ? +(res.lt / pop.lt * spec.perPop).toFixed(2) : null };
+    }
+    return res;
+  }
+
+  window.StatPresets = function ({ root, getLevel, setLevel, onChange }) {
+    const presets = window.STAT_PRESETS || [];
+    const st = { item: null, spec: null, per: null, open: null };
+    const avail = (it, lvl) => (it.lv || ['savivaldybes', 'apskritys']).includes(lvl);
+
+    function render() {
+      const lvl = getLevel();
+      const selBox = `<div class="pc-sel" hidden><div class="field"><label for="pcPer">Laikotarpis</label><select id="pcPer"></select></div><p class="hint pc-note"></p></div>`;
+      root.innerHTML = presets.map((c, ci) => {
+        const any = c.items.some(it => avail(it, lvl));
+        // laikotarpio pasirinkimas – iškart po pasirinktu rodikliu
+        return `<details class="pc"${st.open === ci ? ' open' : ''} data-ci="${ci}"><summary>${esc(c.cat)}${any ? '' : ' <small>– ne šiam lygiui</small>'}</summary><ul>` +
+          c.items.map(it => `<li><button type="button" data-id="${esc(it.id)}" class="${st.item?.id === it.id ? 'on' : ''}${avail(it, lvl) ? '' : ' off'}">${esc(it.label)}${avail(it, lvl) ? '' : ` <small>${it.lv.includes('apskritys') ? 'apskritys' : 'savivaldybės'}</small>`}</button>${st.item?.id === it.id ? selBox : ''}</li>`).join('') +
+          `</ul></details>`;
+      }).join('');
+      if (st.item) renderSel();
+    }
+
+    async function choose(id) {
+      const it = presets.flatMap(c => c.items).find(x => x.id === id); if (!it) return;
+      if (!avail(it, getLevel())) { setLevel(it.lv[0]); } // pvz. BVP – tik apskritys
+      st.item = it; st.open = presets.findIndex(c => c.items.includes(it)); render();
+      root.querySelector('.pc-note').textContent = 'Įkeliama…';
+      root.querySelector('.pc-sel').hidden = false;
+      try {
+        const [tab, popTab] = await Promise.all([loadTable(it.t), it.perPop ? loadTable(STAT_POP.t) : null]);
+        if (st.item !== it) return;
+        const spec = { tab, dimSel: defaultSel(tab, it.sel), change: it.change, perPop: it.perPop };
+        if (it.unitSrc) spec.unitIdx = Math.max(0, tab.units.indexOf(it.unitSrc));
+        if (it.ratio) { const k = tab.dims.findIndex(d => d.n === it.ratio.dim); spec.ratio = { k, num: tab.dims[k].v.indexOf(it.ratio.num), den: tab.dims[k].v.indexOf(it.ratio.den) }; }
+        if (popTab) spec.pop = { tab: popTab, dimSel: defaultSel(popTab, STAT_POP.sel) };
+        st.spec = spec; st.per = null;
+        renderSel(); emit();
+      } catch (e) { root.querySelector('.pc-note').textContent = e.message; }
+    }
+
+    // laikotarpiai, kuriems šiam lygiui yra duomenų
+    function periods() {
+      const lvl = getLevel();
+      return sortedPer(st.spec.tab).filter(([, i]) => computeSpec(st.spec, lvl, i).values.size > 0);
+    }
+    function renderSel() {
+      const box = root.querySelector('.pc-sel'); if (!box || !st.spec) return;
+      box.hidden = false;
+      const ps = periods();
+      if (st.per == null || !ps.some(([, i]) => i === st.per)) st.per = ps[0]?.[1] ?? null;
+      const sel = box.querySelector('#pcPer');
+      sel.innerHTML = ps.map(([p, i]) => `<option value="${i}">${esc(p)}</option>`).join('');
+      if (st.per != null) sel.value = String(st.per);
+      sel.onchange = () => { st.per = +sel.value; emit(); };
+    }
+
+    function emit() {
+      const it = st.item, lvl = getLevel(), note = root.querySelector('.pc-note');
+      if (!st.spec || st.per == null || !avail(it, lvl)) {
+        if (note) note.textContent = avail(it, lvl) ? 'Šiam lygiui duomenų nėra.' : `Šis rodiklis yra tik lygiui „${it.lv.includes('apskritys') ? 'Apskritys' : 'Savivaldybės'}“.`;
+        onChange({ id: it.id, label: it.label, values: new Map(), unit: it.unit || '', source: SRC });
+        return;
+      }
+      const res = computeSpec(st.spec, lvl, st.per);
+      const per = st.spec.tab.per[st.per];
+      if (note) note.textContent = (res.regMode ? 'Duomenys tik 2 regionams. ' : '') + (res.prevPer ? `Pokytis nuo ${res.prevPer} iki ${per}.` : '');
+      onChange({
+        id: it.id, label: it.label, sub: '', period: res.prevPer ? `${res.prevPer}–${per}` : per,
+        unit: it.unit || res.unit || '', lt: res.lt ?? null, values: res.values, regMode: !!res.regMode, diverging: it.scale === 'div',
+        source: SRC
+      });
+    }
+
+    root.addEventListener('click', e => {
+      const b = e.target.closest('button[data-id]');
+      if (b) { e.stopPropagation(); choose(b.dataset.id); } // sąrašas perpiešiamas – meniu neturi užsidaryti
+    });
+    root.addEventListener('toggle', e => { // vienu metu atidaryta viena kategorija
+      const d = e.target; if (!d.matches?.('details.pc') || !d.open) return;
+      st.open = +d.dataset.ci;
+      root.querySelectorAll('details.pc[open]').forEach(x => { if (x !== d) x.open = false; });
+    }, true);
+    render();
+    return {
+      reset() { st.item = null; st.spec = null; render(); },
+      active: () => !!st.item,
+      levelChanged() { render(); if (st.item) { if (st.spec) renderSel(); emit(); } }
+    };
+  };
+
+  // ---------- visų rodiklių naršyklė ----------
+  window.StatCatalog = function ({ root, base, getLevel, onChange }) {
+    if (base) BASE = base;
+    const st = { cat: null, tab: null, meta: null, dimSel: [], per: null, unit: null };
     root.innerHTML = `
       <div class="sc-browse">
         <input class="sc-q" type="search" placeholder="Ieškoti, pvz. gimusieji, nedarbas, galvijai…" aria-label="Ieškoti rodiklio">
@@ -123,21 +257,19 @@
       $('.sc-title').innerHTML = `<b>${esc(meta.title.split(' | ')[0])}</b>`;
       $('.sc-dims').innerHTML = ''; $('.sc-per').innerHTML = '';
       $('.sc-note').textContent = 'Įkeliami duomenys…';
-      let tab = cache.get(t);
-      try {
-        if (!tab) { tab = await fetchJsonGz(base + 't/' + t + '.json.gz'); cache.set(t, tab); if (cache.size > 8) cache.delete(cache.keys().next().value); }
-      } catch (e) { $('.sc-note').textContent = e.message; return; }
+      let tab;
+      try { tab = await loadTable(t); } catch (e) { $('.sc-note').textContent = e.message; return; }
       st.tab = tab; st.meta = meta;
       $('.sc-title').innerHTML = `<b>${esc(meta.title.split(' | ')[0])}</b>${tab.desc ? `<p class="hint">${esc(tab.desc)}</p>` : ''}`;
-      st.dimSel = tab.dims.map(d => { const i = d.v.findIndex(v => TOTAL_RE.test(String(v))); return i >= 0 ? i : 0; });
+      st.dimSel = defaultSel(tab);
+      st.unit = tab.units.length > 1 ? 0 : null;
       const dimLabel = n => meta.dims.find(x => x.n === n)?.l || PRETTY(n);
-      $('.sc-dims').innerHTML = tab.dims.map((d, k) => `<div class="field"><label>${esc(dimLabel(d.n))}</label><select data-k="${k}">${d.v.map((v, i) => `<option value="${i}"${i === st.dimSel[k] ? ' selected' : ''}>${esc(v ?? '—')}</option>`).join('')}</select></div>`).join('');
-      // naujausias laikotarpis viršuje
-      const order = tab.per.map((p, i) => [String(p), i]).sort((a, b) => b[0].localeCompare(a[0]));
+      $('.sc-dims').innerHTML = tab.dims.map((d, k) => `<div class="field"><label>${esc(dimLabel(d.n))}</label><select data-k="${k}">${d.v.map((v, i) => `<option value="${i}"${i === st.dimSel[k] ? ' selected' : ''}>${esc(v ?? '—')}</option>`).join('')}</select></div>`).join('')
+        + (tab.units.length > 1 ? `<div class="field"><label>Matavimo vienetas</label><select data-u="1">${tab.units.map((u, i) => `<option value="${i}">${esc(u)}</option>`).join('')}</select></div>` : '');
+      const order = sortedPer(tab);
       $('.sc-per').innerHTML = order.map(([p, i]) => `<option value="${i}">${esc(p)}</option>`).join('');
       st.per = order[0][1];
-      // jei naujausiam laikotarpiui šio lygio duomenų nėra – imamas naujausias, kuriam yra
-      for (const [, i] of order) { if (extract(tab, getLevel(), st.dimSel, i).values.size) { st.per = i; break; } }
+      for (const [, i] of order) { if (extract(tab, getLevel(), st.dimSel, i, st.unit).values.size) { st.per = i; break; } }
       $('.sc-per').value = String(st.per);
       emit();
     }
@@ -146,36 +278,39 @@
       const tab = st.tab; if (!tab) return;
       const lvl = getLevel();
       const ok = st.meta.lv.some(l => (LV[lvl] || []).includes(l));
-      const res = ok ? extract(tab, lvl, st.dimSel, st.per) : { values: new Map() };
+      const res = ok ? extract(tab, lvl, st.dimSel, st.per, st.unit) : { values: new Map() };
       const sub = tab.dims.map((d, k) => d.v[st.dimSel[k]]).filter(v => v != null && !TOTAL_RE.test(String(v))).join(', ');
       $('.sc-note').textContent = !ok ? 'Šis rodiklis neturi duomenų pasirinktam lygiui – pakeisk lygį viršuje.'
         : res.values.size ? `Duomenys ${res.values.size} teritorijų${res.regMode ? ' (tik 2 regionai: Sostinės ir Vidurio ir vakarų Lietuvos)' : ''}.`
         : 'Šiam pasirinkimui duomenų nėra – pakeisk laikotarpį ar skaidinį.';
       onChange({
         id: tab.t, label: st.meta.title.split(' | ')[0], sub, period: tab.per[st.per],
-        unit: res.unit || '', lt: res.lt ?? null, values: res.values, regMode: !!res.regMode,
-        source: 'Valstybės duomenų agentūra, Lietuvos duomenų portalas (CC BY 4.0)'
+        unit: res.unit || '', lt: res.lt ?? null, values: res.values, regMode: !!res.regMode, source: SRC
       });
     }
 
-    function back() {
+    function back(silent) {
       st.tab = null; st.meta = null;
       $('.sc-sel').hidden = true; $('.sc-browse').hidden = false;
-      renderList(); onChange(null);
+      renderList(); if (!silent) onChange(null);
     }
 
     $('.sc-list').addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if (b) select(b.dataset.t); });
-    $('.sc-back').onclick = back;
-    $('.sc-dims').addEventListener('change', e => { const s = e.target.closest('select[data-k]'); if (s) { st.dimSel[+s.dataset.k] = +s.value; emit(); } });
+    $('.sc-back').onclick = () => back(false);
+    $('.sc-dims').addEventListener('change', e => {
+      const s = e.target.closest('select'); if (!s) return;
+      if (s.dataset.u) st.unit = +s.value; else st.dimSel[+s.dataset.k] = +s.value;
+      emit();
+    });
     $('.sc-per').onchange = () => { st.per = +$('.sc-per').value; emit(); };
     let qt; $('.sc-q').oninput = () => { clearTimeout(qt); qt = setTimeout(renderList, 150); };
 
-    const ready = fetchJsonGz(base + 'catalog.json.gz')
+    const ready = fetchJsonGz(BASE + 'catalog.json.gz')
       .then(c => { st.cat = c; renderList(); return c; })
       .catch(e => { $('.sc-list').innerHTML = `<p class="note">Rodiklių katalogas neįkeltas: ${esc(e.message)}</p>`; });
 
     return {
-      ready, back,
+      ready, back: () => back(false), reset: () => back(true),
       active: () => !!st.tab,
       levelChanged() { if (st.tab) emit(); else renderList(); }
     };

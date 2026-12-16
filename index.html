@@ -65,13 +65,12 @@
             <option value="seniunijos">Seniūnijos</option>
           </select>
         </div>
-        <div class="field">
-          <label for="statInd">Pagrindiniai</label>
-          <select id="statInd"></select>
-        </div>
-        <h2 class="sub">Visi VDA rodikliai <small class="muted" id="statCatN"></small></h2>
-        <div id="statCatalog" class="sc"></div>
+        <div id="statPresets" class="pcs"></div>
         <ol id="statTop" class="toplist" hidden></ol>
+        <div class="btnrow stat-actions">
+          <button id="openCatalog" class="primary" type="button">Visi rodikliai (<span class="statCatN">1 219</span>)</button>
+          <button id="statClear" type="button">Išvalyti</button>
+        </div>
       </div>
     </div>
 
@@ -130,6 +129,20 @@
     </details>
   </section>
 
+  <section id="catPanel" hidden aria-label="Visi rodikliai">
+    <header><b>Visi rodikliai <small class="muted statCatN"></small></b><button id="catClose" class="iconbtn" aria-label="Uždaryti">×</button></header>
+    <div class="field">
+      <label for="catLevel">Lygis</label>
+      <select id="catLevel">
+        <option value="savivaldybes">Savivaldybės</option>
+        <option value="apskritys">Apskritys</option>
+        <option value="seniunijos">Seniūnijos</option>
+      </select>
+    </div>
+    <div id="statCatalog" class="sc"></div>
+    <p class="src">Šaltinis: Valstybės duomenų agentūra, Lietuvos duomenų portalas (CC BY 4.0).</p>
+  </section>
+
   <div id="legends">
     <div id="statLegend" class="legend" hidden>
       <b id="statTitle"></b>
@@ -160,6 +173,7 @@
 <script src="data/seniunijos.js"></script>
 <script src="src/lks94.js"></script>
 <script src="src/terrain-export.js"></script>
+<script src="src/stat-presets.js"></script>
 <script src="src/stat-catalog.js"></script>
 <script src="src/app.js"></script>
 </body>

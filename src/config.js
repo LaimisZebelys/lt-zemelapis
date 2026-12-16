@@ -34,13 +34,6 @@ window.CONFIG = {
   // Sklypai: parsisiųsk parcels.pmtiles (žr. README) ir padėk į data/ aplanką.
   parcels: 'data/parcels.pmtiles',
 
-  // Rodikliai. prop – savybės pavadinimas duomenyse; computed – skaičiuojama naršyklėje.
-  indicators: [
-    { id: 'gyventojai', label: 'Gyventojų skaičius (2024-01-01)', unit: 'gyv.', prop: 'gyventojai',
-      levels: ['savivaldybes', 'apskritys'], source: 'Valstybės duomenų agentūra (OSP), 2024-01-01' },
-    { id: 'tankis', label: 'Gyventojų tankis', unit: 'gyv./km²', prop: 'tankis',
-      levels: ['savivaldybes', 'apskritys'], source: 'Skaičiuota: gyventojai / ribos plotas' },
-    { id: 'plotas', label: 'Plotas', unit: 'km²', prop: 'plotas_km2',
-      levels: ['savivaldybes', 'apskritys', 'seniunijos'], source: 'Skaičiuota iš ribų geometrijos' }
-  ]
+  // Statistikos duomenų aplankas (žr. scripts/stat-update.py). Pagrindinių rodiklių kategorijos – src/stat-presets.js.
+  statBase: 'data/stat/'
 };

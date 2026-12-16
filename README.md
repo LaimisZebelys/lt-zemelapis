@@ -22,8 +22,8 @@ Atsidaryk http://localhost:8080. Failo tiesiog atidaryti dvigubu paspaudimu nega
 | Reljefas | aukščiai spalvomis (0–300 m gradientas), šešėliavimas, 3D reljefas |
 | Ribos | apskritys (10), savivaldybės (60), seniūnijos (544); užvedus pele rodomas pavadinimas, paspaudus – kortelė |
 | Oficialios ribos | Registrų centro ribos, kasdien atnaujinamos (raudona punktyrinė linija) |
-| Statistika | choropletas pagal pasirinktą lygį ir rodiklį; 5 didžiausių sąrašas |
-| Visi VDA rodikliai | 1 219 rodiklių su skaidiniu pagal savivaldybes, apskritis, seniūnijas ar regionus: paieška, temos, skaidinio (lytis, amžius ir kt.) ir laikotarpio pasirinkimas |
+| Statistika | 10 kategorijų (gyventojai, gimstamumas, kaita ir migracija, ekonomika, darbas, sveikata, švietimas, saugumas, būstas, turizmas ir savivaldybės) – 58 pagrindiniai rodikliai su laikotarpio pasirinkimu; pokyčiams – dvipusė spalvų skalė; 5 didžiausių sąrašas |
+| Visi rodikliai | mygtukas atveria skydelį kairėje apačioje: 1 219 VDA rodiklių su paieška, temomis, skaidiniais (lytis, amžius ir kt.) ir laikotarpiais |
 | Braižymas | taškas, linija, poligonas, stačiakampis, apskritimas, laisva ranka, koregavimas; išsaugoma naršyklėje |
 | Matavimai | plotas, perimetras, ilgis, apytikslis gyventojų skaičius poligone |
 | Koordinatės | WGS84 ir LKS94 (EPSG:3346); kai įjungtas 3D režimas – ir aukštis |
@@ -35,7 +35,7 @@ Atsidaryk http://localhost:8080. Failo tiesiog atidaryti dvigubu paspaudimu nega
 ## Duomenys ir šaltiniai
 
 - `data/apskritys.json`, `savivaldybes.json`, `seniunijos.json` – OpenStreetMap ribos (ODbL), paimtos iš [seporaitis/lt-geojson](https://github.com/seporaitis/lt-geojson) (2019 m. eksportas) ir supaprastintos su mapshaper. Jos naudojamos spaudimui, statistikai ir koregavimui.
-- Gyventojai 2024-01-01 – Valstybės duomenų agentūros rodiklis „Nuolatinių gyventojų skaičius metų pradžioje“ (per Vikipedijos lentelę). Suma 2 886 515 sutampa su oficialiu šalies skaičiumi.
+- Gyventojai 2024-01-01 (naudojami poligono gyventojų įverčiui) – Valstybės duomenų agentūros rodiklis „Nuolatinių gyventojų skaičius metų pradžioje“ (per Vikipedijos lentelę). Suma 2 886 515 sutampa su oficialiu šalies skaičiumi.
 - Apskričių gyventojai – jų savivaldybių suma. Seniūnijų ir nubraižytų poligonų gyventojai – įvertis pagal savivaldybės gyventojų tankį (tolygaus pasiskirstymo prielaida).
 - Visi VDA rodikliai – [Lietuvos duomenų portalo API](https://guides.dataportal.gov.lt/lt/docs/api) (Valstybės duomenų agentūra, CC BY 4.0). Paruošti failai guli `data/stat/`: `catalog.json.gz` (sąrašas) ir `t/<lentelė>.json.gz` (vieno rodiklio duomenys, įkeliami tik jį pasirinkus). Savivaldybės ir apskritys susiejamos pagal pavadinimą, seniūnijos – pagal savivaldybę ir pavadinimą.
 - Oficialios ribos – [govlt/national-boundaries](https://github.com/govlt/national-boundaries), Registrų centro duomenys, CC BY 4.0.
@@ -65,7 +65,8 @@ Internete failą reikia talpinti ten, kur veikia Range užklausos ir CORS (pvz. 
 index.html             puslapis
 src/config.js          visi šaltiniai ir rodikliai (čia pridėsi naujus)
 src/app.js             žemėlapio logika
-src/stat-catalog.js    visų VDA rodiklių meniu
+src/stat-presets.js    pagrindinių rodiklių kategorijos (čia keisk ar pridėk)
+src/stat-catalog.js    statistikos skaičiavimas, kategorijų meniu ir visų rodiklių naršyklė
 scripts/stat-update.py rodiklių atnaujinimas iš API
 src/terrain-export.js  3D / aukščių eksportas
 src/lks94.js           WGS84 → LKS94
