@@ -5,53 +5,58 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lietuvos žemėlapis</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Spectral:wght@500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Spectral:wght@600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
 <link rel="stylesheet" href="src/style.css">
 </head>
 <body>
-<div id="app">
-  <aside id="panel">
-    <header class="brand">
-      <h1>Lietuvos žemėlapis</h1>
-      <p>Ribos, statistika, reljefas ir braižymas viename žemėlapyje.</p>
-      <button id="panelToggle" class="iconbtn" aria-label="Suskleisti skydelį">☰</button>
-    </header>
-
-    <div class="scroll-area">
-      <section>
-        <h2>Pagrindas</h2>
+<header id="topbar">
+  <h1>Lietuvos žemėlapis</h1>
+  <nav id="menu" aria-label="Meniu">
+    <div class="menu-item">
+      <button class="menu-btn" aria-expanded="false">Pagrindas</button>
+      <div class="drop">
+        <h2>Pagrindo žemėlapis</h2>
         <div class="seg" id="baseSeg">
-          <button data-base="osm" class="on">Žemėlapis</button>
+          <button data-base="sat">Ortofoto</button>
+          <button data-base="osm">Žemėlapis</button>
           <button data-base="light">Šviesus</button>
           <button data-base="dark">Tamsus</button>
-          <button data-base="sat">Ortofoto</button>
           <button data-base="topo">Topografinis</button>
           <button data-base="osmorg">OpenStreetMap</button>
         </div>
-      </section>
+      </div>
+    </div>
 
-      <section>
+    <div class="menu-item">
+      <button class="menu-btn" aria-expanded="false">Reljefas</button>
+      <div class="drop">
         <h2>Reljefas</h2>
         <label class="row"><input type="checkbox" id="reliefColor"> Aukščiai spalvomis</label>
         <label class="row"><input type="checkbox" id="hillshade"> Šešėliavimas</label>
-        <label class="row"><input type="checkbox" id="terrain3d"> 3D reljefas <small>pakreipk dešiniu pelės mygtuku</small></label>
-        <div id="reliefLegend" class="legend" hidden>
-          <div class="ramp relief"></div>
-          <div class="ticks"><span>0 m</span><span>100</span><span>200</span><span>300 m</span></div>
-        </div>
-      </section>
+        <label class="row"><input type="checkbox" id="terrain3d"> 3D reljefas</label>
+        <p class="hint">3D režime žemėlapį pakreipsi laikydamas dešinį pelės mygtuką.</p>
+      </div>
+    </div>
 
-      <section>
+    <div class="menu-item">
+      <button class="menu-btn" aria-expanded="false">Ribos</button>
+      <div class="drop">
         <h2>Administracinės ribos</h2>
         <label class="row"><input type="checkbox" id="lyr-apskritys"> Apskritys <small>10</small></label>
         <label class="row"><input type="checkbox" id="lyr-savivaldybes" checked> Savivaldybės <small>60</small></label>
         <label class="row"><input type="checkbox" id="lyr-seniunijos"> Seniūnijos <small>544</small></label>
-        <label class="row"><input type="checkbox" id="lyr-official"> Oficialios RC ribos <small>internetu, kasdien atnaujinamos</small></label>
-      </section>
+        <h2 class="sub">Oficialūs registrai</h2>
+        <label class="row"><input type="checkbox" id="lyr-official"> Registrų centro ribos <small>kasdien atnaujinamos</small></label>
+        <label class="row"><input type="checkbox" id="lyr-parcels"> Žemės sklypai <small>nuo 14 mastelio</small></label>
+        <p class="note" id="parcelsNote" hidden></p>
+      </div>
+    </div>
 
-      <section>
-        <h2>Statistika</h2>
+    <div class="menu-item">
+      <button class="menu-btn" aria-expanded="false">Statistika</button>
+      <div class="drop">
+        <h2>Statistika žemėlapyje</h2>
         <div class="field">
           <label for="statLevel">Lygis</label>
           <select id="statLevel">
@@ -64,73 +69,83 @@
           <label for="statInd">Rodiklis</label>
           <select id="statInd"></select>
         </div>
-        <div id="statLegend" class="legend" hidden>
-          <div class="ramp stat"></div>
-          <div class="ticks"><span id="statMin"></span><span id="statMax"></span></div>
-          <p class="src" id="statSrc"></p>
-        </div>
         <ol id="statTop" class="toplist" hidden></ol>
-      </section>
+      </div>
+    </div>
 
-      <section>
-        <h2>Sklypai</h2>
-        <label class="row"><input type="checkbox" id="lyr-parcels"> Žemės sklypų ribos <small>matosi priartinus</small></label>
-        <p class="note" id="parcelsNote" hidden></p>
-      </section>
-
-      <section>
-        <h2>Mano brėžiniai</h2>
+    <div class="menu-item">
+      <button class="menu-btn" aria-expanded="false" id="drawMenuBtn">Braižymas</button>
+      <div class="drop">
+        <h2>Įrankiai</h2>
+        <div id="toolbar" class="tools" role="toolbar" aria-label="Braižymo įrankiai">
+          <button data-tool="static" class="on">Naršyti</button>
+          <button data-tool="point">Taškas</button>
+          <button data-tool="linestring">Linija</button>
+          <button data-tool="polygon">Poligonas</button>
+          <button data-tool="rectangle">Stačiakampis</button>
+          <button data-tool="circle">Apskritimas</button>
+          <button data-tool="freehand">Laisva ranka</button>
+          <button data-tool="select">Koreguoti</button>
+        </div>
+        <h2 class="sub">Mano brėžiniai</h2>
+        <ul id="drawList" class="drawlist"></ul>
         <div class="btnrow">
           <button id="exportGeo">Eksportuoti GeoJSON</button>
           <label class="filebtn">Importuoti<input type="file" id="importGeo" accept=".geojson,.json"></label>
           <button id="clearDraw" class="danger">Ištrinti viską</button>
         </div>
-        <ul id="drawList" class="drawlist"></ul>
-      </section>
+      </div>
+    </div>
 
-      <section class="soon">
-        <h2>Ruošiama</h2>
-        <ul>
+    <div class="menu-item">
+      <button class="menu-btn" aria-expanded="false">Ruošiama</button>
+      <div class="drop">
+        <h2>Netrukus</h2>
+        <ul class="soon">
           <li>Inžineriniai tinklai (Regia, Geoportal.lt)</li>
-          <li>Visi OSP rodikliai (gimstamumas, migracija, atlyginimai…)</li>
+          <li>Visi OSP rodikliai: gimstamumas, migracija, atlyginimai</li>
           <li>Gruntai, naudingosios iškasenos, žemės naudojimas</li>
           <li>Rinkimų rezultatai ir prognozės</li>
           <li>Valdžia ir finansai: merai, seniūnai, biudžetai</li>
           <li>3D pastatai ir LiDAR reljefas</li>
         </ul>
-      </section>
+      </div>
     </div>
-  </aside>
+  </nav>
+  <span id="toolBadge" hidden></span>
+</header>
 
-  <main id="mapwrap">
-    <div id="map"></div>
+<main id="mapwrap">
+  <div id="map"></div>
 
-    <div id="toolbar" role="toolbar" aria-label="Braižymo įrankiai">
-      <button data-tool="static" class="on" title="Naršyti ir spausti ant ribų">Naršyti</button>
-      <button data-tool="point" title="Taškas">Taškas</button>
-      <button data-tool="linestring" title="Linija (atstumas)">Linija</button>
-      <button data-tool="polygon" title="Poligonas (plotas, gyventojai)">Poligonas</button>
-      <button data-tool="rectangle" title="Stačiakampis">Stačiakampis</button>
-      <button data-tool="circle" title="Apskritimas">Apskritimas</button>
-      <button data-tool="freehand" title="Laisva ranka">Ranka</button>
-      <button data-tool="select" title="Pasirinkti ir koreguoti">Koreguoti</button>
+  <div id="editBar" hidden>
+    <span id="editTitle">Koreguojama riba</span>
+    <button id="editSave" class="primary">Išsaugoti</button>
+    <button id="editCancel">Atšaukti</button>
+  </div>
+
+  <div id="card" hidden>
+    <button id="cardClose" class="iconbtn" aria-label="Uždaryti">×</button>
+    <div id="cardBody"></div>
+  </div>
+
+  <div id="legends">
+    <div id="statLegend" class="legend" hidden>
+      <b id="statTitle"></b>
+      <div class="ramp stat"></div>
+      <div class="ticks"><span id="statMin"></span><span id="statMax"></span></div>
+      <p class="src" id="statSrc"></p>
     </div>
-
-    <div id="editBar" hidden>
-      <span id="editTitle">Koreguojama riba</span>
-      <button id="editSave" class="primary">Išsaugoti</button>
-      <button id="editCancel">Atšaukti</button>
+    <div id="reliefLegend" class="legend" hidden>
+      <b>Aukštis virš jūros lygio</b>
+      <div class="ramp relief"></div>
+      <div class="ticks"><span>0 m</span><span>100</span><span>200</span><span>300 m</span></div>
     </div>
+  </div>
 
-    <div id="card" hidden>
-      <button id="cardClose" class="iconbtn" aria-label="Uždaryti">×</button>
-      <div id="cardBody"></div>
-    </div>
-
-    <div id="hoverTip" hidden></div>
-    <div id="status"><span id="coords">Užvesk pelę ant žemėlapio</span></div>
-  </main>
-</div>
+  <div id="hoverTip" hidden></div>
+  <div id="status"><span id="coords">Užvesk pelę ant žemėlapio</span></div>
+</main>
 
 <script src="vendor/maplibre-gl.js"></script>
 <script src="vendor/pmtiles.js"></script>

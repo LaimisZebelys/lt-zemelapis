@@ -49,7 +49,7 @@ async function init() {
   // pagrindai
   for (const [id, b] of Object.entries(C.basemaps)) {
     map.addSource('base-' + id, { type: 'raster', tiles: b.tiles, tileSize: 256, maxzoom: b.maxzoom, attribution: b.attribution });
-    map.addLayer({ id: 'base-' + id, type: 'raster', source: 'base-' + id, layout: { visibility: id === 'osm' ? 'visible' : 'none' } });
+    map.addLayer({ id: 'base-' + id, type: 'raster', source: 'base-' + id, layout: { visibility: id === (C.defaultBase || 'sat') ? 'visible' : 'none' } });
   }
   // reljefas
   const dem = { type: 'raster-dem', tiles: C.dem.tiles, tileSize: 256, maxzoom: C.dem.maxzoom, encoding: C.dem.encoding, attribution: C.dem.attribution };
@@ -95,6 +95,9 @@ async function init() {
 
   initDraw();
   bindUI();
+  const b0 = C.defaultBase || 'sat';
+  $$('#baseSeg button').forEach(x => x.classList.toggle('on', x.dataset.base === b0));
+  themeLines(b0);
   syncAdminVisibility();
   fillIndicators();
 }
@@ -138,6 +141,7 @@ function applyStats() {
   const expr = stops.length > 2 ? ['interpolate', ['linear'], ['get', ind.prop], ...stops] : RAMP[2];
   map.setPaintProperty(lvl + '-fill', 'fill-color', ['case', ['==', ['typeof', ['get', ind.prop]], 'number'], expr, 'rgba(0,0,0,0)']);
   leg.hidden = false;
+  $('#statTitle').textContent = ind.label;
   $('#statMin').textContent = fmt(vals[0], 1) + ' ' + ind.unit;
   $('#statMax').textContent = fmt(vals[vals.length - 1], 1) + ' ' + ind.unit;
   $('#statSrc').textContent = 'Šaltinis: ' + ind.source + '. Spalvos – pagal kvartilius.';
@@ -150,6 +154,12 @@ function applyStats() {
 
 // ---------- matomumas ----------
 function setVis(id, on) { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); }
+// ribų spalvos: ant tamsių pagrindų (ortofoto, tamsus) – šviesios linijos
+function themeLines(base) {
+  const darkBg = base === 'sat' || base === 'dark';
+  const colors = darkBg ? { seniunijos: '#d9dbe4', savivaldybes: '#ffffff', apskritys: '#ffd23f' } : { seniunijos: '#6b6f80', savivaldybes: '#14110f', apskritys: '#1d2bd8' };
+  for (const l of ORDER) if (map.getLayer(l + '-line')) map.setPaintProperty(l + '-line', 'line-color', colors[l]);
+}
 function syncAdminVisibility() {
   for (const l of ORDER) { const on = $('#lyr-' + l).checked; setVis(l + '-line', on); setVis(l + '-fill', on); }
   const off = $('#lyr-official').checked;
@@ -329,6 +339,9 @@ function setTool(t) {
   if (editing && t !== 'select') return;
   tool = t; draw.setMode(t);
   $$('#toolbar button').forEach(b => b.classList.toggle('on', b.dataset.tool === t));
+  const badge = $('#toolBadge'), lbl = $(`#toolbar [data-tool="${t}"]`)?.textContent;
+  badge.hidden = t === 'static';
+  badge.textContent = 'Įrankis: ' + lbl + ' · Esc – baigti';
   $('#hoverTip').hidden = true;
 }
 
@@ -375,6 +388,7 @@ function bindUI() {
     const b = e.target.closest('button'); if (!b) return;
     $$('#baseSeg button').forEach(x => x.classList.toggle('on', x === b));
     for (const id of Object.keys(C.basemaps)) setVis('base-' + id, id === b.dataset.base);
+    themeLines(b.dataset.base);
   });
   $('#reliefColor').onchange = e => { setVis('relief', e.target.checked); $('#reliefLegend').hidden = !e.target.checked; };
   $('#hillshade').onchange = e => setVis('hillshade', e.target.checked);
@@ -430,7 +444,19 @@ function bindUI() {
     if (b.dataset.confirm) { draw.removeFeatures(myDrawings().map(f => f.id)); saveDrawings(); delete b.dataset.confirm; b.textContent = 'Ištrinti viską'; }
     else { b.dataset.confirm = 1; b.textContent = 'Tikrai ištrinti?'; setTimeout(() => { delete b.dataset.confirm; b.textContent = 'Ištrinti viską'; }, 3000); }
   };
-  $('#panelToggle').onclick = () => document.body.classList.toggle('collapsed');
+  // viršutinis meniu
+  const items = $$('.menu-item');
+  const closeMenus = except => items.forEach(it => { if (it !== except) { it.classList.remove('open'); it.querySelector('.menu-btn').setAttribute('aria-expanded', 'false'); } });
+  items.forEach(it => it.querySelector('.menu-btn').addEventListener('click', e => {
+    e.stopPropagation();
+    const open = !it.classList.contains('open');
+    closeMenus(it); it.classList.toggle('open', open);
+    e.currentTarget.setAttribute('aria-expanded', String(open));
+  }));
+  document.addEventListener('click', e => { if (!e.target.closest('.menu-item')) closeMenus(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('.menu-item.open')) closeMenus(); else if (tool !== 'static' && !editing) setTool('static'); } });
+  $('#toolbar').addEventListener('click', e => { if (e.target.closest('button')) closeMenus(); });
+  $('#drawList').addEventListener('click', () => closeMenus());
 
   // pelė
   let hovered = null;

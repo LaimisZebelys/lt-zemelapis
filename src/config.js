@@ -2,6 +2,7 @@
 window.CONFIG = {
   center: [23.9, 55.25],
   zoom: 6.6,
+  defaultBase: 'sat', // pradinis pagrindas
 
   basemaps: {
     // Esri plytelės veikia be API rakto. OSM – savanorių serveris, tinka tik nedideliam srautui.
