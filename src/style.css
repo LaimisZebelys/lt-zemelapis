@@ -352,3 +352,12 @@ select{padding:6px 8px;font-size:13px;border-radius:7px}
 .geo-leg summary{cursor:pointer;color:var(--muted)}
 .geo-leg img{display:block;max-width:100%;margin-top:4px;border-radius:4px}
 hr.geo-hr{border:0;border-top:1px dashed var(--line);margin:4px 0}
+.geo-grp{border-bottom:1px solid var(--line)}
+.geo-grp summary{cursor:pointer;padding:8px 2px;font-weight:600;font-size:13px;list-style:none;display:flex;align-items:center;gap:8px}
+.geo-grp summary::-webkit-details-marker{display:none}
+.geo-grp summary::before{content:'▸';color:var(--muted);transition:transform .15s}
+.geo-grp[open] summary::before{transform:rotate(90deg)}
+.geo-n{margin-left:auto;background:var(--accent);color:#fff;border-radius:999px;font-size:11px;min-width:18px;text-align:center;padding:0 5px}
+.geo-n:empty{display:none}
+.geo-grp .row{padding-left:14px}
+.geo-grp[open]{padding-bottom:6px}
