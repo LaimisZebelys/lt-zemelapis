@@ -24,7 +24,7 @@ Atsidaryk http://localhost:8080. Failo tiesiog atidaryti dvigubu paspaudimu nega
 | Oficialios ribos | Registrų centro ribos, kasdien atnaujinamos (raudona punktyrinė linija) |
 | Statistika | 10 kategorijų (gyventojai, gimstamumas, kaita ir migracija, ekonomika, darbas, sveikata, švietimas, saugumas, būstas, turizmas ir savivaldybės) – 58 pagrindiniai rodikliai su laikotarpio pasirinkimu; pokyčiams – dvipusė spalvų skalė; 5 didžiausių sąrašas |
 | Visi rodikliai | mygtukas atveria skydelį kairėje apačioje: 1 219 VDA rodiklių su paieška, temomis, skaidiniais (lytis, amžius ir kt.) ir laikotarpiais |
-| Rinkimai | atskiras meniu: 2024 m. Seimo rinkimai (VRK) – partijų sąrašai, vienmandačių I ir II turai; apylinkės (1 894), apygardos (70) ir savivaldybės; laimėjusi partija / pirmaujantis kandidatas, partijos balsų dalis arba aktyvumas; kortelėje – visi kandidatai su balsais ir išrinktasis; paspaudus – rezultatai kortelėje. Mygtukas „Partijų reitingai“ atveria naujausių apklausų lentelę (`data/rinkimai/apklausos.json`) |
+| Rinkimai | atskiras meniu: visi VRK rinkimai nuo 2016 m. – Seimo (2016, 2020, 2024), savivaldybių tarybų ir merų (2019, 2023), Respublikos Prezidento (2019, 2024), Europos Parlamento (2019, 2024). Seimo rinkimuose renkamasi tarp partijų sąrašų ir vienmandačių (I ar II turo), savivaldoje – tarp tarybų sąrašų ir merų turų, prezidento – tarp turų. Lygiai: apylinkės (2024 m. ribose), apygardos (Seimo), savivaldybės; spalvos – laimėjusi partija / pirmaujantis kandidatas, partijos balsų dalis arba aktyvumas; kortelėje – visi kandidatai su balsais ir išrinktasis. Mygtukas „Partijų reitingai“ atveria naujausių apklausų lentelę (`data/rinkimai/apklausos.json`) |
 | Braižymas | taškas, linija, poligonas, stačiakampis, apskritimas, laisva ranka, koregavimas; išsaugoma naršyklėje |
 | Matavimai | plotas, perimetras, ilgis, apytikslis gyventojų skaičius poligone |
 | Koordinatės | WGS84 ir LKS94 (EPSG:3346); kai įjungtas 3D režimas – ir aukštis |
@@ -45,7 +45,9 @@ Atsidaryk http://localhost:8080. Failo tiesiog atidaryti dvigubu paspaudimu nega
 ### Rinkimų duomenys
 
 - Ribos: `python3 scripts/rinkimai-ribos.py 2024_LRS_geo.json data/rinkimai` – apylinkės iš [bucaneer/rinkimai](https://github.com/bucaneer/rinkimai) (VRK ribos), apygardos – sujungtos apylinkės.
-- Rezultatai: `python3 scripts/rinkimai-vrk-siuntimas.py vrk-raw` (≈5 800 VRK JSON failų: abu turai, partijų sąrašai ir kandidatai kiekvienoje apylinkėje ir apygardoje), tada `python3 scripts/rinkimai-vrk-2024.py vrk-raw data/rinkimai/apylinkes.json.gz data/rinkimai/2024-seimas.json.gz`.
+- Rezultatai: rinkimų sąrašas – `scripts/rinkimai-sarasas.json` (VRK rinkimų ir turų id). `python3 scripts/rinkimai-vrk-siuntimas.py vrk-raw` parsiunčia ≈41 000 VRK JSON failų (visi turai, partijų sąrašai ir kandidatai kiekvienoje apylinkėje ir apygardoje; jau parsiųsti nesiunčiami iš naujo), tada `python3 scripts/rinkimai-vrk-kurimas.py vrk-raw data/rinkimai/apylinkes.json.gz data/rinkimai scripts/rinkimai-sarasas.json` sukuria `data/rinkimai/<id>.json.gz` ir sąrašą `rinkimai.json`.
+- Senesnių rinkimų apylinkės priskiriamos 2024 m. poligonams: pagal VRK id, tada pagal savivaldybę ir pavadinimą, apygardą ir numerį, o likusios – pagal būstinės vietą. Užsienio apylinkės įskaičiuojamos tik į Lietuvos sumą.
+- 2016 m. VRK archyve vienmandačių I turo rezultatų nėra (vietoj jų grąžinamas II turas), todėl rodomas tik II turas.
 
 ### Rodiklių atnaujinimas
 
@@ -93,5 +95,5 @@ scripts/serve.mjs      vietinis serveris
 1. Automatinis rodiklių atnaujinimas (GitHub Actions kartą per savaitę), didžiųjų lentelių skaidymas.
 2. Geoportal.lt WMS: ORT10LT ortofoto, inžineriniai tinklai, Regia sluoksniai su patogia legenda ir iššokančia lentele.
 3. Gruntai ir naudingosios iškasenos (LGT), žemės naudojimas (CORINE).
-4. Rinkimai (VRK), valdžia (merai, seniūnai), biudžetai.
+4. Seniūnai (atviro sąrašo nėra), biudžetai; 2014–2015 m. rinkimai.
 5. LiDAR reljefas ir pastatų 3D (iš kontūrų ir aukščių), GLB / DXF eksportas.

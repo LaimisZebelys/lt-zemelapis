@@ -246,3 +246,38 @@ table.polls tr.muted td{color:var(--muted)}
 .el-cands span small,.el-cands em small{display:block;color:var(--muted);font-size:11px;font-style:normal}
 .el-cands em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums;font-weight:500}
 .el-lv button:disabled{opacity:.4;cursor:not-allowed}
+
+/* ---------- kompaktiškas išdėstymas (meniu, kortelė, legenda) ---------- */
+.drop{width:300px;padding:12px 14px 14px;max-height:calc(100vh - var(--barh) - 24px)}
+.drop.wide{width:340px}
+h2{margin:0 0 8px}
+h2.sub{margin-top:10px;padding-top:10px}
+.row{padding:4px 0;gap:8px}
+.field{grid-template-columns:64px minmax(0,1fr);gap:6px;margin-bottom:6px}
+.field label{font-size:12.5px}
+select{padding:6px 8px;font-size:13px;border-radius:7px}
+.seg,.tools{gap:4px}
+.seg button,.tools button,.btnrow button,.btn,.filebtn{padding:7px 8px;border-radius:7px;font-size:12.5px}
+#baseSeg,.el-lv{grid-template-columns:repeat(3,1fr)}
+.el-lv{margin:6px 0}
+.btnrow{gap:4px;margin-top:8px}
+.hint{font-size:12px;margin-top:4px}
+.pc summary{padding:7px 2px;font-size:13px}
+.pc li button{padding:5px 8px 5px 16px}
+.pc-sel{padding:2px 0 4px 16px}
+.pc-lv{margin:2px 0 6px}
+.pc-lv button{padding:5px 4px}
+.stat-actions{margin-top:10px}
+.toplist{margin-top:8px}
+.toplist li{padding:3px 8px;font-size:12.5px}
+.el-h{margin:8px 0 3px}
+.el-bars{gap:1px}
+.el-bars li{padding:1px 4px}
+#card{padding:12px 14px;width:310px}
+#card h3{font-size:21px;margin-bottom:8px}
+.leader{padding:7px 10px;margin-bottom:8px}
+.legend{padding:10px 12px}
+#catPanel{padding:10px 12px}
+#pollPanel{padding:10px 12px}
+@media (min-width:901px){ #card:not([hidden]) ~ #pollPanel{right:378px} }
+.kv{padding:4px 0;font-size:13px}
