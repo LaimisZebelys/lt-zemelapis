@@ -24,7 +24,7 @@ Atsidaryk http://localhost:8080. Failo tiesiog atidaryti dvigubu paspaudimu nega
 | Oficialios ribos | Registrų centro ribos, kasdien atnaujinamos (raudona punktyrinė linija) |
 | Statistika | 10 kategorijų (gyventojai, gimstamumas, kaita ir migracija, ekonomika, darbas, sveikata, švietimas, saugumas, būstas, turizmas ir savivaldybės) – 58 pagrindiniai rodikliai su laikotarpio pasirinkimu; pokyčiams – dvipusė spalvų skalė; 5 didžiausių sąrašas |
 | Visi rodikliai | mygtukas atveria skydelį kairėje apačioje: 1 219 VDA rodiklių su paieška, temomis, skaidiniais (lytis, amžius ir kt.) ir laikotarpiais |
-| Rinkimai | atskiras meniu: 2024 m. Seimo rinkimai (partijų sąrašai) apylinkėse (1 894), apygardose (70) ir savivaldybėse – laimėjusi partija, partijos balsų dalis arba aktyvumas; paspaudus – rezultatai kortelėje. Mygtukas „Partijų reitingai“ atveria naujausių apklausų lentelę (`data/rinkimai/apklausos.json`) |
+| Rinkimai | atskiras meniu: 2024 m. Seimo rinkimai (VRK) – partijų sąrašai, vienmandačių I ir II turai; apylinkės (1 894), apygardos (70) ir savivaldybės; laimėjusi partija / pirmaujantis kandidatas, partijos balsų dalis arba aktyvumas; kortelėje – visi kandidatai su balsais ir išrinktasis; paspaudus – rezultatai kortelėje. Mygtukas „Partijų reitingai“ atveria naujausių apklausų lentelę (`data/rinkimai/apklausos.json`) |
 | Braižymas | taškas, linija, poligonas, stačiakampis, apskritimas, laisva ranka, koregavimas; išsaugoma naršyklėje |
 | Matavimai | plotas, perimetras, ilgis, apytikslis gyventojų skaičius poligone |
 | Koordinatės | WGS84 ir LKS94 (EPSG:3346); kai įjungtas 3D režimas – ir aukštis |
@@ -45,7 +45,7 @@ Atsidaryk http://localhost:8080. Failo tiesiog atidaryti dvigubu paspaudimu nega
 ### Rinkimų duomenys
 
 - Ribos: `python3 scripts/rinkimai-ribos.py 2024_LRS_geo.json data/rinkimai` – apylinkės iš [bucaneer/rinkimai](https://github.com/bucaneer/rinkimai) (VRK ribos), apygardos – sujungtos apylinkės.
-- Rezultatai (laikinai): `python3 scripts/rinkimai-2024-laikini.py data.csv data/rinkimai/apylinkes.json.gz data/rinkimai/2024-seimas.json.gz` – partijų sąrašų procentai apylinkėse. Pilni VRK duomenys (kandidatai, balsų skaičiai, II turas, balsai paštu) bus imami iš `www.vrk.lt/statiniai/puslapiai/rinkimai/…` JSON.
+- Rezultatai: `python3 scripts/rinkimai-vrk-siuntimas.py vrk-raw` (≈5 800 VRK JSON failų: abu turai, partijų sąrašai ir kandidatai kiekvienoje apylinkėje ir apygardoje), tada `python3 scripts/rinkimai-vrk-2024.py vrk-raw data/rinkimai/apylinkes.json.gz data/rinkimai/2024-seimas.json.gz`.
 
 ### Rodiklių atnaujinimas
 
