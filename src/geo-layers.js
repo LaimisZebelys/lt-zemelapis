@@ -31,6 +31,62 @@
       { ws: 'lc', name: 'LC.LandCoverSurfaces.EcoLandscapeElement_2026', label: 'Kraštovaizdžio elementai', hint: 'gyvatvorės, medžių juostos, tvenkiniai', minzoom: 11 }
     ] }
   ];
+  // Savi spalvų stiliai (SLD_BODY): geoportalo numatytasis geologijos stilius rodo tik kontūrus arba nieko.
+  // like – dalis reikšmės (nepaisant raidžių dydžio), eq – tiksli reikšmė.
+  const STYLES = {
+    'GE.GeologicUnit.LithogeneticUnit': { field: 'eventenvironment_title', title: 'Nuogulų kilmė', rules: [
+      ['Moreninės (ledyno) nuogulos', '#d6b37a', { like: ['glacier', 'subglacial', 'englacial'] }],
+      ['Ledyno tirpsmo vandenų (smėlis, žvyras)', '#f3d46b', { like: ['glaciofluvial', 'outwash'] }],
+      ['Prieledyninių ežerų (molis, aleuritas)', '#a9c6e6', { like: ['laciolacustrine'] }],
+      ['Ežerų nuogulos', '#7fb2d4', { eq: ['lacustrine setting'] }],
+      ['Upių slėnių nuogulos', '#9fd39d', { like: ['alluvial', 'elta'] }],
+      ['Pelkių nuogulos, durpės', '#8a6a49', { like: ['bog', 'swamp', 'wetland'] }],
+      ['Vėjo (eolinės) nuogulos, kopos', '#fbeab0', { like: ['eolian', 'dune'] }],
+      ['Jūros, marių, pajūrio nuogulos', '#4f9cc0', { like: ['marine', 'lagoonal', 'oastal plain', 'shoreline', 'shelf'] }],
+      ['Šlaitų ir kitos', '#c8c8c8', { else: true }]
+    ] },
+    'GE.GeologicUnit.BiostratigraphicUnit': { field: 'oldernamedage_title', title: 'Geologinis periodas', rules: [
+      ['Neogenas', '#ffe619', { eq: ['Piacenzian', 'Neogene'] }],
+      ['Paleogenas', '#fd9a52', { eq: ['Danian', 'Selandian', 'Bartonian', 'Priabonian', 'Paleogene'] }],
+      ['Vėlyvoji kreida', '#a6d84a', { eq: ['Cenomanian', 'Turonian', 'Coniacian', 'Santonian', 'Campanian', 'Maastrichtian'] }],
+      ['Ankstyvoji kreida', '#8ccd57', { eq: ['Albian'] }],
+      ['Jura', '#34b2c9', { eq: ['Callovian', 'Oxfordian'] }],
+      ['Triasas', '#9c5fa8', { eq: ['Induan'] }],
+      ['Permas', '#f04028', { eq: ['Artinskian', 'Wuchiapingian'] }],
+      ['Karbonas', '#67a599', { eq: ['Tournaisian'] }],
+      ['Devonas', '#cb8c37', { eq: ['Eifelian', 'Givetian', 'Frasnian', 'Famennian'] }],
+      ['Silūras', '#b3e1b6', { eq: ['Homerian', 'Pridoli'] }]
+    ] },
+    'GE.GeomorphologicFeature': { field: 'naturalgeomorphologicfeaturetype_title', title: 'Reljefo kilmė', rules: [
+      ['Ledyninės formos (moreninės)', '#d6b37a', { eq: ['glacial features'] }],
+      ['Ledyno tirpsmo vandenų formos', '#f3d46b', { eq: ['glaciofluvial features'] }],
+      ['Prieledyninių ežerų lygumos', '#a9c6e6', { eq: ['glaciolacustrine features'] }],
+      ['Ežerinės formos', '#7fb2d4', { eq: ['lacustrine features'] }],
+      ['Upių slėniai', '#9fd39d', { eq: ['alluvial and fluvial features', 'fluvial features'] }],
+      ['Šlaitai', '#c9b8a0', { eq: ['slope features'] }],
+      ['Vėjo formos, kopos', '#fbeab0', { eq: ['eolian features'] }],
+      ['Pajūrio šlapynės ir pakrantės', '#4f9cc0', { eq: ['coastal wetland features', 'litoral features'] }],
+      ['Erozinis paviršius', '#e2a3a3', { eq: ['erosion surface'] }]
+    ] }
+  };
+  const xesc = v => v.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  // kompaktiškas SLD (be vardų erdvių – GeoServer jį priima), nes GET užklausa ribojama ~8 000 simbolių
+  function sld(name) {
+    const st = STYLES[name]; if (!st) return '';
+    const P = `<PropertyName>${st.field}</PropertyName>`;
+    const cond = r => r.else ? null : [
+      ...(r.like || []).map(v => `<PropertyIsLike wildCard='*' singleChar='.' escape='!'>${P}<Literal>*${xesc(v)}*</Literal></PropertyIsLike>`),
+      ...(r.eq || []).map(v => `<PropertyIsEqualTo>${P}<Literal>${xesc(v)}</Literal></PropertyIsEqualTo>`)];
+    const rules = st.rules.map(([, color, r]) => {
+      const c = cond(r);
+      const filter = !c ? '<ElseFilter/>' : `<Filter>${c.length > 1 ? `<Or>${c.join('')}</Or>` : c[0]}</Filter>`;
+      return `<Rule>${filter}<PolygonSymbolizer><Fill><CssParameter name='fill'>${color}</CssParameter></Fill></PolygonSymbolizer></Rule>`;
+    }).join('');
+    const line = `<FeatureTypeStyle><Rule><PolygonSymbolizer><Stroke><CssParameter name='stroke'>#5a5048</CssParameter><CssParameter name='stroke-width'>0.4</CssParameter></Stroke></PolygonSymbolizer></Rule></FeatureTypeStyle>`;
+    return `<StyledLayerDescriptor version='1.0.0'><NamedLayer><Name>${name}</Name><UserStyle><FeatureTypeStyle>${rules}</FeatureTypeStyle>${line}</UserStyle></NamedLayer></StyledLayerDescriptor>`;
+  }
+  // koduojami tik būtini simboliai (encodeURIComponent ištęstų užklausą ~1,5 karto)
+  const qenc = v => v.replace(/[%<>"# &+\n]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0'));
   const ALL = GROUPS.flatMap(g => g.layers);
   ALL.forEach(l => l.id = 'geo-' + l.name.replace(/[^A-Za-z0-9]+/g, '-').toLowerCase());
   const R = 20037508.342789244;
@@ -38,12 +94,13 @@
   const unmerc = (x, y) => [x / R * 180, Math.atan(Math.exp(y / R * Math.PI)) * 360 / Math.PI - 90];
   const legendUrl = l => `${BASE}${l.ws}/ows?service=WMS&version=1.3.0&request=GetLegendGraphic&format=image/png&width=16&height=16&layer=${l.name}&LEGEND_OPTIONS=fontAntiAliasing:true;fontSize:11;fontColor:0xECEBE8;bgColor:0x2B2A28&transparent=false`;
   const T = window.GEO_LT || {};
-  const tr1 = (field, x) => T[field]?.[x] ?? T.any?.[x] ?? x;
-  const tr = (field, v) => !v ? '' : (T[field]?.[v] ?? T.any?.[v] ?? v.split(',').map(x => tr1(field, x.trim())).join(', '));
+  const fieldOf = f => f === 'age' ? 'oldernamedage_title' : f;
+  const tr1 = (field, x) => T[fieldOf(field)]?.[x] ?? T.any?.[x] ?? x;
+  const tr = (field, v) => !v ? '' : (T[fieldOf(field)]?.[v] ?? T.any?.[v] ?? v.split(',').map(x => tr1(field, x.trim())).join(', '));
   const FIELD_LT = {
     material_title: 'Nuogulos', eventenvironment_title: 'Susidarymo aplinka', eventprocess_title: 'Procesas',
     oldernamedage_title: 'Amžius (nuo)', youngernamedage_title: 'Amžius (iki)', naturalgeomorphologicfeaturetype_title: 'Reljefo tipas',
-    localid: 'Kodas', conditionofgroundwaterbody_title: 'Būklė', mineralization_title: 'Mineralizacija', description: 'Aprašymas', class_href: 'Žemės danga'
+    localid: 'Kodas', age: 'Amžius', conditionofgroundwaterbody_title: 'Būklė', mineralization_title: 'Mineralizacija', description: 'Aprašymas', class_href: 'Žemės danga'
   };
 
   window.GeoLayers = function ({ map, root, esc, showCard, pointRows }) {
@@ -83,7 +140,7 @@
         for (const l of on) {
           const o = imgs.get(l.id);
           if (l.minzoom && map.getZoom() < l.minzoom) { o.el.hidden = true; continue; }
-          const url = `${BASE}${l.ws}/wms?service=WMS&version=1.1.1&request=GetMap&layers=${l.name}&styles=&format=image/png&transparent=true&srs=EPSG:3857&bbox=${bbox.join(',')}&width=${Math.round(w * k)}&height=${Math.round(h * k)}`;
+          const url = `${BASE}${l.ws}/wms?service=WMS&version=1.1.1&request=GetMap&layers=${l.name}&styles=&format=image/png&transparent=true&srs=EPSG:3857&bbox=${bbox.join(',')}&width=${Math.round(w * k)}&height=${Math.round(h * k)}` + (STYLES[l.name] ? '&SLD_BODY=' + qenc(sld(l.name)) : '');
           const im = new Image();
           im.onload = () => { if (!on.has(l)) return; o.el.src = im.src; o.bbox = bbox; o.el.hidden = false; place(o); };
           im.onerror = () => note(`„${l.label}“: geoportalas vaizdo negrąžino – gali būti laikinai neprieinamas.`, true);
@@ -107,7 +164,9 @@
       note(''); legend(); refresh();
     }
     function legend() {
-      $('#geoLegend').innerHTML = [...on].map(l => `<details class="geo-leg"><summary>Legenda: ${l.label}</summary><img src="${legendUrl(l)}" alt="Legenda: ${l.label}" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('small'),{textContent:'Legenda nepasiekiama'}))"></details>`).join('');
+      $('#geoLegend').innerHTML = [...on].map(l => STYLES[l.name]
+        ? `<details class="geo-leg" open><summary>Legenda: ${l.label}</summary><ul class="geo-sw">${STYLES[l.name].rules.map(([t, c]) => `<li><i style="background:${c}"></i>${t}</li>`).join('')}</ul></details>`
+        : `<details class="geo-leg"><summary>Legenda: ${l.label}</summary><img src="${legendUrl(l)}" alt="Legenda: ${l.label}" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('small'),{textContent:'Legenda nepasiekiama'}))"></details>`).join('');
     }
     root.addEventListener('change', e => { const id = e.target.dataset.geo; if (id) setLayer(ALL.find(l => l.id === id), e.target.checked); });
     $('#geoOp').addEventListener('input', e => {
@@ -121,7 +180,16 @@
       const r = await fetch(url); if (!r.ok) throw new Error(r.status);
       return JSON.parse(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text());
     }
-    function loadLocal(id) { return local[id] ||= gz(`data/zeme/${id}.json.gz`).catch(() => { delete local[id]; return null; }); }
+    const TILED = new Set(['litho', 'geom', 'corine']); // dideli sluoksniai suskaidyti kvadratais (data/zeme/<id>/)
+    const cached = (key, url) => local[key] ||= gz(url).catch(() => { delete local[key]; return null; });
+    function loadLocal(id) { return cached(id, TILED.has(id) ? `data/zeme/${id}/meta.json.gz` : `data/zeme/${id}.json.gz`); }
+    async function dataAt(id, lngLat) {
+      const meta = await loadLocal(id); if (!meta || !TILED.has(id)) return meta;
+      const k = `${Math.floor((lngLat.lng - meta.x0) / meta.dx)}_${Math.floor((lngLat.lat - meta.y0) / meta.dy)}`;
+      if (!meta.tiles.includes(k)) return { ...meta, features: [] };
+      const t = await cached(id + '/' + k, `data/zeme/${id}/${k}.json.gz`);
+      return t && { ...meta, features: t.features };
+    }
     const inside = (g, pt) => { try { return turf.booleanPointInPolygon(pt, g); } catch { return false; } };
     function lookup(d, lngLat) {
       const pt = [lngLat.lng, lngLat.lat], hits = [];
@@ -130,7 +198,12 @@
         if (inside(f.g, pt)) hits.push(f);
         if (hits.length >= 4) break;
       }
-      return hits.map(f => d.fields.map((k, i) => [k, d.values[i][f.p[i]]]).filter(([, v]) => v));
+      return hits.map(f => {
+        const kv = d.fields.map((k, i) => [k, d.values[i][f.p[i]]]).filter(([, v]) => v);
+        const o = kv.find(x => x[0] === 'oldernamedage_title'), y = kv.find(x => x[0] === 'youngernamedage_title');
+        if (o && y && (o[1] === y[1] || (y[1] || '').startsWith(o[1]))) { o[0] = 'age'; return kv.filter(x => x !== y); }
+        return kv;
+      });
     }
     const rows = kv => kv.map(([k, v]) => `<div class="kv"><span>${esc(FIELD_LT[k] || k)}</span><b>${esc(tr(k, v))}</b></div>`).join('');
     function infoUrl(l, lngLat) {
@@ -148,7 +221,7 @@
         const sec = document.querySelector(`#geoInfo section[data-l="${l.id}"]`); if (!sec) continue;
         const link = `<a href="${infoUrl(l, e.lngLat)}" target="_blank" rel="noopener">geoportalo duomenys apie šią vietą ↗</a>`;
         if (!l.local) { sec.innerHTML = `<p class="el-h">${l.label}</p><p class="hint">${link}</p>`; continue; }
-        const d = await loadLocal(l.local);
+        const d = await dataAt(l.local, e.lngLat);
         if (!d) { sec.innerHTML = `<p class="el-h">${l.label}</p><p class="hint">Duomenys neįkelti – ${link}</p>`; continue; }
         const hits = lookup(d, e.lngLat);
         sec.innerHTML = `<p class="el-h">${l.label}</p>` + (hits.length ? hits.map(rows).join('<hr class="geo-hr">') : '<p class="hint">Šioje vietoje objektų nėra.</p>');

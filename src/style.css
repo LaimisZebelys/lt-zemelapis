@@ -361,3 +361,8 @@ hr.geo-hr{border:0;border-top:1px dashed var(--line);margin:4px 0}
 .geo-n:empty{display:none}
 .geo-grp .row{padding-left:14px}
 .geo-grp[open]{padding-bottom:6px}
+.geo-overlay{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:0}
+.geo-overlay img{position:absolute;max-width:none;pointer-events:none;image-rendering:auto}
+.geo-sw{list-style:none;margin:4px 0 0;padding:0;font-size:12px}
+.geo-sw li{display:flex;align-items:center;gap:7px;padding:1.5px 0}
+.geo-sw i{width:14px;height:12px;border-radius:2px;border:1px solid rgba(0,0,0,.35);flex:none}

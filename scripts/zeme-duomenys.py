@@ -1,22 +1,27 @@
 # Žemės sluoksnių duomenys paspaudimo informacijai: parsiunčia iš INSPIRE geoportalo WFS,
 # supaprastina geometriją ir išsaugo data/zeme/<id>.json.gz (kompaktiški laukai).
+# Dideli sluoksniai (TILED) skaidomi į 0,5° × 0,25° kvadratus: data/zeme/<id>/meta.json.gz (laukų reikšmės)
+# ir data/zeme/<id>/<ix>_<iy>.json.gz (objektai, apkirpti pagal kvadratą); ix = floor((lng-20)/0,5), iy = floor((lat-53)/0,25).
 # Naudojimas: python3 scripts/zeme-duomenys.py [cache_dir]
 import json, gzip, os, sys, urllib.request, time
-from shapely.geometry import shape, mapping, MultiPolygon, Polygon
+from shapely.geometry import shape, mapping, MultiPolygon, Polygon, box
+import math, shutil
 from shapely.validation import make_valid
 BASE = 'https://www.inspire-geoportal.lt/geoserver'
 CACHE = sys.argv[1] if len(sys.argv) > 1 else '.zeme-cache'
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'zeme')
 os.makedirs(CACHE, exist_ok=True); os.makedirs(OUT, exist_ok=True)
 LAYERS = {  # id: (workspace, layer, laukai, supaprastinimas laipsniais)
-  'litho':   ('ge', 'GE.GeologicUnit.LithogeneticUnit', ['material_title', 'eventenvironment_title', 'eventprocess_title', 'oldernamedage_title', 'youngernamedage_title'], 0.0005),
+  'litho':   ('ge', 'GE.GeologicUnit.LithogeneticUnit', ['material_title', 'eventenvironment_title', 'eventprocess_title', 'oldernamedage_title', 'youngernamedage_title'], 0.0002),
   'bio':     ('ge', 'GE.GeologicUnit.BiostratigraphicUnit', ['material_title', 'eventenvironment_title', 'oldernamedage_title', 'youngernamedage_title'], 0.0003),
-  'geom':    ('ge', 'GE.GeomorphologicFeature', ['naturalgeomorphologicfeaturetype_title', 'eventenvironment_title', 'eventprocess_title', 'oldernamedage_title'], 0.0005),
+  'geom':    ('ge', 'GE.GeomorphologicFeature', ['naturalgeomorphologicfeaturetype_title', 'eventenvironment_title', 'eventprocess_title', 'oldernamedage_title'], 0.0002),
   'gwb':     ('ge_hg', 'GE.GroundWaterbody', ['localid', 'conditionofgroundwaterbody_title', 'mineralization_title'], 0.0005),
   'aquifer': ('ge_hg', 'GE.Aquifer', ['description'], 0.0005),
   'aquitard':('ge_hg', 'GE.Aquitard', ['description'], 0.0005),
-  'corine':  ('lc', 'LC.LandCoverSurfaces.CORINE', ['class_href'], 0.0004),
+  'corine':  ('lc', 'LC.LandCoverSurfaces.CORINE', ['class_href'], 0.0002),
 }
+TILED = {'litho', 'geom', 'corine'}
+DX, DY, X0, Y0 = 0.5, 0.25, 20.0, 53.0
 H = {'User-Agent': 'curl/8 (lt-zemelapis)'}
 def fetch(ws, name, start, n=5000):
     p = os.path.join(CACHE, f'{name}_{start}.json')
@@ -59,9 +64,32 @@ for lid in only:
             v = '' if v is None else str(v)
             if v not in idx[k]: idx[k][v] = len(vals[k]); vals[k].append(v)
             row.append(idx[k][v])
+        out.append((g, row))
+    def enc(g, row):
         gm = mapping(g)
-        out.append({'b': [round(x, 4) for x in g.bounds], 'g': {'type': gm['type'], 'coordinates': rnd(gm['coordinates'])}, 'p': row})
-    res = {'fields': fields, 'values': [vals[k] for k in fields], 'features': out}
-    path = os.path.join(OUT, lid + '.json.gz')
-    with gzip.open(path, 'wt', compresslevel=9) as fo: json.dump(res, fo, separators=(',', ':'), ensure_ascii=False)
-    print(lid, 'objektų', len(out), 'dydis KB', os.path.getsize(path) // 1024, flush=True)
+        return {'b': [round(x, 4) for x in g.bounds], 'g': {'type': gm['type'], 'coordinates': rnd(gm['coordinates'])}, 'p': row}
+    def polys(g):
+        if g.geom_type == 'GeometryCollection':
+            ps = [p for x in g.geoms for p in (x.geoms if x.geom_type == 'MultiPolygon' else [x]) if p.geom_type == 'Polygon']
+            return MultiPolygon(ps) if ps else Polygon()
+        return g
+    dump = lambda path, obj: json.dump(obj, gzip.open(path, 'wt', compresslevel=9), separators=(',', ':'), ensure_ascii=False)
+    meta = {'fields': fields, 'values': [vals[k] for k in fields]}
+    if lid not in TILED:
+        path = os.path.join(OUT, lid + '.json.gz'); dump(path, {**meta, 'features': [enc(g, r) for g, r in out]})
+        print(lid, 'objektų', len(out), 'dydis KB', os.path.getsize(path) // 1024, flush=True); continue
+    d = os.path.join(OUT, lid); shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
+    if os.path.exists(os.path.join(OUT, lid + '.json.gz')): os.remove(os.path.join(OUT, lid + '.json.gz'))
+    tiles = {}
+    for g, row in out:
+        x0, y0, x1, y1 = g.bounds
+        for ix in range(math.floor((x0 - X0) / DX), math.floor((x1 - X0) / DX) + 1):
+            for iy in range(math.floor((y0 - Y0) / DY), math.floor((y1 - Y0) / DY) + 1):
+                cell = box(X0 + ix * DX, Y0 + iy * DY, X0 + (ix + 1) * DX, Y0 + (iy + 1) * DY)
+                c = g if cell.contains(g) else polys(g.intersection(cell))
+                if c.is_empty or c.geom_type not in ('Polygon', 'MultiPolygon'): continue
+                tiles.setdefault(f'{ix}_{iy}', []).append(enc(c, row))
+    for k, fs in tiles.items(): dump(os.path.join(d, k + '.json.gz'), {'features': fs})
+    dump(os.path.join(d, 'meta.json.gz'), {**meta, 'tiles': sorted(tiles), 'dx': DX, 'dy': DY, 'x0': X0, 'y0': Y0})
+    sizes = [os.path.getsize(os.path.join(d, k + '.json.gz')) for k in tiles]
+    print(lid, 'objektų', len(out), 'kvadratų', len(tiles), 'iš viso KB', sum(sizes) // 1024, 'didžiausias KB', max(sizes) // 1024, flush=True)
