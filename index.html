@@ -57,7 +57,8 @@
       <button class="menu-btn" aria-expanded="false">Statistika</button>
       <div class="drop wide">
         <h2>Statistika žemėlapyje</h2>
-        <div class="field">
+        <!-- lygis keičiamas prie pasirinkto rodiklio; šis laukas – tik būsenai -->
+        <div class="field" style="display:none">
           <label for="statLevel">Lygis</label>
           <select id="statLevel">
             <option value="savivaldybes">Savivaldybės</option>
@@ -147,8 +148,7 @@
     <div id="statLegend" class="legend" hidden>
       <b id="statTitle"></b>
       <p class="src" id="statSub" hidden></p>
-      <div class="ramp stat"></div>
-      <div class="ticks"><span id="statMin"></span><span id="statMax"></span></div>
+      <ul id="statClasses" class="classes"></ul>
       <p class="src" id="statSrc"></p>
     </div>
     <div id="reliefLegend" class="legend" hidden>

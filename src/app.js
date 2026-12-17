@@ -84,6 +84,10 @@ async function init() {
     map.addLayer({ id: lvl + '-fill', type: 'fill', source: lvl, layout: { visibility: 'none' },
       paint: { 'fill-color': 'rgba(0,0,0,0)', 'fill-opacity': ['case', ['boolean', ['feature-state', 'hover'], false], 0.9, 0.72] } });
   }
+  // teritorijos be duomenų – pilkos įstrižainės
+  map.addImage('hatch', hatchImage());
+  for (const lvl of ORDER) map.addLayer({ id: lvl + '-nodata', type: 'fill', source: lvl, layout: { visibility: 'none' },
+    filter: ['!=', ['typeof', ['get', '_sc']], 'number'], paint: { 'fill-pattern': 'hatch', 'fill-opacity': 0.9 } });
   for (const lvl of ORDER) {
     const L = LEVELS[lvl];
     map.addLayer({ id: lvl + '-line', type: 'line', source: lvl, layout: { visibility: 'none', 'line-join': 'round' },
@@ -102,6 +106,15 @@ async function init() {
   syncAdminVisibility();
   initStats();
   applyStats();
+}
+
+function hatchImage() {
+  const n = 12, c = document.createElement('canvas'); c.width = c.height = n;
+  const g = c.getContext('2d');
+  g.fillStyle = 'rgba(70,70,70,0.35)'; g.fillRect(0, 0, n, n);
+  g.strokeStyle = 'rgba(225,225,225,0.85)'; g.lineWidth = 1.6;
+  g.beginPath(); g.moveTo(0, n); g.lineTo(n, 0); g.moveTo(-n / 2, n / 2); g.lineTo(n / 2, -n / 2); g.moveTo(n / 2, n * 1.5); g.lineTo(n * 1.5, n / 2); g.stroke();
+  return g.getImageData(0, 0, n, n);
 }
 
 function computeProps() {
@@ -144,7 +157,7 @@ function setLevel(l) { $('#statLevel').value = l; $('#catLevel').value = l; }
 function initStats() {
   const getLevel = () => $('#statLevel').value;
   catalog = StatCatalog({
-    root: $('#statCatalog'), base: C.statBase || 'data/stat/', getLevel,
+    root: $('#statCatalog'), base: C.statBase || 'data/stat/', getLevel, setLevel,
     onChange: ind => { if (ind) presets.reset(); setInd(ind); }
   });
   presets = StatPresets({
@@ -177,40 +190,58 @@ function writeStatValues(lvl) {
   map.getSource(lvl)?.setData(data[lvl]);
 }
 
+// Spalvų klasės: 5 kvantilinės (arba po 2 neigiamas ir teigiamas pokyčiams). Legendoje – tikrosios kiekvienos klasės ribos.
+function classify(vals, div) {
+  let ths, colors;
+  if (div) {
+    const neg = vals.filter(v => v < 0), pos = vals.filter(v => v >= 0);
+    const med = a => a[Math.floor(a.length / 2)];
+    ths = []; colors = [];
+    if (neg.length > 1) { colors.push(DIV_RAMP[0]); ths.push(med(neg)); }
+    colors.push(DIV_RAMP[1]); ths.push(0); colors.push(DIV_RAMP[3]);
+    if (pos.length > 1) { ths.push(med(pos)); colors.push(DIV_RAMP[4]); }
+    if (ths[0] === 0 && !neg.length) { ths.shift(); colors.shift(); }
+  } else {
+    const q = p => vals[Math.min(vals.length - 1, Math.floor(p * vals.length))];
+    ths = [...new Set([.2, .4, .6, .8].map(q))].filter(t => t > vals[0]);
+    colors = RAMP.slice(5 - (ths.length + 1));
+  }
+  // tikrosios klasių ribos
+  const cls = colors.map((c, i) => {
+    const lo = i ? ths[i - 1] : -Infinity, hi = i < ths.length ? ths[i] : Infinity;
+    const m = vals.filter(v => v >= lo && v < hi);
+    return { color: c, min: m[0], max: m[m.length - 1], n: m.length };
+  }).filter(c => c.n);
+  return { ths, colors, cls };
+}
+
 function applyStats() {
   const lvl = $('#statLevel').value, ind = activeInd();
   writeStatValues(lvl);
-  for (const l of ORDER) map.setPaintProperty(l + '-fill', 'fill-color', 'rgba(0,0,0,0)');
+  for (const l of ORDER) { map.setPaintProperty(l + '-fill', 'fill-color', 'rgba(0,0,0,0)'); setVis(l + '-nodata', false); }
   const leg = $('#statLegend'), top = $('#statTop');
   if (!ind) { leg.hidden = top.hidden = true; return; }
   $('#lyr-' + lvl).checked = true; syncAdminVisibility();
+  setVis(lvl + '-nodata', true); // be duomenų – pilkas brūkšniavimas
   const vals = data[lvl].features.map(f => f.properties[ind.prop]).filter(v => v != null).sort((a, b) => a - b);
-  const div = ind.diverging && vals.length && vals[0] < 0 && vals[vals.length - 1] > 0;
-  let expr;
-  if (div) { // simetriška skalė apie nulį
-    const m = Math.max(-vals[0], vals[vals.length - 1]);
-    expr = ['interpolate', ['linear'], ['get', ind.prop], -m, DIV_RAMP[0], -m / 2, DIV_RAMP[1], 0, DIV_RAMP[2], m / 2, DIV_RAMP[3], m, DIV_RAMP[4]];
-  } else {
-    const q = p => vals[Math.min(vals.length - 1, Math.floor(p * (vals.length - 1)))];
-    const stops = [];
-    [0, .25, .5, .75, 1].forEach((p, i) => { const v = q(p); if (!stops.length || v > stops[stops.length - 2]) stops.push(v, RAMP[i]); });
-    expr = stops.length > 2 ? ['interpolate', ['linear'], ['get', ind.prop], ...stops] : RAMP[2];
-  }
-  map.setPaintProperty(lvl + '-fill', 'fill-color', ['case', ['==', ['typeof', ['get', ind.prop]], 'number'], expr, 'rgba(0,0,0,0)']);
-  $('#statLegend .ramp').style.background = div ? `linear-gradient(90deg,${DIV_RAMP.join(',')})` : '';
+  const div = !!(ind.diverging && vals.length && vals[0] < 0 && vals[vals.length - 1] > 0);
   leg.hidden = false;
   $('#statTitle').textContent = ind.label;
   $('#statSub').textContent = [ind.sub, ind.period].filter(Boolean).join(' · ');
   $('#statSub').hidden = !$('#statSub').textContent;
+  const missing = data[lvl].features.length - vals.length;
   if (!vals.length) {
-    $('#statMin').textContent = $('#statMax').textContent = '';
+    $('#statClasses').innerHTML = '<li><i class="nodata"></i><span>Nėra duomenų</span></li>';
     $('#statSrc').textContent = 'Šiam lygiui ir pasirinkimui duomenų nėra.';
     top.hidden = true; return;
   }
-  const lo = div ? -Math.max(-vals[0], vals[vals.length - 1]) : vals[0], hi = div ? -lo : vals[vals.length - 1];
-  $('#statMin').textContent = withUnit(lo, ind.unit);
-  $('#statMax').textContent = withUnit(hi, ind.unit);
-  $('#statSrc').textContent = (ind.lt != null ? `Lietuva: ${withUnit(ind.lt, ind.unit)}. `.replace('.. ', '. ') : '') + 'Šaltinis: ' + ind.source + '.' + (div ? ' Raudona – mažėjimas, mėlyna – augimas.' : ' Spalvos – pagal kvartilius.');
+  const { ths, colors, cls } = classify(vals, div);
+  const expr = ths.length ? ['step', ['get', ind.prop], colors[0], ...ths.flatMap((t, i) => [t, colors[i + 1]])] : colors[0];
+  map.setPaintProperty(lvl + '-fill', 'fill-color', ['case', ['==', ['typeof', ['get', ind.prop]], 'number'], expr, 'rgba(0,0,0,0)']);
+  const rng = c => c.min === c.max ? withUnit(c.min, ind.unit) : `${fmt(c.min, 1)} – ${withUnit(c.max, ind.unit)}`;
+  $('#statClasses').innerHTML = [...cls].reverse().map(c => `<li><i style="background:${c.color}"></i><span>${esc(rng(c))}</span><small>${c.n}</small></li>`).join('')
+    + (missing ? `<li><i class="nodata"></i><span>Nėra duomenų</span><small>${missing}</small></li>` : '');
+  $('#statSrc').textContent = (ind.lt != null ? `Lietuva: ${withUnit(ind.lt, ind.unit)}. `.replace('.. ', '. ') : '') + 'Šaltinis: ' + ind.source + '.' + (div ? ' Raudona – mažėjimas, mėlyna – augimas.' : '');
   const best = [...data[lvl].features].filter(f => f.properties[ind.prop] != null)
     .sort((a, b) => b.properties[ind.prop] - a.properties[ind.prop]).slice(0, 5);
   const mx = Math.max(...best.map(f => Math.abs(f.properties[ind.prop]))) || 1;
@@ -575,11 +606,14 @@ function bindUI() {
   // pelė
   let hovered = null;
   const fillLayers = () => visibleLevels().map(l => l + '-fill');
+  // kai rodoma statistika, pirmiausia imamas jos lygis (pvz. apskritys, net jei matomos ir savivaldybės)
+  const rank = l => (activeInd() && l === $('#statLevel').value) ? -1 : ORDER.indexOf(l);
+  const pick = pt => map.queryRenderedFeatures(pt, { layers: fillLayers() }).sort((a, b) => rank(a.source) - rank(b.source))[0];
   map.on('mousemove', e => {
     const [E, N] = toLKS94(e.lngLat.lng, e.lngLat.lat);
     $('#coords').textContent = `${e.lngLat.lat.toFixed(5)}, ${e.lngLat.lng.toFixed(5)}  ·  LKS94 ${Math.round(E)} ${Math.round(N)}`;
     if (tool !== 'static') return;
-    const hit = map.queryRenderedFeatures(e.point, { layers: fillLayers() }).sort((a, b) => ORDER.indexOf(a.source) - ORDER.indexOf(b.source))[0];
+    const hit = pick(e.point);
     if (hovered && (!hit || hit.id !== hovered.id || hit.source !== hovered.source)) { map.setFeatureState(hovered, { hover: false }); hovered = null; }
     const tip = $('#hoverTip');
     if (!hit) { tip.hidden = true; map.getCanvas().style.cursor = ''; return; }
@@ -587,7 +621,7 @@ function bindUI() {
     map.setFeatureState(hovered, { hover: true });
     map.getCanvas().style.cursor = 'pointer';
     const ind = activeInd();
-    const val = ind && $('#statLevel').value === hit.source && hit.properties[ind.prop] != null ? ` · ${withUnit(hit.properties[ind.prop], ind.unit)}` : '';
+    const val = ind && $('#statLevel').value === hit.source ? ' · ' + (hit.properties[ind.prop] != null ? withUnit(hit.properties[ind.prop], ind.unit) : 'nėra duomenų') : '';
     tip.textContent = hit.properties.name + val;
     tip.style.transform = `translate(${e.point.x + 14}px, ${e.point.y + 14}px)`;
     tip.hidden = false;
@@ -599,7 +633,7 @@ function bindUI() {
       const p = map.queryRenderedFeatures(e.point, { layers: ['parcels-fill'] })[0];
       if (p) return parcelCard(p, e.lngLat);
     }
-    const hit = map.queryRenderedFeatures(e.point, { layers: fillLayers() }).sort((a, b) => ORDER.indexOf(a.source) - ORDER.indexOf(b.source))[0];
+    const hit = pick(e.point);
     if (!hit) { showCard(`<p class="eyebrow">Taškas</p><h3>Koordinatės</h3>${pointRows(e.lngLat)}`); setSel(null); cardFeature = null; return; }
     const f = data[hit.source].features[hit.id];
     adminCard(hit.source, f, e.lngLat);

@@ -114,30 +114,30 @@
     return res;
   }
 
+  const LEVEL_NAMES = { seniunijos: 'Seniūnijos', savivaldybes: 'Savivaldybės', apskritys: 'Apskritys' };
+  const FINE_FIRST = ['seniunijos', 'savivaldybes', 'apskritys'];
+
   window.StatPresets = function ({ root, getLevel, setLevel, onChange }) {
     const presets = window.STAT_PRESETS || [];
-    const st = { item: null, spec: null, per: null, open: null };
-    const avail = (it, lvl) => (it.lv || ['savivaldybes', 'apskritys']).includes(lvl);
+    const st = { item: null, spec: null, per: null, open: null, levels: [] };
 
     function render() {
-      const lvl = getLevel();
-      const selBox = `<div class="pc-sel" hidden><div class="field"><label for="pcPer">Laikotarpis</label><select id="pcPer"></select></div><p class="hint pc-note"></p></div>`;
-      root.innerHTML = presets.map((c, ci) => {
-        const any = c.items.some(it => avail(it, lvl));
-        // laikotarpio pasirinkimas – iškart po pasirinktu rodikliu
-        return `<details class="pc"${st.open === ci ? ' open' : ''} data-ci="${ci}"><summary>${esc(c.cat)}${any ? '' : ' <small>– ne šiam lygiui</small>'}</summary><ul>` +
-          c.items.map(it => `<li><button type="button" data-id="${esc(it.id)}" class="${st.item?.id === it.id ? 'on' : ''}${avail(it, lvl) ? '' : ' off'}">${esc(it.label)}${avail(it, lvl) ? '' : ` <small>${it.lv.includes('apskritys') ? 'apskritys' : 'savivaldybės'}</small>`}</button>${st.item?.id === it.id ? selBox : ''}</li>`).join('') +
-          `</ul></details>`;
-      }).join('');
-      if (st.item) renderSel();
+      const selBox = `<div class="pc-sel"><div class="seg pc-lv" role="group" aria-label="Lygis"></div>
+        <div class="field"><label for="pcPer">Laikotarpis</label><select id="pcPer"></select></div><p class="hint pc-note"></p></div>`;
+      root.innerHTML = presets.map((c, ci) =>
+        `<details class="pc"${st.open === ci ? ' open' : ''} data-ci="${ci}"><summary>${esc(c.cat)}</summary><ul>` +
+        c.items.map(it => `<li><button type="button" data-id="${esc(it.id)}" class="${st.item?.id === it.id ? 'on' : ''}">${esc(it.label)}</button>${st.item?.id === it.id ? selBox : ''}</li>`).join('') +
+        `</ul></details>`).join('');
+      if (st.spec) renderSel();
     }
+
+    // ar lygiui yra bent vieno laikotarpio duomenų
+    const hasLevel = lvl => sortedPer(st.spec.tab).some(([, i]) => computeSpec(st.spec, lvl, i).values.size > 0);
 
     async function choose(id) {
       const it = presets.flatMap(c => c.items).find(x => x.id === id); if (!it) return;
-      if (!avail(it, getLevel())) { setLevel(it.lv[0]); } // pvz. BVP – tik apskritys
-      st.item = it; st.open = presets.findIndex(c => c.items.includes(it)); render();
+      st.item = it; st.spec = null; st.open = presets.findIndex(c => c.items.includes(it)); render();
       root.querySelector('.pc-note').textContent = 'Įkeliama…';
-      root.querySelector('.pc-sel').hidden = false;
       try {
         const [tab, popTab] = await Promise.all([loadTable(it.t), it.perPop ? loadTable(STAT_POP.t) : null]);
         if (st.item !== it) return;
@@ -146,19 +146,19 @@
         if (it.ratio) { const k = tab.dims.findIndex(d => d.n === it.ratio.dim); spec.ratio = { k, num: tab.dims[k].v.indexOf(it.ratio.num), den: tab.dims[k].v.indexOf(it.ratio.den) }; }
         if (popTab) spec.pop = { tab: popTab, dimSel: defaultSel(popTab, STAT_POP.sel) };
         st.spec = spec; st.per = null;
+        st.levels = FINE_FIRST.filter(hasLevel);
+        if (st.levels.length) setLevel(st.levels[0]); // visada pradedama nuo smulkiausio turimo lygio
         renderSel(); emit();
       } catch (e) { root.querySelector('.pc-note').textContent = e.message; }
     }
 
-    // laikotarpiai, kuriems šiam lygiui yra duomenų
-    function periods() {
-      const lvl = getLevel();
-      return sortedPer(st.spec.tab).filter(([, i]) => computeSpec(st.spec, lvl, i).values.size > 0);
-    }
     function renderSel() {
       const box = root.querySelector('.pc-sel'); if (!box || !st.spec) return;
-      box.hidden = false;
-      const ps = periods();
+      const lvl = getLevel();
+      box.querySelector('.pc-lv').innerHTML = st.levels.length > 1
+        ? st.levels.map(l => `<button type="button" data-lv="${l}" class="${l === lvl ? 'on' : ''}">${LEVEL_NAMES[l]}</button>`).join('')
+        : (st.levels.length ? `<span class="hint">Duomenys tik: ${LEVEL_NAMES[st.levels[0]].toLowerCase()}</span>` : '');
+      const ps = sortedPer(st.spec.tab).filter(([, i]) => computeSpec(st.spec, lvl, i).values.size > 0);
       if (st.per == null || !ps.some(([, i]) => i === st.per)) st.per = ps[0]?.[1] ?? null;
       const sel = box.querySelector('#pcPer');
       sel.innerHTML = ps.map(([p, i]) => `<option value="${i}">${esc(p)}</option>`).join('');
@@ -168,24 +168,26 @@
 
     function emit() {
       const it = st.item, lvl = getLevel(), note = root.querySelector('.pc-note');
-      if (!st.spec || st.per == null || !avail(it, lvl)) {
-        if (note) note.textContent = avail(it, lvl) ? 'Šiam lygiui duomenų nėra.' : `Šis rodiklis yra tik lygiui „${it.lv.includes('apskritys') ? 'Apskritys' : 'Savivaldybės'}“.`;
+      if (!st.spec || st.per == null) {
+        if (note) note.textContent = 'Šiam lygiui duomenų nėra.';
         onChange({ id: it.id, label: it.label, values: new Map(), unit: it.unit || '', source: SRC });
         return;
       }
       const res = computeSpec(st.spec, lvl, st.per);
       const per = st.spec.tab.per[st.per];
-      if (note) note.textContent = (res.regMode ? 'Duomenys tik 2 regionams. ' : '') + (res.prevPer ? `Pokytis nuo ${res.prevPer} iki ${per}.` : '');
+      if (note) note.textContent = [it.hint, res.regMode ? 'Duomenys tik 2 regionams.' : '', res.prevPer ? `Pokytis nuo ${res.prevPer} iki ${per}.` : ''].filter(Boolean).join(' ');
       onChange({
         id: it.id, label: it.label, sub: '', period: res.prevPer ? `${res.prevPer}–${per}` : per,
-        unit: it.unit || res.unit || '', lt: res.lt ?? null, values: res.values, regMode: !!res.regMode, diverging: it.scale === 'div',
+        unit: it.unit != null ? it.unit : (res.unit || ''), lt: res.lt ?? null, values: res.values, regMode: !!res.regMode, diverging: it.scale === 'div',
         source: SRC
       });
     }
 
     root.addEventListener('click', e => {
       const b = e.target.closest('button[data-id]');
-      if (b) { e.stopPropagation(); choose(b.dataset.id); } // sąrašas perpiešiamas – meniu neturi užsidaryti
+      if (b) { e.stopPropagation(); choose(b.dataset.id); return; } // sąrašas perpiešiamas – meniu neturi užsidaryti
+      const l = e.target.closest('button[data-lv]');
+      if (l) { e.stopPropagation(); setLevel(l.dataset.lv); renderSel(); emit(); }
     });
     root.addEventListener('toggle', e => { // vienu metu atidaryta viena kategorija
       const d = e.target; if (!d.matches?.('details.pc') || !d.open) return;
@@ -196,12 +198,12 @@
     return {
       reset() { st.item = null; st.spec = null; render(); },
       active: () => !!st.item,
-      levelChanged() { render(); if (st.item) { if (st.spec) renderSel(); emit(); } }
+      levelChanged() { if (st.spec) { renderSel(); emit(); } }
     };
   };
 
   // ---------- visų rodiklių naršyklė ----------
-  window.StatCatalog = function ({ root, base, getLevel, onChange }) {
+  window.StatCatalog = function ({ root, base, getLevel, setLevel, onChange }) {
     if (base) BASE = base;
     const st = { cat: null, tab: null, meta: null, dimSel: [], per: null, unit: null };
     root.innerHTML = `
@@ -260,6 +262,9 @@
       let tab;
       try { tab = await loadTable(t); } catch (e) { $('.sc-note').textContent = e.message; return; }
       st.tab = tab; st.meta = meta;
+      // smulkiausias turimas lygis (seniūnijos → savivaldybės → apskritys)
+      const fine = FINE_FIRST.find(l => meta.lv.some(x => LV[l].includes(x)));
+      if (fine && fine !== getLevel() && setLevel) setLevel(fine);
       $('.sc-title').innerHTML = `<b>${esc(meta.title.split(' | ')[0])}</b>${tab.desc ? `<p class="hint">${esc(tab.desc)}</p>` : ''}`;
       st.dimSel = defaultSel(tab);
       st.unit = tab.units.length > 1 ? 0 : null;

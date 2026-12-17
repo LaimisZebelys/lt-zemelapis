@@ -17,7 +17,7 @@ window.STAT_PRESETS = [
     { id: 'mediana', label: 'Medianinis amžius', t: 's3r629_m3010217_lt', unit: 'metai' },
     { id: 'd65', label: '65 m. ir vyresnių dalis', t: 's3r0155_m3010203_1_lt', sel: { amzius: '65 ir vyresni' }, unit: '%' },
     { id: 'd14', label: 'Vaikų iki 14 m. dalis', t: 's3r0155_m3010203_1_lt', sel: { amzius: 'Iki 14 metų' }, unit: '%' },
-    { id: 'senatve', label: 'Senjorų (65+) 100 vaikų (iki 15 m.)', t: 's3r094_m3010221_lt', unit: '' }
+    { id: 'senatve', label: 'Senatvės koeficientas', t: 's3r094_m3010221_lt', unit: '', hint: 'Kiek 65 m. ir vyresnių žmonių tenka 100 vaikų iki 15 m. Daugiau nei 100 – senjorų daugiau nei vaikų.' }
   ]},
   { cat: 'Gimstamumas', items: [
     { id: 'gim', label: 'Gimusieji', t: 's3r180_m3010501_1_lt', unit: 'asm.' },
