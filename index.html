@@ -20,10 +20,9 @@
         <div class="seg" id="baseSeg">
           <button data-base="sat">Ortofoto</button>
           <button data-base="osm">Žemėlapis</button>
+          <button data-base="topo">Topografinis</button>
           <button data-base="light">Šviesus</button>
           <button data-base="dark">Tamsus</button>
-          <button data-base="topo">Topografinis</button>
-          <button data-base="osmorg">OpenStreetMap</button>
         </div>
       </div>
     </div>
@@ -43,6 +42,7 @@
       <button class="menu-btn" aria-expanded="false">Ribos</button>
       <div class="drop">
         <h2>Administracinės ribos</h2>
+        <label class="row"><input type="checkbox" id="lyr-valstybe" checked> Valstybės siena</label>
         <label class="row"><input type="checkbox" id="lyr-apskritys"> Apskritys <small>10</small></label>
         <label class="row"><input type="checkbox" id="lyr-savivaldybes" checked> Savivaldybės <small>60</small></label>
         <label class="row"><input type="checkbox" id="lyr-seniunijos"> Seniūnijos <small>544</small></label>
@@ -171,6 +171,8 @@
 <script src="data/apskritys.js"></script>
 <script src="data/savivaldybes.js"></script>
 <script src="data/seniunijos.js"></script>
+<script src="data/valstybe.js"></script>
+<script src="data/valdzia.js"></script>
 <script src="src/lks94.js"></script>
 <script src="src/terrain-export.js"></script>
 <script src="src/stat-presets.js"></script>

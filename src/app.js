@@ -46,6 +46,8 @@ map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-
 map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
 
 map.on('load', () => init().catch(e => { $('#coords').textContent = 'Klaida: ' + e.message; console.error(e); }));
+// aukščių spalvos – bendros reljefo sluoksniui ir topografiniam pagrindui
+const RELIEF_STOPS = [-5, '#4f8fc0', 0, '#2f7d4f', 40, '#6aa84f', 80, '#b8cf6b', 120, '#ecdf8c', 160, '#e0b264', 200, '#c47c43', 250, '#8f4f34', 300, '#6b3b2e'];
 async function init() {
   // pagrindai
   for (const [id, b] of Object.entries(C.basemaps)) {
@@ -56,12 +58,17 @@ async function init() {
   const dem = { type: 'raster-dem', tiles: C.dem.tiles, tileSize: 256, maxzoom: C.dem.maxzoom, encoding: C.dem.encoding, attribution: C.dem.attribution };
   map.addSource('dem', dem);
   map.addSource('dem-terrain', { ...dem });
+  // topografinis pagrindas: tie patys aukščiai spalvomis, nepermatomi, su ryškesniu šešėliavimu
+  map.addLayer({ id: 'topo-relief', type: 'color-relief', source: 'dem', layout: { visibility: C.defaultBase === 'topo' ? 'visible' : 'none' },
+    paint: { 'color-relief-opacity': 1, 'color-relief-color': ['interpolate', ['linear'], ['elevation'], -60, '#3d78ab', ...RELIEF_STOPS] } });
+  map.addLayer({ id: 'topo-hill', type: 'hillshade', source: 'dem', layout: { visibility: C.defaultBase === 'topo' ? 'visible' : 'none' },
+    paint: { 'hillshade-exaggeration': 0.75, 'hillshade-shadow-color': '#3b3430', 'hillshade-highlight-color': '#fffaf0' } });
   map.addLayer({
     id: 'relief', type: 'color-relief', source: 'dem', layout: { visibility: 'none' },
     paint: {
       'color-relief-opacity': 0.72,
       'color-relief-color': ['interpolate', ['linear'], ['elevation'],
-        -5, '#4f8fc0', 0, '#2f7d4f', 40, '#6aa84f', 80, '#b8cf6b', 120, '#ecdf8c', 160, '#e0b264', 200, '#c47c43', 250, '#8f4f34', 300, '#6b3b2e']
+        ...RELIEF_STOPS]
     }
   });
   map.addLayer({ id: 'hillshade', type: 'hillshade', source: 'dem', layout: { visibility: 'none' },
@@ -93,6 +100,11 @@ async function init() {
     map.addLayer({ id: lvl + '-line', type: 'line', source: lvl, layout: { visibility: 'none', 'line-join': 'round' },
       paint: { 'line-color': L.line, 'line-width': ['interpolate', ['linear'], ['zoom'], 6, L.width, 12, L.width * 2], 'line-opacity': 0.85 } });
   }
+  // valstybės siena (sujungtos apskritys, scripts/ – žr. README)
+  const border = window.LT_DATA?.valstybe || await (await fetch('data/valstybe.json')).json();
+  map.addSource('valstybe', { type: 'geojson', data: border });
+  map.addLayer({ id: 'valstybe-line', type: 'line', source: 'valstybe', layout: { 'line-join': 'round' },
+    paint: { 'line-color': '#c1121f', 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 2.6, 12, 5], 'line-opacity': 0.95 } });
   // oficialios RC ribos (vektorinės plytelės)
   // pažymėtas objektas
   map.addSource('sel', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
@@ -256,8 +268,10 @@ function themeLines(base) {
   const darkBg = base === 'sat' || base === 'dark';
   const colors = darkBg ? { seniunijos: '#d9dbe4', savivaldybes: '#ffffff', apskritys: '#ffd23f' } : { seniunijos: '#6b6f80', savivaldybes: '#14110f', apskritys: '#1d2bd8' };
   for (const l of ORDER) if (map.getLayer(l + '-line')) map.setPaintProperty(l + '-line', 'line-color', colors[l]);
+  if (map.getLayer('valstybe-line')) map.setPaintProperty('valstybe-line', 'line-color', darkBg ? '#ff5a4f' : '#c1121f');
 }
 function syncAdminVisibility() {
+  setVis('valstybe-line', $('#lyr-valstybe').checked);
   for (const l of ORDER) { const on = $('#lyr-' + l).checked; setVis(l + '-line', on); setVis(l + '-fill', on); }
   const off = $('#lyr-official').checked;
   for (const [key, url] of Object.entries(C.official)) {
@@ -345,6 +359,22 @@ function coatOfArms(qid) {
   return coaCache.get(qid);
 }
 
+// Kas vadovauja: savivaldybėms – meras (data/valdzia.json). Seniūnai skiriami administracijos direktoriaus
+// ir vieno atviro jų sąrašo nėra, apskritys nuo 2010 m. vadovų neturi.
+let valdzia = window.LT_DATA?.valdzia || null;
+if (!valdzia) fetch('data/valdzia.json').then(r => r.json()).then(j => { valdzia = j; }).catch(() => {});
+function leaderRows(lvl, p) {
+  if (lvl !== 'savivaldybes') return '';
+  const m = valdzia?.mayors?.[p.name];
+  if (!m) return '';
+  const role = m.acting ? 'Laikinai eina mero pareigas' : 'Meras';
+  // partija – ta, kuri iškėlė rinkimuose (narystė vėliau galėjo pasikeisti ar būti sustabdyta)
+  const when = m.prev || m.acting ? '' : ' · iškėlė 2023 m.';
+  const party = m.party ? `<small>${esc(m.party)}${when}</small>` : '<small>partija nenurodyta</small>';
+  const tip = [m.note, m.acting || m.prev ? '' : 'Išrinktas 2023 m. savivaldos rinkimuose.', `Patikrinta ${valdzia.checked}.`].filter(Boolean).join(' ');
+  return `<div class="leader" title="${esc(tip)}"><span>${role}</span><b>${esc(m.name)}</b>${party}${m.note ? `<p class="hint">${esc(m.note)}</p>` : ''}</div>`;
+}
+
 function adminCard(lvl, f, lngLat) {
   cardFeature = { lvl, f };
   setSel(f);
@@ -362,8 +392,9 @@ function adminCard(lvl, f, lngLat) {
   showCard(`
     <p class="eyebrow">${esc(LEVELS[lvl].label)}${parent ? ' · ' + esc(parent) : ''}</p>
     <div class="card-head"><h3>${esc(p.name)}</h3><img class="coa" alt="${esc(p.name)} herbas" hidden></div>
+    ${leaderRows(lvl, p)}
     ${row('Plotas', fmt(p.plotas_km2, 2) + ' km²')}${pop}${statRow}
-    ${pointRows(lngLat)}
+    <details class="more"><summary>Daugiau informacijos</summary>${pointRows(lngLat)}${p.wikidata ? row('Wikidata', `<a href="https://www.wikidata.org/wiki/${esc(p.wikidata)}" target="_blank" rel="noopener">${esc(p.wikidata)}</a>`) : ''}</details>
     ${edited ? '<p class="note">Šios ribos geometrija pakeista tavo naršyklėje.</p>' : ''}
     <div class="btnrow">
       <button data-act="edit">Koreguoti ribą</button>
@@ -551,6 +582,7 @@ function bindUI() {
     const b = e.target.closest('button'); if (!b) return;
     $$('#baseSeg button').forEach(x => x.classList.toggle('on', x === b));
     for (const id of Object.keys(C.basemaps)) setVis('base-' + id, id === b.dataset.base);
+    setVis('topo-relief', b.dataset.base === 'topo'); setVis('topo-hill', b.dataset.base === 'topo');
     themeLines(b.dataset.base);
   });
   $('#reliefColor').onchange = e => { setVis('relief', e.target.checked); $('#reliefLegend').hidden = !e.target.checked; };

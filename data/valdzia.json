@@ -1,0 +1,438 @@
+{
+ "checked": "2026-12-17",
+ "source": "VRK 2023 m. rinkimų rezultatai; pokyčiai – VRK sprendimai ir žiniasklaida (LRT, BNS, ELTA). Kitų merų rinkimų data – 2027-03-07.",
+ "mayors": {
+  "Akmenės rajono savivaldybė": {
+   "name": "Vitalijus Mitrofanovas",
+   "party": "Lietuvos socialdemokratų partija",
+   "abbr": "LSDP",
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Alytaus miesto savivaldybė": {
+   "name": "Nerijus Cesiulis",
+   "party": "Lietuvos socialdemokratų partija",
+   "abbr": "LSDP",
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Alytaus rajono savivaldybė": {
+   "name": "Rasa Vitkauskienė",
+   "party": "Demokratų sąjunga „Vardan Lietuvos“",
+   "abbr": "DSVL",
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Anykščių rajono savivaldybė": {
+   "name": "Kęstutis Tubis",
+   "party": "Lietuvos valstiečių ir žaliųjų sąjunga",
+   "abbr": "LVŽS",
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Birštono savivaldybė": {
+   "name": "Nijolė Dirginčienė",
+   "party": "Lietuvos socialdemokratų partija",
+   "abbr": "LSDP",
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Biržų rajono savivaldybė": {
+   "name": "Kęstutis Knizikevičius",
+   "party": "Lietuvos socialdemokratų partija",
+   "abbr": "LSDP",
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Druskininkų savivaldybė": {
+   "name": "Violeta Grigorienė",
+   "party": "komitetas „Už Druskininkus“",
+   "abbr": null,
+   "since": "2026-09-21",
+   "acting": true,
+   "note": "Laikinai eina mero pareigas, VRK nutraukus R. Malinausko įgaliojimus.",
+   "prev": "Ričardas Malinauskas"
+  },
+  "Elektrėnų savivaldybė": {
+   "name": "Gediminas Ratkevičius",
+   "party": "Liberalų sąjūdis",
+   "abbr": "LS",
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Ignalinos rajono savivaldybė": {
+   "name": "Laimutis Ragaišis",
+   "party": "Lietuvos valstiečių ir žaliųjų sąjunga",
+   "abbr": "LVŽS",
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Jonavos rajono savivaldybė": {
+   "name": "Valdas Majauskas",
+   "party": "Lietuvos socialdemokratų partija",
+   "abbr": "LSDP",
+   "since": "2026-07-14",
+   "acting": true,
+   "note": "Laikinai eina mero pareigas, M. Sinkevičiui tapus ministru pirmininku.",
+   "prev": "Mindaugas Sinkevičius"
+  },
+  "Joniškio rajono savivaldybė": {
+   "name": "Gediminas Čepulis",
+   "party": null,
+   "abbr": null,
+   "since": "2025-04-24",
+   "acting": false,
+   "note": "Išrinktas pirmalaikiuose rinkimuose (2025-03-30), V. Gailiui tapus Seimo nariu.",
+   "prev": "Vitalijus Gailius"
+  },
+  "Jurbarko rajono savivaldybė": {
+   "name": "Skirmantas Mockevičius",
+   "party": "išsikėlė pats",
+   "abbr": null,
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Kaišiadorių rajono savivaldybė": {
+   "name": "Šarūnas Čėsna",
+   "party": "Liberalų sąjūdis",
+   "abbr": "LS",
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Kalvarijos savivaldybė": {
+   "name": "Nerijus Šidlauskas",
+   "party": "komitetas „Siekime kartu“",
+   "abbr": null,
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Kauno miesto savivaldybė": {
+   "name": "Visvaldas Matijošaitis",
+   "party": "komitetas „Vieningas Kaunas“",
+   "abbr": null,
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Kauno rajono savivaldybė": {
+   "name": "Valerijus Makūnas",
+   "party": "Lietuvos socialdemokratų partija",
+   "abbr": "LSDP",
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Kazlų Rūdos savivaldybė": {
+   "name": "Mantas Varaška",
+   "party": "komitetas „Jaunoji Kazlų Rūda“",
+   "abbr": null,
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Kelmės rajono savivaldybė": {
+   "name": "Ildefonsas Petkevičius",
+   "party": "Centro dešinės sąjunga (2023 m. – „Laisvė ir teisingumas“)",
+   "abbr": "CDS",
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Kėdainių rajono savivaldybė": {
+   "name": "Valentinas Tamulis",
+   "party": "Lietuvos socialdemokratų partija",
+   "abbr": "LSDP",
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Klaipėdos miesto savivaldybė": {
+   "name": "Arvydas Vaitkus",
+   "party": "komitetas „Ištikimi Klaipėdai“",
+   "abbr": null,
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Klaipėdos rajono savivaldybė": {
+   "name": "Bronius Markauskas",
+   "party": "Lietuvos valstiečių ir žaliųjų sąjunga",
+   "abbr": "LVŽS",
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Kretingos rajono savivaldybė": {
+   "name": "Antanas Kalnius",
+   "party": "komitetas „Kretingos kraštas“",
+   "abbr": null,
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Kupiškio rajono savivaldybė": {
+   "name": "Algirdas Raslanas",
+   "party": "Lietuvos socialdemokratų partija",
+   "abbr": "LSDP",
+   "since": "2023-11-09",
+   "acting": false,
+   "note": "Išrinktas pirmalaikiuose rinkimuose (2023-10-22), kai teismo nuosprendžiu D. Bardauskas neteko mandato.",
+   "prev": "Dainius Bardauskas"
+  },
+  "Lazdijų rajono savivaldybė": {
+   "name": "Ausma Miškinienė",
+   "party": "Demokratų sąjunga „Vardan Lietuvos“",
+   "abbr": "DSVL",
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Marijampolės savivaldybė": {
+   "name": "Valdas Tumelis",
+   "party": "Lietuvos socialdemokratų partija",
+   "abbr": "LSDP",
+   "since": "2026-07-20",
+   "acting": true,
+   "note": "Laikinai eina mero pareigas, VRK panaikinus P. Isodos įgaliojimus.",
+   "prev": "Povilas Isoda"
+  },
+  "Mažeikių rajono savivaldybė": {
+   "name": "Rūta Matulaitienė",
+   "party": "Lietuvos socialdemokratų partija",
+   "abbr": "LSDP",
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Molėtų rajono savivaldybė": {
+   "name": "Saulius Jauneika",
+   "party": "Tėvynės sąjunga-Lietuvos krikščionys demokratai",
+   "abbr": "TS-LKD",
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Neringos savivaldybė": {
+   "name": "Darius Jasaitis",
+   "party": "Demokratų sąjunga „Vardan Lietuvos“",
+   "abbr": "DSVL",
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Pagėgių savivaldybė": {
+   "name": "Vaidas Bendaravičius",
+   "party": "Liberalų sąjūdis",
+   "abbr": "LS",
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Pakruojo rajono savivaldybė": {
+   "name": "Saulius Margis",
+   "party": "Lietuvos socialdemokratų partija",
+   "abbr": "LSDP",
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Palangos miesto savivaldybė": {
+   "name": "Šarūnas Vaitkus",
+   "party": "Tėvynės sąjunga-Lietuvos krikščionys demokratai",
+   "abbr": "TS-LKD",
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Panevėžio miesto savivaldybė": {
+   "name": "Loreta Masiliūnienė",
+   "party": "komitetas „Atsinaujinančiam Panevėžiui“",
+   "abbr": null,
+   "since": "2025-04-14",
+   "acting": false,
+   "note": "Išrinkta pirmalaikiuose rinkimuose (2025-03-30).",
+   "prev": "Rytis Mykolas Račkauskas"
+  },
+  "Panevėžio rajono savivaldybė": {
+   "name": "Antanas Pocius",
+   "party": "Lietuvos socialdemokratų partija",
+   "abbr": "LSDP",
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Pasvalio rajono savivaldybė": {
+   "name": "Gintautas Gegužinskas",
+   "party": "Tėvynės sąjunga-Lietuvos krikščionys demokratai",
+   "abbr": "TS-LKD",
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Plungės rajono savivaldybė": {
+   "name": "Audrius Klišonis",
+   "party": "Liberalų sąjūdis",
+   "abbr": "LS",
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Prienų rajono savivaldybė": {
+   "name": "Alvydas Vaicekauskas",
+   "party": "Lietuvos socialdemokratų partija",
+   "abbr": "LSDP",
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Radviliškio rajono savivaldybė": {
+   "name": "Kazimieras Račkauskis",
+   "party": "Lietuvos socialdemokratų partija",
+   "abbr": "LSDP",
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Raseinių rajono savivaldybė": {
+   "name": "Arvydas Nekrošius",
+   "party": "Lietuvos valstiečių ir žaliųjų sąjunga",
+   "abbr": "LVŽS",
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Rietavo savivaldybė": {
+   "name": "Antanas Černeckis",
+   "party": "Liberalų sąjūdis",
+   "abbr": "LS",
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Rokiškio rajono savivaldybė": {
+   "name": "Ramūnas Godeliauskas",
+   "party": "Lietuvos socialdemokratų partija",
+   "abbr": "LSDP",
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Skuodo rajono savivaldybė": {
+   "name": "Stasys Gutautas",
+   "party": "Lietuvos valstiečių ir žaliųjų sąjunga",
+   "abbr": "LVŽS",
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Šakių rajono savivaldybė": {
+   "name": "Raimondas Januševičius",
+   "party": "Lietuvos valstiečių ir žaliųjų sąjunga",
+   "abbr": "LVŽS",
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Šalčininkų rajono savivaldybė": {
+   "name": "Zdzislav Palevič",
+   "party": "Lietuvos lenkų rinkimų akcija-Krikščioniškų šeimų sąjunga",
+   "abbr": "LLRA-KŠS",
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Šiaulių miesto savivaldybė": {
+   "name": "Artūras Visockas",
+   "party": "visuomeninis rinkimų komitetas „Dirbame miestui“",
+   "abbr": null,
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Šiaulių rajono savivaldybė": {
+   "name": "Česlovas Greičius",
+   "party": "Lietuvos valstiečių ir žaliųjų sąjunga",
+   "abbr": "LVŽS",
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Šilalės rajono savivaldybė": {
+   "name": "Tadas Bartkus",
+   "party": "komitetas „Vardan Šilalės krašto“",
+   "abbr": null,
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Šilutės rajono savivaldybė": {
+   "name": "Vytautas Laurinaitis",
+   "party": "Demokratų sąjunga „Vardan Lietuvos“",
+   "abbr": "DSVL",
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Širvintų rajono savivaldybė": {
+   "name": "Živilė Pinskuvienė",
+   "party": "Lietuvos regionų partija",
+   "abbr": "LRP",
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Švenčionių rajono savivaldybė": {
+   "name": "Rimantas Klipčius",
+   "party": "Centro dešinės sąjunga (2023 m. – „Laisvė ir teisingumas“)",
+   "abbr": "CDS",
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Tauragės rajono savivaldybė": {
+   "name": "Dovydas Kaminskas",
+   "party": "Liberalų sąjūdis",
+   "abbr": "LS",
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Telšių rajono savivaldybė": {
+   "name": "Tomas Katkus",
+   "party": "Lietuvos socialdemokratų partija",
+   "abbr": "LSDP",
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Trakų rajono savivaldybė": {
+   "name": "Andrius Šatevičius",
+   "party": "Liberalų sąjūdis",
+   "abbr": "LS",
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Ukmergės rajono savivaldybė": {
+   "name": "Darius Varnas",
+   "party": "Demokratų sąjunga „Vardan Lietuvos“",
+   "abbr": "DSVL",
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Utenos rajono savivaldybė": {
+   "name": "Marijus Kaukėnas",
+   "party": "komitetas „Kartu už Utenos kraštą“",
+   "abbr": null,
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Varėnos rajono savivaldybė": {
+   "name": "Algis Kašėta",
+   "party": "komitetas „Drauge su Jumis“",
+   "abbr": null,
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Vilkaviškio rajono savivaldybė": {
+   "name": "Algirdas Neiberka",
+   "party": "Lietuvos socialdemokratų partija",
+   "abbr": "LSDP",
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Vilniaus miesto savivaldybė": {
+   "name": "Valdas Benkunskas",
+   "party": "Tėvynės sąjunga-Lietuvos krikščionys demokratai",
+   "abbr": "TS-LKD",
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Vilniaus rajono savivaldybė": {
+   "name": "Robert Duchnevič",
+   "party": "Lietuvos socialdemokratų partija",
+   "abbr": "LSDP",
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Visagino savivaldybė": {
+   "name": "Erlandas Galaguz",
+   "party": "Lietuvos valstiečių ir žaliųjų sąjunga",
+   "abbr": "LVŽS",
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  },
+  "Zarasų rajono savivaldybė": {
+   "name": "Nijolė Guobienė",
+   "party": "Liberalų sąjūdis",
+   "abbr": "LS",
+   "since": "2023-04",
+   "elected": "2023 m. savivaldos rinkimai"
+  }
+ }
+}
