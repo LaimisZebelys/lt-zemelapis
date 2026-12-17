@@ -20,7 +20,7 @@ Atsidaryk http://localhost:8080. Failo tiesiog atidaryti dvigubu paspaudimu nega
 |---|---|
 | Pagrindai | gatvių, šviesus, tamsus, ortofoto (Esri, be API rakto), topografinis (OpenTopoMap), OpenStreetMap |
 | Reljefas | aukščiai spalvomis (0–300 m gradientas), šešėliavimas, 3D reljefas |
-| Ribos | apskritys (10), savivaldybės (60), seniūnijos (544); užvedus pele rodomas pavadinimas, paspaudus – kortelė |
+| Ribos | apskritys (10), savivaldybės (60), seniūnijos (544); užvedus pele rodomas pavadinimas, paspaudus – kortelė su herbu (Wikidata / Wikimedia Commons) |
 | Oficialios ribos | Registrų centro ribos, kasdien atnaujinamos (raudona punktyrinė linija) |
 | Statistika | 10 kategorijų (gyventojai, gimstamumas, kaita ir migracija, ekonomika, darbas, sveikata, švietimas, saugumas, būstas, turizmas ir savivaldybės) – 58 pagrindiniai rodikliai su laikotarpio pasirinkimu; pokyčiams – dvipusė spalvų skalė; 5 didžiausių sąrašas |
 | Visi rodikliai | mygtukas atveria skydelį kairėje apačioje: 1 219 VDA rodiklių su paieška, temomis, skaidiniais (lytis, amžius ir kt.) ir laikotarpiais |

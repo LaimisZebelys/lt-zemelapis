@@ -195,3 +195,8 @@ select{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8p
 .pc-lv button{flex:1;padding:6px 4px;font-size:12.5px}
 .pc-lv:empty{display:none}
 .pc-sel{padding:4px 0 6px 18px}
+
+/* kortelė: herbas šalia pavadinimo */
+.card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-right:30px}
+.card-head h3{margin-right:0!important}
+.card-head .coa{width:56px;max-height:68px;object-fit:contain;flex:none;margin-top:2px}

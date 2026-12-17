@@ -324,6 +324,27 @@ function pointRows(lngLat) {
 }
 
 let cardFeature = null;
+// Herbas: Wikidata savybė P94 (herbo paveikslas) → Wikimedia Commons. Jei savivaldybės įraše herbo nėra,
+// imamas jos centro (P36) herbas. Įkeliama naršyklėje, rezultatas įsimenamas.
+const coaCache = new Map();
+const wdClaims = qid => fetch(`https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${encodeURIComponent(qid)}&props=claims&format=json&origin=*`)
+  .then(r => r.ok ? r.json() : null).then(j => j?.entities?.[qid]?.claims || {});
+const wdFirst = (claims, prop) => {
+  const cs = (claims[prop] || []).filter(c => c.rank !== 'deprecated');
+  return (cs.find(c => c.rank === 'preferred') || cs[0])?.mainsnak?.datavalue?.value;
+};
+function coatOfArms(qid) {
+  if (!qid) return Promise.resolve(null);
+  if (!coaCache.has(qid)) coaCache.set(qid, (async () => {
+    const cl = await wdClaims(qid);
+    let file = wdFirst(cl, 'P94');
+    const center = wdFirst(cl, 'P36')?.id;
+    if (!file && center) file = wdFirst(await wdClaims(center), 'P94');
+    return file ? `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file.replace(/ /g, '_'))}?width=160` : null;
+  })().catch(() => null));
+  return coaCache.get(qid);
+}
+
 function adminCard(lvl, f, lngLat) {
   cardFeature = { lvl, f };
   setSel(f);
@@ -340,7 +361,7 @@ function adminCard(lvl, f, lngLat) {
   const edited = overrides[lvl]?.[p.name];
   showCard(`
     <p class="eyebrow">${esc(LEVELS[lvl].label)}${parent ? ' · ' + esc(parent) : ''}</p>
-    <h3>${esc(p.name)}</h3>
+    <div class="card-head"><h3>${esc(p.name)}</h3><img class="coa" alt="${esc(p.name)} herbas" hidden></div>
     ${row('Plotas', fmt(p.plotas_km2, 2) + ' km²')}${pop}${statRow}
     ${pointRows(lngLat)}
     ${edited ? '<p class="note">Šios ribos geometrija pakeista tavo naršyklėje.</p>' : ''}
@@ -352,6 +373,12 @@ function adminCard(lvl, f, lngLat) {
       <a class="btn" href="https://lt.wikipedia.org/wiki/${encodeURIComponent(p.name.replace(/ /g, '_'))}" target="_blank" rel="noopener">Vikipedija</a>
     </div>
     <p class="prog" id="prog"></p>`);
+  coatOfArms(p.wikidata).then(url => {
+    const img = $('#cardBody .coa');
+    if (!url || !img || cardFeature?.f !== f) return;
+    img.onload = () => { img.hidden = false; };
+    img.src = url;
+  });
 }
 
 function parcelCard(f, lngLat) {
