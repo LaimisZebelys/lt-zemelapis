@@ -25,6 +25,7 @@ Atsidaryk http://localhost:8080. Failo tiesiog atidaryti dvigubu paspaudimu nega
 | Statistika | 10 kategorijų (gyventojai, gimstamumas, kaita ir migracija, ekonomika, darbas, sveikata, švietimas, saugumas, būstas, turizmas ir savivaldybės) – 58 pagrindiniai rodikliai su laikotarpio pasirinkimu; pokyčiams – dvipusė spalvų skalė; 5 didžiausių sąrašas |
 | Visi rodikliai | mygtukas atveria skydelį kairėje apačioje: 1 219 VDA rodiklių su paieška, temomis, skaidiniais (lytis, amžius ir kt.) ir laikotarpiais |
 | Rinkimai | atskiras meniu: visi VRK rinkimai nuo 2016 m. – Seimo (2016, 2020, 2024), savivaldybių tarybų ir merų (2019, 2023), Respublikos Prezidento (2019, 2024), Europos Parlamento (2019, 2024). Seimo rinkimuose renkamasi tarp partijų sąrašų ir vienmandačių (I ar II turo), savivaldoje – tarp tarybų sąrašų ir merų turų, prezidento – tarp turų. Lygiai: apylinkės (2024 m. ribose), apygardos (Seimo), savivaldybės; spalvos – laimėjusi partija / pirmaujantis kandidatas, partijos balsų dalis arba aktyvumas; kortelėje – visi kandidatai su balsais ir išrinktasis. Mygtukas „Partijų reitingai“ atveria naujausių apklausų lentelę (`data/rinkimai/apklausos.json`) |
+| Žemė | meniu „Žemė“: geologija (nuogulos pagal kilmę – gruntai, sluoksniai pagal amžių, geomorfologija, lūžiai), požeminis vanduo, naudingosios iškasenos (telkiniai ir karjerai, durpynai), dirvožemiai ir erozija, žemės danga (CORINE, žemės ūkio naudmenos, kraštovaizdžio elementai). Lietuvos INSPIRE geoportalo WMS paslaugos (`src/geo-layers.js`), ryškumo reguliatorius, legendos; paspaudus – informacija apie vietą (GetFeatureInfo, jei naršyklė jo negauna – nuoroda į geoportalo atsakymą) |
 | Brėžiniai | taškas, linija, poligonas, stačiakampis, apskritimas, laisva ranka. Užbaigus atsiveria savybės: pavadinimas, linijos spalva, storis ir tipas (ištisinė, brūkšninė, taškinė), užpildo spalva, raštas (vientisas, be užpildo, įstrižas, langeliai, taškeliai, linijos) su reguliuojamu rašto linijų storiu ir tarpais, ryškumas, aprašymas, paveikslėliai. Sąrašas „Mano brėžiniai“ – kiekvienas brėžinys kaip sluoksnis su matomumo varnele; pavadinimai rodomi žemėlapyje. „Keisti formą“ – taškų tempimas. Paspaudus brėžinį žemėlapyje – kortelė su aprašymu ir nuotraukomis. Saugoma naršyklėje (IndexedDB) |
 | Matavimai | plotas, perimetras, ilgis, apytikslis gyventojų skaičius poligone |
 | Koordinatės | WGS84 ir LKS94 (EPSG:3346); kai įjungtas 3D režimas – ir aukštis |
@@ -94,6 +95,6 @@ scripts/serve.mjs      vietinis serveris
 
 1. Automatinis rodiklių atnaujinimas (GitHub Actions kartą per savaitę), didžiųjų lentelių skaidymas.
 2. Geoportal.lt WMS: ORT10LT ortofoto, inžineriniai tinklai, Regia sluoksniai su patogia legenda ir iššokančia lentele.
-3. Gruntai ir naudingosios iškasenos (LGT), žemės naudojimas (CORINE).
+3. Žemės sluoksnių patikra naršyklėje (ar geoportalas leidžia plyteles ir GetFeatureInfo), lietuviški laukų pavadinimai kortelėje.
 4. Seniūnai (atviro sąrašo nėra), biudžetai; 2014–2015 m. rinkimai.
 5. LiDAR reljefas ir pastatų 3D (iš kontūrų ir aukščių), GLB / DXF eksportas.

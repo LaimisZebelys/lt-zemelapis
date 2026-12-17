@@ -111,6 +111,7 @@ async function init() {
   map.addLayer({ id: 'sel-line', type: 'line', source: 'sel', paint: { 'line-color': '#ff6a00', 'line-width': 3.5 } });
 
   initDraw();
+  geo = GeoLayers({ map, root: $('#geoPanel'), beforeLayer: 'seniunijos-fill', esc, pointRows, showCard: html => { cardFeature = null; setSel(null); showCard(html); } });
   bindUI();
   const b0 = C.defaultBase || 'sat';
   $$('#baseSeg button').forEach(x => x.classList.toggle('on', x.dataset.base === b0));
@@ -159,7 +160,7 @@ function computeProps() {
 
 // ---------- statistika ----------
 // Rodiklį pasirenka arba kategorijų meniu (StatPresets), arba visų rodiklių naršyklė (StatCatalog).
-let statInd = null, presets = null, catalog = null, elections = null;
+let statInd = null, presets = null, catalog = null, elections = null, geo = null;
 const activeInd = () => statInd;
 const DIV_RAMP = ['#b2182b', '#ef8a62', '#f4f1ec', '#8c96f0', '#2b37c9']; // neigiama → teigiama
 // vienetas po skaičiaus: „55,6 / 1000 gyv.“, „2 411 €/mėn.“
@@ -650,6 +651,7 @@ function bindUI() {
       if (p) return parcelCard(p, e.lngLat);
     }
     if (elections?.click(e)) return;
+    if (geo?.click(e)) return;
     const hit = pick(e.point);
     if (!hit) { showCard(`<p class="eyebrow">Taškas</p><h3>Koordinatės</h3>${pointRows(e.lngLat)}`); setSel(null); cardFeature = null; return; }
     const f = data[hit.source].features[hit.id];
