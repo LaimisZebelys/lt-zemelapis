@@ -7,7 +7,7 @@
   const PALETTE = ['#ff5a1f', '#e63946', '#f4c430', '#2a9d8f', '#3a86ff', '#7b2cbf', '#ffffff', '#1d1d1d'];
   const PATTERNS = { solid: 'Vientisas', none: 'Be užpildo', diag: 'Įstrižas brūkšniavimas', cross: 'Langeliai', dots: 'Taškeliai', horiz: 'Horizontalios linijos', vert: 'Vertikalios linijos' };
   const DASHES = { solid: 'Ištisinė', dash: 'Brūkšninė', dot: 'Taškinė' };
-  const DEF = { stroke: '#ff5a1f', width: 2.5, dash: 'solid', fill: '#ff5a1f', fillOpacity: 0.25, pattern: 'solid', size: 7 };
+  const DEF = { stroke: '#ff5a1f', width: 2.5, dash: 'solid', fill: '#ff5a1f', fillOpacity: 0.25, pattern: 'solid', size: 7, patWidth: 3, patGap: 18 };
   const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
   // ---------- IndexedDB ----------
@@ -71,16 +71,18 @@
       L({ id: 'dr-pt', type: 'circle', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': ['get', 'size'], 'circle-color': ['get', 'stroke'], 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 } });
       map.on('styleimagemissing', e => { if (e.id.startsWith('pat:')) map.addImage(e.id, patternImage(e.id), { pixelRatio: 2 }); });
     }
+    // raštas: storis ir tarpai ekrano taškais; paveikslėlis piešiamas dvigubos raiškos (pixelRatio 2)
     function patternImage(id) {
-      const [, kind, color] = id.split(':');
-      const S = 16, c = document.createElement('canvas'); c.width = c.height = S;
-      const g = c.getContext('2d'); g.strokeStyle = g.fillStyle = color; g.lineWidth = 2; g.lineCap = 'square';
+      const [, kind, color, w0, g0] = id.split(':');
+      const w = Math.max(0.5, +w0 || 3) * 2, S = Math.max(4, Math.round(+g0 || 18)) * 2;
+      const c = document.createElement('canvas'); c.width = c.height = S;
+      const g = c.getContext('2d'); g.strokeStyle = g.fillStyle = color; g.lineWidth = w; g.lineCap = 'butt';
       const line = (a, b, x, y) => { g.beginPath(); g.moveTo(a, b); g.lineTo(x, y); g.stroke(); };
-      if (kind === 'diag') { line(-2, S + 2, S + 2, -2); line(-2, 2, 2, -2); line(S - 2, S + 2, S + 2, S - 2); }
+      if (kind === 'diag') for (const o of [-S, 0, S]) line(o - w, S + w, o + S + w, -w);
       if (kind === 'cross') { line(0, S / 2, S, S / 2); line(S / 2, 0, S / 2, S); }
       if (kind === 'horiz') line(0, S / 2, S, S / 2);
       if (kind === 'vert') line(S / 2, 0, S / 2, S);
-      if (kind === 'dots') { g.beginPath(); g.arc(S / 4, S / 4, 2, 0, 7); g.arc(3 * S / 4, 3 * S / 4, 2, 0, 7); g.fill(); }
+      if (kind === 'dots') { const r = Math.min(w, S / 4); g.beginPath(); g.arc(S / 4, S / 4, r, 0, 7); g.arc(3 * S / 4, 3 * S / 4, r, 0, 7); g.fill(); }
       return g.getImageData(0, 0, S, S);
     }
     let raf = 0;
@@ -88,7 +90,7 @@
     function renderNow() {
       const feats = items.filter(it => it.visible && it.id !== geom?.id).map(it => {
         const s = it.style;
-        return { type: 'Feature', geometry: it.geometry, properties: { _id: it.id, stroke: s.stroke, width: +s.width, dash: s.dash, fill: s.fill, fop: +s.fillOpacity, pat: s.pattern, patimg: `pat:${s.pattern}:${s.fill}`, size: +s.size } };
+        return { type: 'Feature', geometry: it.geometry, properties: { _id: it.id, stroke: s.stroke, width: +s.width, dash: s.dash, fill: s.fill, fop: +s.fillOpacity, pat: s.pattern, patimg: `pat:${s.pattern}:${s.fill}:${s.patWidth ?? DEF.patWidth}:${s.patGap ?? DEF.patGap}`, size: +s.size } };
       });
       map.getSource('my-draw')?.setData({ type: 'FeatureCollection', features: feats });
       const f = ['==', ['get', '_id'], selId || ''];
@@ -151,6 +153,7 @@
       const box = $('#drEditor'), it = byId(id);
       if (!it) { box.hidden = true; box.innerHTML = ''; return; }
       const s = it.style, g = it.geometry.type, isNew = id === newId;
+      s.patWidth ??= DEF.patWidth; s.patGap ??= DEF.patGap;
       const rng = (k, min, max, step, show) => `<span class="dr-rng"><input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${s[k]}"><output data-o="${k}">${show(s[k])}</output></span>`;
       const pct = v => Math.round(v * 100) + ' %', px = v => (+v).toLocaleString('lt-LT') + ' px';
       box.innerHTML = `
@@ -166,7 +169,10 @@
             <label>Storis</label>${rng('width', 0, 12, 0.5, px)}`}
           ${g === 'Polygon' ? `
             <label>Užpildas</label><span class="dr-row"><input type="color" data-k="fill" value="${s.fill}"><select data-k="pattern">${opt(PATTERNS, s.pattern)}</select></span>
-            <label>Ryškumas</label>${rng('fillOpacity', 0, 1, 0.05, pct)}` : ''}
+            <label>Ryškumas</label>${rng('fillOpacity', 0, 1, 0.05, pct)}
+            ${s.pattern !== 'solid' && s.pattern !== 'none' ? `
+            <label>${s.pattern === 'dots' ? 'Taškeliai' : 'Rašto linija'}</label>${rng('patWidth', 0.5, 12, 0.5, px)}
+            <label>Tarpai</label>${rng('patGap', 6, 80, 1, px)}` : ''}` : ''}
         </div>
         <label class="dr-lab" for="drDesc">Aprašymas</label>
         <textarea id="drDesc" data-k="desc" rows="3" placeholder="Pastabos, nuorodos…">${esc(it.desc)}</textarea>
@@ -303,6 +309,7 @@
       if (k === 'pattern' && v !== 'solid' && v !== 'none' && it.style.fillOpacity < 0.5) { it.style.fillOpacity = 0.8; const r = ed.querySelector('[data-k=fillOpacity]'); if (r) r.value = 0.8; }
       ed.querySelectorAll('output[data-o]').forEach(o => { const val = it.style[o.dataset.o]; o.textContent = o.dataset.o === 'fillOpacity' ? Math.round(val * 100) + ' %' : (+val).toLocaleString('lt-LT') + ' px'; });
       changed(it);
+      if (k === 'pattern') editor(it.id); // parodyti / paslėpti rašto reguliatorius
     });
     ed.addEventListener('change', e => { if (e.target.dataset.dr === 'img') { const it = byId(selId); if (it) addImages(it, [...e.target.files]); } });
     ed.addEventListener('click', e => {
