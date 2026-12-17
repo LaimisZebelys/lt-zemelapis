@@ -112,6 +112,8 @@ async function init() {
 
   initDraw();
   geo = GeoLayers({ map, root: $('#geoPanel'), beforeLayer: 'seniunijos-fill', esc, pointRows, showCard: html => { cardFeature = null; setSel(null); showCard(html); } });
+  nets = Networks({ map, root: $('#netPanel'), esc, fmt, pointRows, beforeLayer: 'dr-hit', showCard: html => { cardFeature = null; setSel(null); showCard(html); } });
+  nets.init();
   bindUI();
   const b0 = C.defaultBase || 'sat';
   $$('#baseSeg button').forEach(x => x.classList.toggle('on', x.dataset.base === b0));
@@ -160,7 +162,7 @@ function computeProps() {
 
 // ---------- statistika ----------
 // Rodiklį pasirenka arba kategorijų meniu (StatPresets), arba visų rodiklių naršyklė (StatCatalog).
-let statInd = null, presets = null, catalog = null, elections = null, geo = null;
+let statInd = null, presets = null, catalog = null, elections = null, geo = null, nets = null;
 const activeInd = () => statInd;
 const DIV_RAMP = ['#b2182b', '#ef8a62', '#f4f1ec', '#8c96f0', '#2b37c9']; // neigiama → teigiama
 // vienetas po skaičiaus: „55,6 / 1000 gyv.“, „2 411 €/mėn.“
@@ -625,6 +627,7 @@ function bindUI() {
     const [E, N] = toLKS94(e.lngLat.lng, e.lngLat.lat);
     $('#coords').textContent = `${e.lngLat.lat.toFixed(5)}, ${e.lngLat.lng.toFixed(5)}  ·  LKS94 ${Math.round(E)} ${Math.round(N)}`;
     if (tool !== 'static' || editing) return;
+    if (nets?.hover(e, $('#hoverTip'))) { if (hovered) { map.setFeatureState(hovered, { hover: false }); hovered = null; } return; }
     if (drawings.hover(e, $('#hoverTip'))) { if (hovered) { map.setFeatureState(hovered, { hover: false }); hovered = null; } return; }
     if (elections?.hover(e, $('#hoverTip'))) return; // rodomi rinkimai – jų sluoksnis pirmiau
     const hit = pick(e.point);
@@ -645,6 +648,7 @@ function bindUI() {
     if (tool !== 'static' || editing) return;
     if (drawings.justFinished()) return;
     if (drawings.click(e)) return;
+    if (nets?.click(e)) return;
     if (drawOpen) drawings.deselect();
     if (map.getLayer('parcels-fill') && map.getLayoutProperty('parcels-fill', 'visibility') === 'visible') {
       const p = map.queryRenderedFeatures(e.point, { layers: ['parcels-fill'] })[0];
