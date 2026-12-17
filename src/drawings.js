@@ -1,0 +1,373 @@
+// Brėžiniai kaip sluoksniai (panašiai kaip „Mano vietos“ Google Earth):
+// sąrašas su matomumu, pavadinimu, aprašymu, paveikslėliais ir stiliumi; saugoma naršyklėje (IndexedDB);
+// eksportas į KMZ / KML / GeoJSON ir importas iš jų. Terra Draw naudojamas tik braižant ir keičiant formą.
+(function () {
+  const KIND = { Polygon: 'Poligonas', LineString: 'Linija', Point: 'Taškas' };
+  const MODE = { Polygon: 'polygon', LineString: 'linestring', Point: 'point' };
+  const PALETTE = ['#ff5a1f', '#e63946', '#f4c430', '#2a9d8f', '#3a86ff', '#7b2cbf', '#ffffff', '#1d1d1d'];
+  const PATTERNS = { solid: 'Vientisas', none: 'Be užpildo', diag: 'Įstrižas brūkšniavimas', cross: 'Langeliai', dots: 'Taškeliai', horiz: 'Horizontalios linijos', vert: 'Vertikalios linijos' };
+  const DASHES = { solid: 'Ištisinė', dash: 'Brūkšninė', dot: 'Taškinė' };
+  const DEF = { stroke: '#ff5a1f', width: 2.5, dash: 'solid', fill: '#ff5a1f', fillOpacity: 0.25, pattern: 'solid', size: 7 };
+  const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+  // ---------- IndexedDB ----------
+  const idb = {
+    db: null,
+    open() { return this.db ||= new Promise((res, rej) => { const r = indexedDB.open('ltz', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); },
+    async get(k) { const db = await this.open(); return new Promise((res, rej) => { const r = db.transaction('kv').objectStore('kv').get(k); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); },
+    async set(k, v) { const db = await this.open(); return new Promise((res, rej) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = res; t.onerror = () => rej(t.error); }); }
+  };
+
+  window.Drawings = function (A) {
+    const { map, draw, esc, fmt } = A;
+    const $ = s => document.querySelector(s);
+    let items = [], selId = null, newId = null, geom = null, labelsOn = true;
+    const markers = new Map();
+    const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+    let defStyle = { ...DEF, ...lsGet('ltz-draw-style', {}) };
+    labelsOn = lsGet('ltz-draw-labels', true);
+    const byId = id => items.find(x => x.id === id);
+    const feat = it => ({ type: 'Feature', geometry: it.geometry, properties: { name: it.name } });
+
+    // ---------- išsaugojimas ----------
+    let saveT;
+    function persist(msg = 'Išsaugota šioje naršyklėje.') {
+      clearTimeout(saveT);
+      saveT = setTimeout(() => idb.set('drawings', items).then(() => $('#drSaveNote').textContent = msg)
+        .catch(e => $('#drSaveNote').textContent = 'Nepavyko išsaugoti naršyklėje: ' + e.message + '. Atsisiųsk KMZ failą.'), 300);
+    }
+    async function load() {
+      try { items = (await idb.get('drawings')) || null; } catch { items = null; }
+      if (!items) { // senoji versija laikė brėžinius localStorage
+        items = lsGet('ltz-drawings', []).filter(f => f.geometry && KIND[f.geometry.type]).map((f, i) => mkItem(f.geometry, { name: `${KIND[f.geometry.type]} ${i + 1}` }));
+        if (items.length) { persist(); localStorage.removeItem('ltz-drawings'); }
+      }
+      render();
+    }
+    function mkItem(geometry, o = {}) {
+      const n = items.filter(x => x.geometry.type === geometry.type).length + 1;
+      return { id: uid('d'), name: `${KIND[geometry.type]} ${n}`, desc: '', geometry, style: { ...defStyle }, visible: true, images: [], created: Date.now(), ...o };
+    }
+
+    // ---------- žemėlapis ----------
+    const tdFirst = () => map.getStyle().layers.find(l => l.id.startsWith('td-'))?.id;
+    function addLayers() {
+      map.addSource('my-draw', { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, promoteId: '_id' });
+      const before = tdFirst();
+      const isPoly = ['==', ['geometry-type'], 'Polygon'];
+      const L = (o) => map.addLayer({ source: 'my-draw', ...o }, before);
+      L({ id: 'dr-hit', type: 'fill', filter: isPoly, paint: { 'fill-color': '#000', 'fill-opacity': 0 } });
+      L({ id: 'dr-fill', type: 'fill', filter: ['all', isPoly, ['==', ['get', 'pat'], 'solid']], paint: { 'fill-color': ['get', 'fill'], 'fill-opacity': ['get', 'fop'] } });
+      L({ id: 'dr-pat', type: 'fill', filter: ['all', isPoly, ['!', ['in', ['get', 'pat'], ['literal', ['solid', 'none']]]]], paint: { 'fill-pattern': ['get', 'patimg'], 'fill-opacity': ['get', 'fop'] } });
+      L({ id: 'dr-halo', type: 'line', filter: ['==', ['get', '_id'], ''], layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': '#ffffff', 'line-width': ['+', ['get', 'width'], 7], 'line-opacity': 0.55, 'line-blur': 1.5 } });
+      const notPt = ['!=', ['geometry-type'], 'Point'];
+      for (const [d, arr] of [['solid', null], ['dash', [3, 2]], ['dot', [0.01, 2]]]) {
+        L({ id: 'dr-line-' + d, type: 'line', filter: ['all', notPt, ['==', ['get', 'dash'], d], ['>', ['get', 'width'], 0]],
+          layout: { 'line-join': 'round', 'line-cap': d === 'dot' ? 'round' : 'butt' },
+          paint: { 'line-color': ['get', 'stroke'], 'line-width': ['get', 'width'], ...(arr ? { 'line-dasharray': ['literal', arr] } : {}) } });
+      }
+      L({ id: 'dr-pt-halo', type: 'circle', filter: ['all', ['==', ['geometry-type'], 'Point'], ['==', ['get', '_id'], '']], paint: { 'circle-radius': ['+', ['get', 'size'], 7], 'circle-color': '#ffffff', 'circle-opacity': 0.5, 'circle-blur': 0.4 } });
+      L({ id: 'dr-pt', type: 'circle', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': ['get', 'size'], 'circle-color': ['get', 'stroke'], 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 } });
+      map.on('styleimagemissing', e => { if (e.id.startsWith('pat:')) map.addImage(e.id, patternImage(e.id), { pixelRatio: 2 }); });
+    }
+    function patternImage(id) {
+      const [, kind, color] = id.split(':');
+      const S = 16, c = document.createElement('canvas'); c.width = c.height = S;
+      const g = c.getContext('2d'); g.strokeStyle = g.fillStyle = color; g.lineWidth = 2; g.lineCap = 'square';
+      const line = (a, b, x, y) => { g.beginPath(); g.moveTo(a, b); g.lineTo(x, y); g.stroke(); };
+      if (kind === 'diag') { line(-2, S + 2, S + 2, -2); line(-2, 2, 2, -2); line(S - 2, S + 2, S + 2, S - 2); }
+      if (kind === 'cross') { line(0, S / 2, S, S / 2); line(S / 2, 0, S / 2, S); }
+      if (kind === 'horiz') line(0, S / 2, S, S / 2);
+      if (kind === 'vert') line(S / 2, 0, S / 2, S);
+      if (kind === 'dots') { g.beginPath(); g.arc(S / 4, S / 4, 2, 0, 7); g.arc(3 * S / 4, 3 * S / 4, 2, 0, 7); g.fill(); }
+      return g.getImageData(0, 0, S, S);
+    }
+    let raf = 0;
+    function render() { cancelAnimationFrame(raf); raf = requestAnimationFrame(renderNow); renderList(); }
+    function renderNow() {
+      const feats = items.filter(it => it.visible && it.id !== geom?.id).map(it => {
+        const s = it.style;
+        return { type: 'Feature', geometry: it.geometry, properties: { _id: it.id, stroke: s.stroke, width: +s.width, dash: s.dash, fill: s.fill, fop: +s.fillOpacity, pat: s.pattern, patimg: `pat:${s.pattern}:${s.fill}`, size: +s.size } };
+      });
+      map.getSource('my-draw')?.setData({ type: 'FeatureCollection', features: feats });
+      const f = ['==', ['get', '_id'], selId || ''];
+      if (map.getLayer('dr-halo')) { map.setFilter('dr-halo', f); map.setFilter('dr-pt-halo', ['all', ['==', ['geometry-type'], 'Point'], f]); }
+      renderLabels();
+    }
+    function anchorOf(it) {
+      const g = it.geometry;
+      if (g.type === 'Point') return g.coordinates;
+      if (g.type === 'LineString') { const len = turf.length(g); return turf.along(g, len / 2).geometry.coordinates; }
+      try { return turf.centerOfMass(g).geometry.coordinates; } catch { return g.coordinates[0][0]; }
+    }
+    function renderLabels() {
+      const want = new Set();
+      if (labelsOn) for (const it of items) {
+        if (!it.visible || !it.name || it.id === geom?.id) continue;
+        want.add(it.id);
+        let m = markers.get(it.id);
+        if (!m) {
+          const el = document.createElement('div'); el.className = 'dr-label';
+          m = new maplibregl.Marker({ element: el, anchor: it.geometry.type === 'Point' ? 'bottom' : 'center' });
+          markers.set(it.id, m);
+        }
+        m.getElement().textContent = it.name;
+        m.setOffset(it.geometry.type === 'Point' ? [0, -(+it.style.size + 6)] : [0, 0]);
+        m.setLngLat(anchorOf(it)); if (!m._map) m.addTo(map);
+      }
+      for (const [id, m] of markers) if (!want.has(id)) { m.remove(); markers.delete(id); }
+    }
+
+    // ---------- sąrašas ----------
+    const measure = it => {
+      const g = it.geometry, f = feat(it);
+      if (g.type === 'Polygon') return A.fmtArea(turf.area(f));
+      if (g.type === 'LineString') return A.fmtLen(turf.length(f) * 1000);
+      return `${g.coordinates[1].toFixed(5)}, ${g.coordinates[0].toFixed(5)}`;
+    };
+    function icon(it) {
+      const s = it.style, g = it.geometry.type, dash = s.dash === 'dash' ? '4 3' : s.dash === 'dot' ? '1 3' : '';
+      const fill = s.pattern === 'none' ? 'none' : s.fill, fo = s.pattern === 'none' ? 0 : Math.max(0.25, s.fillOpacity);
+      if (g === 'Point') return `<svg viewBox="0 0 20 20" width="18" height="18"><circle cx="10" cy="10" r="6" fill="${s.stroke}" stroke="#fff" stroke-width="2"/></svg>`;
+      if (g === 'LineString') return `<svg viewBox="0 0 20 20" width="18" height="18"><path d="M2 16L8 7l4 6 6-10" fill="none" stroke="${s.stroke}" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="${dash}"/></svg>`;
+      return `<svg viewBox="0 0 20 20" width="18" height="18"><path d="M3 6l7-4 7 5-2 10H5z" fill="${fill}" fill-opacity="${fo}" stroke="${s.stroke}" stroke-width="2" stroke-dasharray="${dash}"/></svg>`;
+    }
+    function renderList() {
+      const ul = $('#drawList'); if (!ul) return;
+      ul.innerHTML = items.length ? items.map(it => `<li class="${it.id === selId ? 'on' : ''} ${it.visible ? '' : 'off'}" data-id="${esc(it.id)}">
+          <input type="checkbox" data-dr="vis" ${it.visible ? 'checked' : ''} title="Rodyti žemėlapyje" aria-label="Rodyti ${esc(it.name)}">
+          <span class="dr-ic">${icon(it)}</span>
+          <button data-dr="pick"><b>${esc(it.name || KIND[it.geometry.type])}</b><small>${esc(measure(it))}${it.images?.length ? ' · 🖼 ' + it.images.length : ''}</small></button>
+        </li>`).join('') : '<li class="empty">Dar nieko nenubraižyta. Pasirink įrankį viršuje arba įkelk KML / KMZ failą.</li>';
+      $('#drawCount').textContent = items.length ? '(' + items.length + ')' : '';
+      $('#drAllVis').hidden = !items.length;
+      $('#drAllVis').textContent = items.some(x => x.visible) ? 'Slėpti visus' : 'Rodyti visus';
+    }
+
+    // ---------- redaktorius ----------
+    const opt = (o, v) => Object.entries(o).map(([k, l]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${l}</option>`).join('');
+    function editor(id) {
+      const box = $('#drEditor'), it = byId(id);
+      if (!it) { box.hidden = true; box.innerHTML = ''; return; }
+      const s = it.style, g = it.geometry.type, isNew = id === newId;
+      const rng = (k, min, max, step, show) => `<span class="dr-rng"><input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${s[k]}"><output data-o="${k}">${show(s[k])}</output></span>`;
+      const pct = v => Math.round(v * 100) + ' %', px = v => (+v).toLocaleString('lt-LT') + ' px';
+      box.innerHTML = `
+        <div class="dr-head"><span class="eyebrow">${KIND[g]}${isNew ? ' · naujas' : ''}</span><button class="iconbtn" data-dr="close" aria-label="Uždaryti savybes">×</button></div>
+        <input class="dr-name" data-k="name" value="${esc(it.name)}" placeholder="Pavadinimas" aria-label="Pavadinimas">
+        <div class="dr-meas">${A.measureRows(feat(it), true)}</div>
+        <div class="dr-pal" aria-label="Greitos spalvos">${PALETTE.map(c => `<button data-color="${c}" style="background:${c}" title="${c}" aria-label="Spalva ${c}"></button>`).join('')}</div>
+        <div class="dr-grid">
+          ${g === 'Point' ? `
+            <label>Spalva</label><span class="dr-row"><input type="color" data-k="stroke" value="${s.stroke}"></span>
+            <label>Dydis</label>${rng('size', 3, 20, 1, px)}` : `
+            <label>Linija</label><span class="dr-row"><input type="color" data-k="stroke" value="${s.stroke}"><select data-k="dash">${opt(DASHES, s.dash)}</select></span>
+            <label>Storis</label>${rng('width', 0, 12, 0.5, px)}`}
+          ${g === 'Polygon' ? `
+            <label>Užpildas</label><span class="dr-row"><input type="color" data-k="fill" value="${s.fill}"><select data-k="pattern">${opt(PATTERNS, s.pattern)}</select></span>
+            <label>Ryškumas</label>${rng('fillOpacity', 0, 1, 0.05, pct)}` : ''}
+        </div>
+        <label class="dr-lab" for="drDesc">Aprašymas</label>
+        <textarea id="drDesc" data-k="desc" rows="3" placeholder="Pastabos, nuorodos…">${esc(it.desc)}</textarea>
+        <div class="dr-imgs">${(it.images || []).map(im => `<figure><img src="${im.data}" alt="${esc(im.name)}" data-dr="view" data-img="${im.id}"><button class="iconbtn" data-dr="rmimg" data-img="${im.id}" aria-label="Pašalinti paveikslėlį">×</button></figure>`).join('')}</div>
+        <label class="filebtn dr-addimg">Pridėti paveikslėlį<input type="file" accept="image/*" multiple data-dr="img"></label>
+        ${isNew ? '<div class="btnrow dr-new"><button class="primary" data-dr="ok">Išsaugoti</button><button data-dr="discard">Atmesti</button></div>' : ''}
+        <div class="btnrow">
+          <button data-dr="geom">Keisti formą</button><button data-dr="zoom">Rodyti</button><button data-dr="kmz">Atsisiųsti KMZ</button>
+          ${g === 'Polygon' ? '<button data-dr="obj">3D reljefas (.obj)</button><button data-dr="r16">Aukščių žemėlapis (.r16)</button>' : ''}
+          <button class="danger" data-dr="del">Ištrinti</button>
+        </div><p class="prog" id="drProg"></p>`;
+      box.hidden = false;
+      if (isNew) { const n = box.querySelector('.dr-name'); n.focus(); n.select(); }
+    }
+    function select(id, { zoom = false, edit = true } = {}) {
+      selId = id;
+      if (edit) editor(id); else { $('#drEditor').hidden = true; }
+      if (zoom && id) zoomTo(byId(id));
+      render();
+      if (id) $('#drawList li.on')?.scrollIntoView({ block: 'nearest' });
+    }
+    function zoomTo(it) {
+      if (!it) return;
+      if (it.geometry.type === 'Point') return map.flyTo({ center: it.geometry.coordinates, zoom: Math.max(map.getZoom(), 14) });
+      const b = turf.bbox(it.geometry); map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: { left: 380, right: 60, top: 60, bottom: 60 }, maxZoom: 17 });
+    }
+    function changed(it, { list = true } = {}) { it.updated = Date.now(); persist(); if (list) render(); else renderNow(); }
+    function closeNew(keep) {
+      if (!newId) return;
+      const it = byId(newId); newId = null;
+      if (!keep && it) { items = items.filter(x => x !== it); persist(); }
+      else if (it) { defStyle = { ...it.style }; localStorage.setItem('ltz-draw-style', JSON.stringify(defStyle)); }
+    }
+    async function addImages(it, files) {
+      for (const file of files) {
+        try {
+          const bmp = await createImageBitmap(file);
+          const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+          const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+          c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+          it.images.push({ id: uid('i'), name: file.name, data: c.toDataURL('image/jpeg', 0.85) });
+        } catch { $('#drProg').textContent = 'Nepavyko perskaityti: ' + file.name; }
+      }
+      changed(it); editor(it.id);
+    }
+    function lightbox(src) {
+      const d = document.createElement('div'); d.className = 'dr-lightbox'; d.innerHTML = `<img src="${src}" alt="">`;
+      d.onclick = () => d.remove(); document.addEventListener('keydown', function k(e) { if (e.key === 'Escape') { d.remove(); document.removeEventListener('keydown', k); } });
+      document.body.append(d);
+    }
+    const safeName = s => (s || 'breziniai').replace(/[^\p{L}\p{N} ._-]/gu, '').trim().replace(/\s+/g, '_') || 'breziniai';
+
+    // ---------- formos keitimas (Terra Draw) ----------
+    function startGeom(id) {
+      const it = byId(id); if (!it || geom) return;
+      closeNew(true);
+      const res = draw.addFeatures([{ type: 'Feature', geometry: it.geometry, properties: { mode: MODE[it.geometry.type] } }]);
+      const tid = res.find(r => r.valid)?.id;
+      if (tid == null) { $('#drProg').textContent = 'Šios formos keisti negalima (kraštinės persikerta).'; return; }
+      geom = { id, tid }; render();
+      A.setTool('select'); draw.selectFeature?.(tid);
+      $('#editTitle').textContent = `Keičiama forma: ${it.name} – tempk taškus, tarpiniai taškai prideda naujų`;
+      $('#editBar').hidden = false; $('#toolbar').classList.add('locked');
+    }
+    function endGeom(save) {
+      if (!geom) return;
+      const it = byId(geom.id), f = draw.hasFeature(geom.tid) && draw.getSnapshotFeature(geom.tid);
+      if (save && it && f) { it.geometry = f.geometry; changed(it); }
+      if (draw.hasFeature(geom.tid)) draw.removeFeatures([geom.tid]);
+      geom = null; $('#editBar').hidden = true; $('#toolbar').classList.remove('locked');
+      A.setTool('static'); render(); if (it) editor(it.id);
+    }
+    function liveGeom(ids) {
+      if (!geom || !ids.includes(geom.tid)) return;
+      const f = draw.getSnapshotFeature(geom.tid); const m = $('#drEditor .dr-meas');
+      if (f && m) m.innerHTML = A.measureRows({ type: 'Feature', geometry: f.geometry, properties: {} }, false);
+    }
+
+    // ---------- naujas brėžinys ----------
+    let finishedAt = 0;
+    function onFinish(tid) {
+      finishedAt = performance.now();
+      const f = draw.getSnapshotFeature(tid); if (!f) return;
+      draw.removeFeatures([tid]);
+      closeNew(true);
+      const it = mkItem(f.geometry); items.push(it); newId = it.id;
+      persist(); A.setTool('static'); A.clearInfo();
+      select(it.id);
+    }
+
+    // ---------- importas / eksportas ----------
+    async function importFile(file) {
+      try {
+        const got = await KMLIO.readFile(file, defStyle);
+        const add = got.map(x => mkItem(x.geometry, { name: x.name || undefined, desc: x.desc || '', style: { ...DEF, ...x.style }, visible: x.visible, images: x.images || [] }));
+        for (const it of add) if (!it.name) it.name = `${KIND[it.geometry.type]} ${items.length + 1}`;
+        items.push(...add); render();
+        persist(`Įkelta ${add.length} objekt${add.length % 10 === 1 && add.length % 100 !== 11 ? 'as' : 'ai'} iš „${file.name}“ ir išsaugota naršyklėje.`);
+        if (add.length) { const b = turf.bbox({ type: 'FeatureCollection', features: add.map(feat) }); map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: { left: 380, right: 60, top: 60, bottom: 60 }, maxZoom: 16 }); }
+      } catch (e) { $('#drSaveNote').textContent = 'Nepavyko perskaityti failo: ' + e.message + '. Tinka KML, KMZ ir GeoJSON.'; }
+    }
+    function exportAs(kind, list = items, base = 'breziniai') {
+      if (!list.length) return;
+      const title = list.length === 1 ? list[0].name : 'Lietuvos žemėlapis – brėžiniai';
+      if (kind === 'kmz') A.download(base + '.kmz', KMLIO.toKmz(list, title), 'application/vnd.google-earth.kmz');
+      if (kind === 'kml') A.download(base + '.kml', KMLIO.toKml(list, title), 'application/vnd.google-earth.kml+xml');
+      if (kind === 'geojson') A.download(base + '.geojson', JSON.stringify({ type: 'FeatureCollection', features: list.map(it => ({ type: 'Feature', geometry: it.geometry, properties: { name: it.name, desc: it.desc, style: it.style, visible: it.visible } })) }, null, 1), 'application/geo+json');
+    }
+
+    // ---------- įvykiai ----------
+    $('#drawList').addEventListener('click', e => {
+      const li = e.target.closest('li[data-id]'); if (!li) return;
+      const it = byId(li.dataset.id), a = e.target.closest('[data-dr]')?.dataset.dr;
+      if (a === 'vis') { it.visible = e.target.checked; changed(it); return; }
+      if (a === 'pick') { if (newId && newId !== it.id) closeNew(true); select(it.id, { zoom: true }); }
+    });
+    $('#drAllVis').onclick = () => { const v = !items.some(x => x.visible); items.forEach(x => x.visible = v); persist(); render(); };
+    $('#drLabels').checked = labelsOn;
+    $('#drLabels').onchange = e => { labelsOn = e.target.checked; localStorage.setItem('ltz-draw-labels', labelsOn); renderLabels(); };
+    $('#drImport').onchange = async e => { for (const f of e.target.files) await importFile(f); e.target.value = ''; };
+    document.querySelectorAll('[data-export]').forEach(b => b.onclick = () => exportAs(b.dataset.export));
+    $('#drClearAll').onclick = () => {
+      const b = $('#drClearAll');
+      if (b.dataset.confirm) { items = []; selId = newId = null; editor(null); persist(); render(); delete b.dataset.confirm; b.textContent = 'Ištrinti visus'; }
+      else { b.dataset.confirm = 1; b.textContent = 'Tikrai ištrinti visus?'; setTimeout(() => { delete b.dataset.confirm; b.textContent = 'Ištrinti visus'; }, 3000); }
+    };
+    const ed = $('#drEditor');
+    ed.addEventListener('input', e => {
+      const k = e.target.dataset.k, it = byId(selId); if (!k || !it) return;
+      if (k === 'name') { it.name = e.target.value; changed(it); return; }
+      if (k === 'desc') { it.desc = e.target.value; changed(it, { list: false }); return; }
+      let v = e.target.value; if (e.target.type === 'range') v = +v;
+      it.style[k] = v;
+      if (k === 'pattern' && v !== 'solid' && v !== 'none' && it.style.fillOpacity < 0.5) { it.style.fillOpacity = 0.8; const r = ed.querySelector('[data-k=fillOpacity]'); if (r) r.value = 0.8; }
+      ed.querySelectorAll('output[data-o]').forEach(o => { const val = it.style[o.dataset.o]; o.textContent = o.dataset.o === 'fillOpacity' ? Math.round(val * 100) + ' %' : (+val).toLocaleString('lt-LT') + ' px'; });
+      changed(it);
+    });
+    ed.addEventListener('change', e => { if (e.target.dataset.dr === 'img') { const it = byId(selId); if (it) addImages(it, [...e.target.files]); } });
+    ed.addEventListener('click', e => {
+      const it = byId(selId); if (!it) return;
+      const c = e.target.closest('[data-color]')?.dataset.color;
+      if (c) { it.style.stroke = c; if (it.geometry.type === 'Polygon') it.style.fill = c; changed(it); editor(it.id); return; }
+      const a = e.target.closest('[data-dr]')?.dataset.dr; if (!a) return;
+      if (a === 'close' || a === 'ok') { closeNew(true); select(null); }
+      if (a === 'discard') { closeNew(false); select(null); }
+      if (a === 'geom') startGeom(it.id);
+      if (a === 'zoom') zoomTo(it);
+      if (a === 'kmz') exportAs('kmz', [it], safeName(it.name));
+      if (a === 'obj' || a === 'r16') A.exportTerrain(a, feat(it), $('#drProg'));
+      if (a === 'view') lightbox(e.target.src);
+      if (a === 'rmimg') { it.images = it.images.filter(x => x.id !== e.target.closest('[data-img]').dataset.img); changed(it); editor(it.id); }
+      if (a === 'del') {
+        const b = e.target.closest('button');
+        if (b.dataset.confirm) { items = items.filter(x => x !== it); if (newId === it.id) newId = null; persist(); select(null); }
+        else { b.dataset.confirm = 1; b.textContent = 'Tikrai ištrinti?'; setTimeout(() => { if (b.isConnected) { delete b.dataset.confirm; b.textContent = 'Ištrinti'; } }, 3000); }
+      }
+    });
+    // kortelė (paspaudus brėžinį žemėlapyje)
+    $('#cardBody').addEventListener('click', e => {
+      const a = e.target.closest('[data-drc]')?.dataset.drc; if (!a) return;
+      const id = e.target.closest('[data-drc]').dataset.id;
+      if (a === 'edit') { A.hideCard(); A.openPanel(); select(id); }
+      if (a === 'view') lightbox(e.target.src);
+    });
+    function card(it) {
+      const desc = esc(it.desc).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>').replace(/\n/g, '<br>');
+      A.showCard(`<p class="eyebrow">${KIND[it.geometry.type]} · mano brėžinys</p><h3>${esc(it.name)}</h3>
+        ${desc ? `<p class="dr-desc">${desc}</p>` : ''}
+        ${it.images?.length ? `<div class="dr-imgs card">${it.images.map(im => `<figure><img src="${im.data}" alt="${esc(im.name)}" data-drc="view" data-id="${esc(it.id)}"></figure>`).join('')}</div>` : ''}
+        ${A.measureRows(feat(it), true)}
+        <div class="btnrow"><button class="primary" data-drc="edit" data-id="${esc(it.id)}">Redaguoti</button></div>`);
+    }
+    const HIT = ['dr-hit', 'dr-line-solid', 'dr-line-dash', 'dr-line-dot', 'dr-pt'];
+    const hitAt = pt => {
+      const hs = map.queryRenderedFeatures([[pt.x - 3, pt.y - 3], [pt.x + 3, pt.y + 3]], { layers: HIT.filter(l => map.getLayer(l)) });
+      // mažiausias (smulkiausias) brėžinys pirmas – kad vidinis poligonas būtų pasiekiamas
+      const ids = [...new Set(hs.map(h => h.properties._id))].map(byId).filter(Boolean);
+      const size = it => it.geometry.type === 'Polygon' ? turf.area(it.geometry) : 0;
+      return ids.sort((a, b) => size(a) - size(b))[0];
+    };
+
+    addLayers(); load();
+
+    return {
+      onFinish, startGeom, endGeom, liveGeom,
+      isGeom: () => !!geom,
+      // užbaigimo paspaudimas dar pasiekia žemėlapio „click“ – jį praleidžiame
+      justFinished: () => performance.now() - finishedAt < 400,
+      geomTid: () => geom?.tid,
+      hover(e, tip) {
+        const it = hitAt(e.point); if (!it) return false;
+        map.getCanvas().style.cursor = 'pointer';
+        tip.textContent = `${it.name} · ${measure(it)}`; tip.style.transform = `translate(${e.point.x + 14}px, ${e.point.y + 14}px)`; tip.hidden = false;
+        return true;
+      },
+      click(e) {
+        const it = hitAt(e.point); if (!it) return false;
+        if (A.panelOpen()) { closeNew(true); select(it.id); } else { select(it.id, { edit: false }); card(it); }
+        return true;
+      },
+      deselect() { if (!geom) { closeNew(true); select(null); } }
+    };
+  };
+})();

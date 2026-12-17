@@ -281,3 +281,62 @@ select{padding:6px 8px;font-size:13px;border-radius:7px}
 #pollPanel{padding:10px 12px}
 @media (min-width:901px){ #card:not([hidden]) ~ #pollPanel{right:378px} }
 .kv{padding:4px 0;font-size:13px}
+
+/* ---------- brėžiniai (sąrašas, savybės) ---------- */
+#drawPanel{top:12px;bottom:40px;max-height:none;width:340px}
+#drawPanel .tools.locked{opacity:.45;pointer-events:none}
+#drawHint{min-height:0;margin:6px 0 4px}
+#drEditor{border-top:1px solid var(--line);padding-top:8px;margin-top:4px}
+.dr-head{display:flex;align-items:center;justify-content:space-between}
+.dr-head .eyebrow{margin:0}
+.dr-name{width:100%;font:600 17px/1.25 var(--display);background:var(--field);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 9px;margin:4px 0 6px}
+.dr-meas .kv{padding:4px 0;font-size:12.5px}
+.dr-meas .src{font-size:11.5px;margin:4px 0 0}
+.dr-pal{display:flex;gap:6px;margin:10px 0 8px}
+.dr-pal button{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);cursor:pointer;padding:0}
+.dr-pal button:hover{transform:scale(1.12)}
+.dr-grid{display:grid;grid-template-columns:70px minmax(0,1fr);gap:6px 8px;align-items:center;font-size:12.5px}
+.dr-grid label{color:var(--muted)}
+.dr-row{display:flex;gap:6px;align-items:center}
+.dr-row select{padding:5px 6px;font-size:12.5px}
+.dr-grid input[type=color]{width:34px;height:28px;padding:0 2px;border:1px solid var(--line);border-radius:6px;background:var(--field);flex:none;cursor:pointer}
+.dr-rng{display:flex;gap:8px;align-items:center}
+.dr-rng input{flex:1;accent-color:var(--accent);min-width:0}
+.dr-rng output{width:44px;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+.dr-lab{display:block;font-size:12.5px;color:var(--muted);margin:10px 0 4px}
+#drEditor textarea{width:100%;resize:vertical;background:var(--field);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:13px/1.4 var(--font)}
+.dr-imgs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0}
+.dr-imgs:empty{display:none}
+.dr-imgs figure{margin:0;position:relative;aspect-ratio:1;border-radius:6px;overflow:hidden;background:var(--soft)}
+.dr-imgs img{width:100%;height:100%;object-fit:cover;cursor:zoom-in;display:block}
+.dr-imgs .iconbtn{position:absolute;top:2px;right:2px;width:22px;height:22px;background:rgba(0,0,0,.6);color:#fff;font-size:14px;line-height:1}
+.dr-imgs.card{grid-template-columns:repeat(2,1fr)}
+.dr-addimg{display:block;margin:4px 0 8px}
+.dr-new{margin-bottom:6px}
+.dr-desc{font-size:13.5px;white-space:normal;margin:4px 0 8px}
+.dr-listhead{display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);margin-top:10px;padding-top:8px;font-size:13px}
+.dr-listhead b{margin-right:auto}
+.dr-listhead .row{gap:5px;font-size:12px;color:var(--muted)}
+.dr-listhead .row input{width:14px;height:14px}
+.linkbtn{border:0;background:none;color:var(--muted);cursor:pointer;font-size:12px;padding:0;text-decoration:underline}
+#drawList{margin-top:4px}
+#drawList li{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line);padding:0 2px}
+#drawList li.on{background:rgba(91,102,240,.18)}
+#drawList li.off .dr-ic,#drawList li.off b{opacity:.45}
+#drawList li input{width:15px;height:15px;accent-color:var(--accent);flex:none;margin:0}
+#drawList .dr-ic{display:grid;place-items:center;flex:none}
+#drawList li button{display:flex;flex-direction:column;align-items:flex-start;border:0;padding:6px 2px;min-width:0;flex:1;background:transparent;color:inherit;cursor:pointer;text-align:left}
+#drawList li button b{font-weight:500;font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#drawList li button small{color:var(--muted);font-size:11.5px}
+#drawList li.empty{display:block;color:var(--muted);font-size:12.5px;padding:8px 2px;border:0}
+.dr-io{margin-top:10px}
+.dr-more{margin-top:6px;font-size:12.5px}
+.dr-more summary{cursor:pointer;color:var(--muted)}
+.dr-more .btnrow{margin-top:6px}
+#drSaveNote{font-size:11.5px}
+.dr-label{pointer-events:none;font:600 12px/1.2 var(--font);color:#fff;text-shadow:0 0 3px #000,0 0 2px #000,0 1px 2px #000;white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis}
+.dr-lightbox{position:fixed;inset:0;background:rgba(0,0,0,.85);display:grid;place-items:center;z-index:50;cursor:zoom-out}
+.dr-lightbox img{max-width:92vw;max-height:92vh;box-shadow:0 8px 40px rgba(0,0,0,.6)}
+#editBar{z-index:4}
+#mapwrap:has(#drawPanel:not([hidden])) #editBar{left:364px}
+#drawPanel:not([hidden]) ~ #catPanel{display:none}

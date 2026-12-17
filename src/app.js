@@ -438,7 +438,8 @@ const HINTS = {
   rectangle: 'Spausk vieną kampą, tada priešingą.',
   circle: 'Spausk centrą, tada spindulio galą.',
   freehand: 'Spausk, vesk pelę ir spausk dar kartą, kad užbaigtum.',
-  select: 'Spausk ant brėžinio: tempk taškus arba visą figūrą. Delete – ištrinti tašką.'
+  select: 'Tempk taškus arba visą figūrą; tarpiniai taškai prideda naujų. Delete – ištrinti tašką.',
+  static: 'Spausk brėžinį žemėlapyje ar sąraše – pakeisi pavadinimą, spalvas, aprašymą. Naujam brėžiniui pasirink įrankį.'
 };
 function measureRows(f, withPop) {
   const g = f.geometry;
@@ -455,17 +456,6 @@ function measureRows(f, withPop) {
   return pointRows({ lng: g.coordinates[0], lat: g.coordinates[1] });
 }
 const KIND = { Polygon: 'Poligonas', LineString: 'Linija', Point: 'Taškas' };
-function drawCard(id) {
-  const f = draw.getSnapshotFeature(id); if (!f) return;
-  if (!drawOpen) openDraw(true, true);
-  hideCard();
-  cardFeature = { lvl: null, f, drawId: id };
-  $('#drawInfo').innerHTML = `<h4>${KIND[f.geometry.type]}</h4>${measureRows(f, true)}
-    <div class="btnrow">
-      ${f.geometry.type === 'Polygon' ? '<button data-act="obj">3D reljefas (.obj)</button><button data-act="r16">Aukščių žemėlapis (.r16)</button>' : ''}
-      <button data-act="del" class="danger">Ištrinti</button>
-    </div><p class="prog" id="prog"></p>`;
-}
 let liveRaf = 0;
 function liveMeasure(ids) {
   if (!drawOpen || tool === 'select' || tool === 'static') return;
@@ -481,13 +471,12 @@ function liveMeasure(ids) {
   });
 }
 
-async function exportCurrent(kind) {
-  const f = cardFeature?.f; if (!f) return;
-  const prog = $('#prog');
+async function exportCurrent(kind, f = cardFeature?.f, prog = $('#prog')) {
+  if (!f || !prog) return;
   prog.textContent = 'Renkami aukščių duomenys…';
   try {
     const res = await exportTerrain(f, { tiles: C.dem.tiles, onProgress: x => prog.textContent = `Renkami aukščių duomenys… ${Math.round(x * 100)}%` });
-    const base = (f.properties.name || 'reljefas').replace(/[^\p{L}\p{N} _-]/gu, '').trim().replace(/\s+/g, '_') || 'reljefas';
+    const base = (f.properties?.name || 'reljefas').replace(/[^\p{L}\p{N} _-]/gu, '').trim().replace(/\s+/g, '_') || 'reljefas';
     const i = res.info;
     if (kind === 'obj') download(base + '.obj', res.obj, 'text/plain');
     else download(`${base}_${i.cols}x${i.rows}.r16`, res.r16, 'application/octet-stream');
@@ -496,7 +485,7 @@ async function exportCurrent(kind) {
 }
 
 // ---------- braižymas ----------
-let draw, tool = 'static', editing = null, drawOpen = false;
+let draw, drawings, tool = 'static', editing = null, drawOpen = false;
 function initDraw() {
   const T = window.terraDraw;
   const editable = { feature: { draggable: true, coordinates: { draggable: true, midpoints: true, deletable: true } } };
@@ -510,37 +499,27 @@ function initDraw() {
     ]
   });
   draw.start();
-  const saved = ls.get('ltz-drawings', []);
-  if (saved.length) draw.addFeatures(saved);
-  let t;
-  draw.on('change', (ids) => { liveMeasure(ids); clearTimeout(t); t = setTimeout(saveDrawings, 300); });
-  draw.on('finish', id => { if (!editing) drawCard(id); });
-  draw.on('select', id => { if (!editing) drawCard(id); });
-  renderDrawList();
-}
-const myDrawings = () => draw.getSnapshot().filter(f => !f.properties.adminEdit);
-function saveDrawings() { ls.set('ltz-drawings', myDrawings()); renderDrawList(); }
-function renderDrawList() {
-  const list = myDrawings();
-  $('#drawList').innerHTML = list.length ? list.map((f, i) => {
-    const g = f.geometry;
-    const m = g.type === 'Polygon' ? fmtArea(turf.area(f)) : g.type === 'LineString' ? fmtLen(turf.length(f) * 1000) : `${g.coordinates[1].toFixed(4)}, ${g.coordinates[0].toFixed(4)}`;
-    const name = { Polygon: 'Poligonas', LineString: 'Linija', Point: 'Taškas' }[g.type];
-    return `<li><button data-id="${esc(f.id)}">${name} ${i + 1}<span>${m}</span></button></li>`;
-  }).join('') : '<li class="empty">Dar nieko nenubraižyta.</li>';
-  $('#drawCount').textContent = list.length ? '(' + list.length + ')' : '';
+  drawings = Drawings({
+    map, draw, esc, fmt, fmtArea, fmtLen, download, measureRows, showCard, hideCard,
+    setTool, panelOpen: () => drawOpen, openPanel: () => { if (!drawOpen) openDraw(true, true); },
+    clearInfo: () => { $('#drawInfo').innerHTML = ''; },
+    exportTerrain: (kind, f, prog) => exportCurrent(kind, f, prog)
+  });
+  const DRAW_MODES = ['point', 'linestring', 'polygon', 'rectangle', 'circle', 'freehand'];
+  draw.on('change', ids => { liveMeasure(ids); drawings.liveGeom(ids); });
+  draw.on('finish', id => { if (!editing && !drawings.isGeom() && DRAW_MODES.includes(tool)) drawings.onFinish(id); });
 }
 function openDraw(on, keepTool) {
-  if (editing) return;
+  if (editing || drawings?.isGeom()) return;
   drawOpen = on;
   if (on) $('#catPanel').hidden = true;
   $('#drawPanel').hidden = !on;
   $('#drawBtn').setAttribute('aria-pressed', String(on));
-  if (on) { hideCard(); if (!keepTool) { $('#drawInfo').innerHTML = ''; setTool('polygon'); } else if (tool === 'static') setTool('select'); }
-  else setTool('static');
+  if (on) { hideCard(); if (!keepTool) $('#drawInfo').innerHTML = ''; setTool('static'); }
+  else { setTool('static'); drawings?.deselect(); }
 }
 function setTool(t) {
-  if (editing && t !== 'select') return;
+  if ((editing || drawings?.isGeom()) && t !== 'select' && t !== 'static') return;
   tool = t; draw.setMode(t);
   $$('#toolbar button').forEach(b => b.classList.toggle('on', b.dataset.tool === t));
   $('#drawHint').textContent = HINTS[t] || '';
@@ -613,51 +592,15 @@ function bindUI() {
   $('#toolbar').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setTool(b.dataset.tool); });
   $('#drawBtn').onclick = e => { e.stopPropagation(); openDraw(!drawOpen); };
   $('#drawClose').onclick = () => openDraw(false);
-  $('#drawInfo').addEventListener('click', e => {
-    const a = e.target.closest('[data-act]')?.dataset.act; if (!a) return;
-    if (a === 'obj' || a === 'r16') exportCurrent(a);
-    if (a === 'del') { draw.removeFeatures([cardFeature.drawId]); $('#drawInfo').innerHTML = ''; saveDrawings(); }
-  });
-  $('#editSave').onclick = () => endEdit(true);
-  $('#editCancel').onclick = () => endEdit(false);
-  $('#cardClose').onclick = hideCard;
+  $('#editSave').onclick = () => drawings.isGeom() ? drawings.endGeom(true) : endEdit(true);
+  $('#editCancel').onclick = () => drawings.isGeom() ? drawings.endGeom(false) : endEdit(false);
+  $('#cardClose').onclick = () => { hideCard(); if (!drawOpen) drawings.deselect(); };
   $('#cardBody').addEventListener('click', e => {
     const a = e.target.closest('[data-act]')?.dataset.act; if (!a) return;
     if (a === 'edit') startEdit();
     if (a === 'obj' || a === 'r16') exportCurrent(a);
     if (a === 'reset') { const { lvl, f } = cardFeature; applyGeometry(lvl, f.properties.name, originals[lvl + '|' + f.properties.name]); hideCard(); }
-    if (a === 'del') { draw.removeFeatures([cardFeature.drawId]); hideCard(); saveDrawings(); }
   });
-  $('#drawList').addEventListener('click', e => {
-    const id = e.target.closest('button')?.dataset.id; if (!id) return;
-    const f = myDrawings().find(x => String(x.id) === id); if (!f) return;
-    const bb = turf.bbox(f);
-    if (f.geometry.type === 'Point') map.flyTo({ center: f.geometry.coordinates, zoom: Math.max(map.getZoom(), 14) });
-    else map.fitBounds([[bb[0], bb[1]], [bb[2], bb[3]]], { padding: 80, maxZoom: 17 });
-    drawCard(f.id);
-  });
-  $('#exportGeo').onclick = () => download('brezniai.geojson', JSON.stringify({ type: 'FeatureCollection', features: myDrawings() }, null, 1), 'application/geo+json');
-  $('#importGeo').onchange = async e => {
-    const file = e.target.files[0]; if (!file) return;
-    try {
-      const fc = JSON.parse(await file.text());
-      const feats = [];
-      turf.flattenEach(fc, f => {
-        const mode = { Point: 'point', LineString: 'linestring', Polygon: 'polygon' }[f.geometry?.type];
-        if (mode) feats.push({ type: 'Feature', geometry: f.geometry, properties: { mode } });
-      });
-      const res = draw.addFeatures(feats);
-      const ok = res.filter(r => r.valid).length;
-      saveDrawings();
-      showCard(`<p class="eyebrow">Importas</p><h3>Įkelta ${ok} iš ${feats.length}</h3>${ok < feats.length ? '<p class="note">Dalis objektų netinkami (pvz. persikertantys poligonai).</p>' : ''}`);
-    } catch { showCard('<p class="eyebrow">Importas</p><h3>Nepavyko perskaityti failo</h3><p class="note">Reikia GeoJSON failo WGS84 koordinatėmis.</p>'); }
-    e.target.value = '';
-  };
-  $('#clearDraw').onclick = () => {
-    const b = $('#clearDraw');
-    if (b.dataset.confirm) { draw.removeFeatures(myDrawings().map(f => f.id)); saveDrawings(); delete b.dataset.confirm; b.textContent = 'Ištrinti viską'; }
-    else { b.dataset.confirm = 1; b.textContent = 'Tikrai ištrinti?'; setTimeout(() => { delete b.dataset.confirm; b.textContent = 'Ištrinti viską'; }, 3000); }
-  };
   // viršutinis meniu
   const items = $$('.menu-item');
   const closeMenus = except => items.forEach(it => { if (it !== except) { it.classList.remove('open'); it.querySelector('.menu-btn').setAttribute('aria-expanded', 'false'); } });
@@ -680,7 +623,8 @@ function bindUI() {
   map.on('mousemove', e => {
     const [E, N] = toLKS94(e.lngLat.lng, e.lngLat.lat);
     $('#coords').textContent = `${e.lngLat.lat.toFixed(5)}, ${e.lngLat.lng.toFixed(5)}  ·  LKS94 ${Math.round(E)} ${Math.round(N)}`;
-    if (tool !== 'static') return;
+    if (tool !== 'static' || editing) return;
+    if (drawings.hover(e, $('#hoverTip'))) { if (hovered) { map.setFeatureState(hovered, { hover: false }); hovered = null; } return; }
     if (elections?.hover(e, $('#hoverTip'))) return; // rodomi rinkimai – jų sluoksnis pirmiau
     const hit = pick(e.point);
     if (hovered && (!hit || hit.id !== hovered.id || hit.source !== hovered.source)) { map.setFeatureState(hovered, { hover: false }); hovered = null; }
@@ -698,6 +642,9 @@ function bindUI() {
   map.on('mouseout', () => { $('#hoverTip').hidden = true; });
   map.on('click', e => {
     if (tool !== 'static' || editing) return;
+    if (drawings.justFinished()) return;
+    if (drawings.click(e)) return;
+    if (drawOpen) drawings.deselect();
     if (map.getLayer('parcels-fill') && map.getLayoutProperty('parcels-fill', 'visibility') === 'visible') {
       const p = map.queryRenderedFeatures(e.point, { layers: ['parcels-fill'] })[0];
       if (p) return parcelCard(p, e.lngLat);
