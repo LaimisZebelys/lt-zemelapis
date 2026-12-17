@@ -19,16 +19,16 @@
     ] },
     { title: 'Naudingosios iškasenos', layers: [
       { ws: 'mr', name: 'MR.Mine', label: 'Karjerų tankumas', hint: 'karjerų skaičius 10 km gardelėse' },
-      { ws: 'lc', name: 'LC.LandCoverSurfaces.Peatland_2026', label: 'Durpžemiai (organinės nuogulos)', minzoom: 10 }
+      { ws: 'lc', name: 'LC.LandCoverSurfaces.Peatland_2026', label: 'Durpžemiai (organinės nuogulos)', minzoom: 9 }
     ] },
     { title: 'Dirvožemiai', layers: [
-      { ws: 'so', name: 'SO.SoilBody', label: 'Dirvožemių žemėlapis', minzoom: 11 },
-      { ws: 'lc', name: 'LC.LandCoverSurfaces.SoilErosion_2026', label: 'Dirvožemio erozija', minzoom: 11 }
+      { ws: 'so', name: 'SO.SoilBody', label: 'Dirvožemių žemėlapis', hint: 'M 1:10 000, grupės pagal LTDK-99', minzoom: 12 },
+      { ws: 'lc', name: 'LC.LandCoverSurfaces.SoilErosion_2026', label: 'Dirvožemio erozija', minzoom: 9 }
     ] },
     { title: 'Žemės danga ir naudojimas', layers: [
       { ws: 'lc', name: 'LC.LandCoverSurfaces.CORINE', label: 'CORINE žemės danga', hint: 'miškai, laukai, užstatyta, pelkės, vandenys (2018)', local: 'corine' },
-      { ws: 'lc', name: 'LC.LandCoverSurfaces.AgriculturalArea_2026', label: 'Žemės ūkio naudmenos', minzoom: 11 },
-      { ws: 'lc', name: 'LC.LandCoverSurfaces.EcoLandscapeElement_2026', label: 'Kraštovaizdžio elementai', hint: 'gyvatvorės, medžių juostos, tvenkiniai', minzoom: 11 }
+      { ws: 'lc', name: 'LC.LandCoverSurfaces.AgriculturalArea_2026', label: 'Žemės ūkio naudmenos', minzoom: 9 },
+      { ws: 'lc', name: 'LC.LandCoverSurfaces.EcoLandscapeElement_2026', label: 'Kraštovaizdžio elementai', hint: 'gyvatvorės, medžių juostos, tvenkiniai', minzoom: 9 }
     ] }
   ];
   // Savi spalvų stiliai (SLD_BODY): geoportalo numatytasis geologijos stilius rodo tik kontūrus arba nieko.
@@ -57,6 +57,19 @@
       ['Devonas', '#cb8c37', { eq: ['Eifelian', 'Givetian', 'Frasnian', 'Famennian'] }],
       ['Silūras', '#b3e1b6', { eq: ['Homerian', 'Pridoli'] }]
     ] },
+    // dirvožemiai: LTDK-99 kodo pirmosios raidės – I lygio grupė (numatytasis geoportalo stilius matomas tik iki 1:10 000)
+    'SO.SoilBody': { field: 'soilbodylabel', title: 'Dirvožemių grupės (LTDK-99)', maxScale: 150000, rules: [
+      ['Išplautžemiai (ID)', '#d9a05b', { pre: ['ID'] }],
+      ['Rudžemiai (RD)', '#b5783a', { pre: ['RD'] }],
+      ['Balkšvažemiai (JI)', '#e8d8b0', { pre: ['JI'] }],
+      ['Palvažemiai (PD)', '#cdb98a', { pre: ['PD'] }],
+      ['Jauražemiai (JD)', '#f0c9a8', { pre: ['JD'] }],
+      ['Smėlžemiai (SD)', '#f6e7a1', { pre: ['SD'] }],
+      ['Šlynžemiai (GL)', '#8fb3c9', { pre: ['GL'] }],
+      ['Salpžemiai (AD)', '#9fd39d', { pre: ['AD'] }],
+      ['Pradžiažemiai, eroduoti (PR)', '#e3a3a3', { pre: ['PR'] }],
+      ['Durpžemiai ir kiti', '#8a6a49', { else: true }]
+    ] },
     'GE.GeomorphologicFeature': { field: 'naturalgeomorphologicfeaturetype_title', title: 'Reljefo kilmė', rules: [
       ['Ledyninės formos (moreninės)', '#d6b37a', { eq: ['glacial features'] }],
       ['Ledyno tirpsmo vandenų formos', '#f3d46b', { eq: ['glaciofluvial features'] }],
@@ -75,14 +88,16 @@
     const st = STYLES[name]; if (!st) return '';
     const P = `<PropertyName>${st.field}</PropertyName>`;
     const cond = r => r.else ? null : [
+      ...(r.pre || []).map(v => `<PropertyIsLike wildCard='*' singleChar='.' escape='!'>${P}<Literal>${xesc(v)}*</Literal></PropertyIsLike>`),
       ...(r.like || []).map(v => `<PropertyIsLike wildCard='*' singleChar='.' escape='!'>${P}<Literal>*${xesc(v)}*</Literal></PropertyIsLike>`),
       ...(r.eq || []).map(v => `<PropertyIsEqualTo>${P}<Literal>${xesc(v)}</Literal></PropertyIsEqualTo>`)];
     const rules = st.rules.map(([, color, r]) => {
       const c = cond(r);
       const filter = !c ? '<ElseFilter/>' : `<Filter>${c.length > 1 ? `<Or>${c.join('')}</Or>` : c[0]}</Filter>`;
-      return `<Rule>${filter}<PolygonSymbolizer><Fill><CssParameter name='fill'>${color}</CssParameter></Fill></PolygonSymbolizer></Rule>`;
+      const sc = st.maxScale ? `<MaxScaleDenominator>${st.maxScale}</MaxScaleDenominator>` : '';
+      return `<Rule>${filter}${sc}<PolygonSymbolizer><Fill><CssParameter name='fill'>${color}</CssParameter></Fill></PolygonSymbolizer></Rule>`;
     }).join('');
-    const line = `<FeatureTypeStyle><Rule><PolygonSymbolizer><Stroke><CssParameter name='stroke'>#5a5048</CssParameter><CssParameter name='stroke-width'>0.4</CssParameter></Stroke></PolygonSymbolizer></Rule></FeatureTypeStyle>`;
+    const line = `<FeatureTypeStyle><Rule>${st.maxScale ? `<MaxScaleDenominator>${st.maxScale}</MaxScaleDenominator>` : ''}<PolygonSymbolizer><Stroke><CssParameter name='stroke'>#5a5048</CssParameter><CssParameter name='stroke-width'>0.4</CssParameter></Stroke></PolygonSymbolizer></Rule></FeatureTypeStyle>`;
     return `<StyledLayerDescriptor version='1.0.0'><NamedLayer><Name>${name}</Name><UserStyle><FeatureTypeStyle>${rules}</FeatureTypeStyle>${line}</UserStyle></NamedLayer></StyledLayerDescriptor>`;
   }
   // koduojami tik būtini simboliai (encodeURIComponent ištęstų užklausą ~1,5 karto)
