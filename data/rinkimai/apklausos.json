@@ -1,0 +1,53 @@
+{
+ "checked": "2026-12-17",
+ "note": "Skaičiai – kaip paskelbta: procentai nuo visų apklaustųjų (įskaitant neapsisprendusius), todėl jų suma mažesnė nei 100.",
+ "polls": [
+  {
+   "firm": "Spinter tyrimai",
+   "for": "Delfi",
+   "field": "2026-11-18 – 11-28",
+   "n": null,
+   "moe": 3.1,
+   "undecided": 23.8,
+   "nonvote": 9.4,
+   "src": "https://fm99.lt/spinter-tyrimai-reitinguose-pirmauja-ts-lkd-socialdemokratai-treti/",
+   "v": {
+    "TS-LKD": 16.7,
+    "LS": 8.7,
+    "LSDP": 7.9,
+    "NA": 6.7,
+    "NS": 5.4,
+    "LVŽS": 5.0,
+    "DSVL": 4.3,
+    "LP": 2.2
+   }
+  },
+  {
+   "firm": "Baltijos tyrimai",
+   "for": "ELTA",
+   "field": "2026-11-13 – 11-30",
+   "n": 1028,
+   "moe": 3.1,
+   "undecided": null,
+   "nonvote": null,
+   "src": "https://www.respublika.lt/lt/naujienos/lietuva/lietuvos_politika/naujausia-apklausa-partiju-reitinguose-pirmauja-lsdp-panasu-palaikyma-turi-ts-lkd-nemuno-ausra/",
+   "v": {
+    "LSDP": 11.4,
+    "TS-LKD": 9.9,
+    "NA": 9.8,
+    "LVŽS": 8.1,
+    "LS": 7.4,
+    "DSVL": 5.6,
+    "LLRA-KŠS": 3.8,
+    "NS": 2.7,
+    "LP": 2.4,
+    "DP": 2.4,
+    "LRP": 2.1,
+    "CDS": 1.7,
+    "LV": 1.6,
+    "KS": 1.5,
+    "TTS": 0.5
+   }
+  }
+ ]
+}

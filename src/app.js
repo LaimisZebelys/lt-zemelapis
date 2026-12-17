@@ -118,6 +118,7 @@ async function init() {
   syncAdminVisibility();
   initStats();
   applyStats();
+  initElections();
 }
 
 function hatchImage() {
@@ -158,12 +159,20 @@ function computeProps() {
 
 // ---------- statistika ----------
 // Rodiklį pasirenka arba kategorijų meniu (StatPresets), arba visų rodiklių naršyklė (StatCatalog).
-let statInd = null, presets = null, catalog = null;
+let statInd = null, presets = null, catalog = null, elections = null;
 const activeInd = () => statInd;
 const DIV_RAMP = ['#b2182b', '#ef8a62', '#f4f1ec', '#8c96f0', '#2b37c9']; // neigiama → teigiama
 // vienetas po skaičiaus: „55,6 / 1000 gyv.“, „2 411 €/mėn.“
 const withUnit = (v, u) => fmt(v, 1) + (u ? (/^\d/.test(u) ? ' / ' : ' ') + u : '');
-function setInd(ind) { statInd = ind ? { ...ind, prop: '_sc' } : null; applyStats(); }
+function setInd(ind) { statInd = ind ? { ...ind, prop: '_sc' } : null; if (ind) elections?.off(); applyStats(); }
+// rinkimai – atskiras meniu; įjungus rinkimus statistika išvaloma (ir atvirkščiai)
+function initElections() {
+  elections = Elections({
+    map, root: $('#elPanel'), pollRoot: $('#pollPanel'), savFeatures: () => data.savivaldybes.features,
+    showCard: html => { cardFeature = null; setSel(null); showCard(html); },
+    beforeLayer: 'seniunijos-line', onActivate: () => { if (statInd) clearStats(); }
+  });
+}
 function setLevel(l) { $('#statLevel').value = l; $('#catLevel').value = l; }
 
 function initStats() {
@@ -672,6 +681,7 @@ function bindUI() {
     const [E, N] = toLKS94(e.lngLat.lng, e.lngLat.lat);
     $('#coords').textContent = `${e.lngLat.lat.toFixed(5)}, ${e.lngLat.lng.toFixed(5)}  ·  LKS94 ${Math.round(E)} ${Math.round(N)}`;
     if (tool !== 'static') return;
+    if (elections?.hover(e, $('#hoverTip'))) return; // rodomi rinkimai – jų sluoksnis pirmiau
     const hit = pick(e.point);
     if (hovered && (!hit || hit.id !== hovered.id || hit.source !== hovered.source)) { map.setFeatureState(hovered, { hover: false }); hovered = null; }
     const tip = $('#hoverTip');
@@ -692,6 +702,7 @@ function bindUI() {
       const p = map.queryRenderedFeatures(e.point, { layers: ['parcels-fill'] })[0];
       if (p) return parcelCard(p, e.lngLat);
     }
+    if (elections?.click(e)) return;
     const hit = pick(e.point);
     if (!hit) { showCard(`<p class="eyebrow">Taškas</p><h3>Koordinatės</h3>${pointRows(e.lngLat)}`); setSel(null); cardFeature = null; return; }
     const f = data[hit.source].features[hit.id];

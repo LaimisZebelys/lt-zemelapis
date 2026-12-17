@@ -210,3 +210,31 @@ select{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8p
 details.more{margin:8px 0 4px;border-top:1px solid var(--line)}
 details.more summary{cursor:pointer;padding:8px 0;font-size:13px;color:var(--muted)}
 details.more[open] summary{color:var(--ink)}
+
+/* ---------- rinkimai ---------- */
+.el-lv{margin:8px 0}
+.el-h{margin:10px 0 4px;font-size:13px;font-weight:600}
+.el-h small{font-weight:400;color:var(--muted);margin-left:6px}
+.el-bars{list-style:none;margin:0;padding:0;display:grid;gap:3px}
+.el-bars li{display:grid;grid-template-columns:62px minmax(0,1fr) 58px;align-items:center;gap:8px;font-size:12.5px;cursor:pointer;padding:2px 4px;border-radius:5px}
+.el-bars li:hover,.el-bars li.on{background:var(--soft)}
+.el-bars.card{margin-top:10px}
+.el-bars.card li{cursor:default}
+.el-bars i{height:10px;border-radius:3px;display:block}
+.el-bars b{text-align:right;font-variant-numeric:tabular-nums;font-weight:500}
+#pollPanel{position:absolute;top:64px;right:56px;width:min(440px,calc(100% - 24px));max-height:calc(100% - 140px);overflow:auto;background:var(--bg);color:var(--ink);border-radius:12px;box-shadow:0 6px 28px rgba(0,0,0,.5);padding:12px 14px;z-index:4}
+#pollPanel[hidden]{display:none}
+#pollPanel header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+table.polls{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
+table.polls th{text-align:right;font-weight:600;padding:4px 6px;vertical-align:bottom}
+table.polls th:first-child,table.polls td:first-child{text-align:left}
+table.polls th a{color:var(--ink)}
+table.polls th small{display:block;font-weight:400;color:var(--muted);font-size:11px}
+table.polls td{padding:4px 6px;text-align:right;border-top:1px solid var(--line)}
+table.polls td i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px}
+table.polls tr.muted td{color:var(--muted)}
+#pollBtn.on{background:rgba(91,102,240,.28)}
+@media (max-width:900px){ #pollPanel{right:8px;left:8px;width:auto;top:60px} }
+/* kai atidaryta kortelė, reitingai pasislenka kairiau, kad neuždengtų */
+#pollPanel{top:12px}
+@media (min-width:901px){ #card:not([hidden]) ~ #pollPanel{right:398px} }

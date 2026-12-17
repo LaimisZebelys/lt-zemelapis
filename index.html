@@ -75,6 +75,14 @@
       </div>
     </div>
 
+    <div class="menu-item" id="elMenu">
+      <button class="menu-btn" aria-expanded="false">Rinkimai</button>
+      <div class="drop wide">
+        <h2>Rinkimų rezultatai</h2>
+        <div id="elPanel"></div>
+      </div>
+    </div>
+
     <div class="menu-item">
       <button class="menu-btn" aria-expanded="false">Ruošiama</button>
       <div class="drop">
@@ -82,8 +90,7 @@
         <ul class="soon">
           <li>Inžineriniai tinklai (Regia, Geoportal.lt)</li>
           <li>Gruntai, naudingosios iškasenos, žemės naudojimas</li>
-          <li>Rinkimų rezultatai ir prognozės</li>
-          <li>Valdžia ir finansai: merai, seniūnai, biudžetai</li>
+          <li>Savivaldybių biudžetai ir tarybos</li>
           <li>3D pastatai ir LiDAR reljefas</li>
         </ul>
       </div>
@@ -129,6 +136,8 @@
       </div>
     </details>
   </section>
+
+  <section id="pollPanel" hidden aria-label="Partijų reitingai"></section>
 
   <section id="catPanel" hidden aria-label="Visi rodikliai">
     <header><b>Visi rodikliai <small class="muted statCatN"></small></b><button id="catClose" class="iconbtn" aria-label="Uždaryti">×</button></header>
@@ -177,6 +186,7 @@
 <script src="src/terrain-export.js"></script>
 <script src="src/stat-presets.js"></script>
 <script src="src/stat-catalog.js"></script>
+<script src="src/elections.js"></script>
 <script src="src/app.js"></script>
 </body>
 </html>
