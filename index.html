@@ -48,6 +48,11 @@
       <div class="drop" id="netPanel"></div>
     </div>
 
+    <div class="menu-item" id="planMenu">
+      <button class="menu-btn" aria-expanded="false">Planai</button>
+      <div class="drop" id="planPanel"></div>
+    </div>
+
     <div class="menu-item">
       <button class="menu-btn" aria-expanded="false">Ribos</button>
       <div class="drop">
@@ -173,6 +178,7 @@
   </section>
 
   <div id="legends">
+    <div id="planLegend" class="legend" hidden></div>
     <div id="statLegend" class="legend" hidden>
       <div class="leg-head"><b id="statTitle"></b><button type="button" id="statScaleBtn" class="cs-btn" title="Spalvos, gradientas, klasės, kontrastas" aria-label="Spalvų skalės nustatymai">Spalvos</button></div>
       <p class="src" id="statSub" hidden></p>
@@ -220,6 +226,7 @@
 <script src="src/networks.js"></script>
 <script src="src/geo-lt.js"></script>
 <script src="src/geo-layers.js"></script>
+<script src="src/plans.js"></script>
 <script src="src/kml.js"></script>
 <script src="src/drawings.js"></script>
 <script src="src/app.js"></script>

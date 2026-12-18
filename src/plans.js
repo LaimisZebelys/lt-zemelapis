@@ -1,0 +1,285 @@
+// Teritorijų planavimas: registruotų teritorijų planavimo dokumentų (TPDR) sprendiniai – nuo Lietuvos Respublikos
+// teritorijos bendrojo plano iki detaliųjų planų. Šaltinis – TPDR viešos ArcGIS paslaugos (planuojustatau.lt):
+//   sprendiniai/MapServer – planų sprendiniai (funkcinės zonos, reglamentai, koridoriai ir kt.),
+//   ribos/MapServer/0     – visų registruotų planų ribos su pavadinimu, numeriu ir nuoroda į dokumentą.
+// Vaizdas – <img> (export, EPSG:3857) per matomą plotą, kaip „Žemė“ sluoksniai. Informacija paspaudus – identify ir
+// ribų užklausa; jei naršyklė atsakymo negauna (CORS), rodomos nuorodos į TPDR atsakymą.
+(function () {
+  const BASE = 'https://tpdr.planuojustatau.lt/arcgis/rest/services/duomenu_viesinimas/';
+  const SVC = { spr: BASE + 'sprendiniai/MapServer', ribos: BASE + 'ribos/MapServer' };
+  const TPDR_MAP = 'https://tpdr.planuojustatau.lt/map/main.html';
+  const docUrl = id => `https://tpdr.planuojustatau.lt/tpdr-ext/tpd?id=${encodeURIComponent(id)}`;
+
+  // sav: true – savivaldybės lygmens sluoksniai, kuriuos galima apriboti viena savivaldybe
+  const GROUPS = [
+    { title: 'Valstybės lygmuo', layers: [
+      { id: 'lrbp', label: 'LR bendrasis planas: funkcinio prioriteto zonos', ids: [2] },
+      { id: 'lrbp-obj', label: 'LR bendrasis planas: strateginiai objektai ir koridoriai', ids: [3, 4, 5, 6] },
+      { id: 'vtd', label: 'Valstybės teritorijos dalių bendrieji planai', ids: [8, 9, 10, 11, 12] }
+    ]},
+    { title: 'Savivaldybių bendrieji planai', layers: [
+      { id: 'sav', label: 'Funkcinės zonos', ids: [14, 28, 208], sav: true },
+      { id: 'sav-pp', label: 'Prioritetinės plėtros teritorijos', ids: [16, 17, 30, 31], sav: true },
+      { id: 'sav-kor', label: 'Inžinerinių komunikacijų koridoriai, SŽNS', ids: [19, 20, 21, 22, 23, 33, 34, 35, 36, 37], sav: true },
+      { id: 'sav-tpd', label: 'Kur būtina rengti smulkesnius planus', ids: [18, 32, 202], sav: true }
+    ]},
+    { title: 'Miestų ir miestelių (vietovės) planai', layers: [
+      { id: 'vt', label: 'Funkcinės zonos ir naudojimo tipai', ids: [210, 42, 55, 68] },
+      { id: 'vt-stat', label: 'Statybos zonos, ribos ir linijos', ids: [69, 70, 71], minzoom: 13 }
+    ]},
+    { title: 'Detalieji planai', layers: [
+      { id: 'dp', label: 'Teritorijos naudojimo reglamentai', ids: [82], minzoom: 12 },
+      { id: 'dp-stat', label: 'Statybos zonos, ribos ir linijos', ids: [83, 84, 85], minzoom: 14 },
+      { id: 'dp-skl', label: 'Suformuoti sklypai ir servitutai', ids: [86, 87], minzoom: 14 }
+    ]},
+    { title: 'Specialieji planai', layers: [
+      { id: 'sp', label: 'Specialiųjų planų teritorijos', hint: 'saugomos teritorijos, miškai, infrastruktūra, paveldas, žemėtvarka',
+        ids: [95, 104, 205, 206, 195, 116, 110, 128, 158, 140, 176, 189, 164, 146, 152, 170, 122, 134, 177, 183] }
+    ]},
+    { title: 'Visų planų ribos', layers: [
+      { id: 'ribos', label: 'Registruotų planų ribos', svc: 'ribos', ids: [0], minzoom: 12.5, hint: 'paspaudus – planų sąrašas su nuorodomis' }
+    ]}
+  ];
+  const ALL = GROUPS.flatMap(g => g.layers);
+  const SAV_IDS = ALL.filter(l => l.sav).flatMap(l => l.ids);
+  const R = 20037508.342789244;
+  const merc = (lng, lat) => [lng * R / 180, Math.log(Math.tan((90 + lat) * Math.PI / 360)) * R / Math.PI];
+  const unmerc = (x, y) => [x / R * 180, Math.atan(Math.exp(y / R * Math.PI)) * 360 / Math.PI - 90];
+  const PORUSIS = {
+    B_LT: 'LR teritorijos bendrasis planas', B_APS: 'Valstybės teritorijos dalies bendrasis planas', B_SAV: 'Savivaldybės bendrasis planas',
+    B_SAVR: 'Savivaldybės bendrasis planas', B_SAVM: 'Savivaldybės bendrasis planas', B_SAVD: 'Savivaldybės dalies bendrasis planas',
+    B_MSTD: 'Savivaldybės dalies bendrasis planas M 1:2000', K_D: 'Detalusis planas'
+  };
+  const SAV_TYPES = ['B_SAV', 'B_SAVR', 'B_SAVM'];
+  const fmtDate = ms => ms ? new Date(ms).toLocaleDateString('lt-LT') : '';
+  // „Kauno rajono savivaldybė“ → „Kauno rajono“ (taip prasideda plano pavadinimas)
+  const stemOf = name => name.replace(/\s+savivaldybė$/i, '').trim();
+  const sq = s => String(s).replace(/'/g, "''");
+
+  async function getJSON(url) {
+    const r = await fetch(url); if (!r.ok) throw new Error(r.status);
+    const j = await r.json(); if (j.error) throw new Error(j.error.message || 'klaida'); return j;
+  }
+  // planai (ribos), galiojantys taške
+  function docsUrl(lngLat, where, f = 'json') {
+    return `${SVC.ribos}/0/query?geometry=${lngLat.lng},${lngLat.lat}&geometryType=esriGeometryPoint&inSR=4326&spatialRel=esriSpatialRelIntersects` +
+      `&where=${encodeURIComponent(where)}&outFields=TPD_ID,NR,PAVAD,PL_PORUSIS,PL_PORUSIS_APRASYMAS,TVIRT_DATA,ISIGALIOJO,TPD_URL&returnGeometry=false&orderByFields=ISIGALIOJO+DESC&f=${f}`;
+  }
+  const docsAt = (lngLat, where = 'AKTUALI=1') => getJSON(docsUrl(lngLat, where)).then(j => (j.features || []).map(f => f.attributes));
+
+  window.Plans = function ({ map, root, legendBox, esc, showCard, pointRows }) {
+    const on = new Set(); let opacity = +(localStorage.getItem('ltz-plan-opacity') || 0.7);
+    let focus = null; // { name, stem, nrs: [] } – rodomas vienos savivaldybės bendrasis planas
+    root.innerHTML = `<h2>Teritorijų planavimas</h2>
+      <p class="hint">Galiojantys registruoti planai – nuo LR bendrojo plano iki detaliųjų. Savivaldybės planą patogiausia įjungti iš jos kortelės: „Rodyti bendrąjį planą“.</p>
+      <div class="note plan-focus" hidden><span></span> <button type="button" class="se-link" data-act="unfocus">Rodyti visą Lietuvą</button></div>
+      ${GROUPS.map((g, gi) => `<details class="geo-grp"${gi === 1 ? ' open' : ''}><summary>${g.title} <span class="geo-n"></span></summary>` + g.layers.map(l => `
+        <label class="row"><input type="checkbox" data-plan="${l.id}"> ${l.label}${l.hint || l.minzoom ? ` <small>${[l.hint, l.minzoom ? `matoma priartinus` : ''].filter(Boolean).join(' · ')}</small>` : ''}</label>`).join('') + '</details>').join('')}
+      <div class="geo-op"><label for="planOp">Ryškumas</label><input type="range" id="planOp" min="0.2" max="1" step="0.05" value="${opacity}"><output>${Math.round(opacity * 100)} %</output></div>
+      <p class="note" id="planNote" hidden></p>
+      <p class="hint">Paspaudus žemėlapį – zonos reglamentas ir visi toje vietoje galiojantys planai su nuorodomis. Šaltinis – <a href="${TPDR_MAP}" target="_blank" rel="noopener">Teritorijų planavimo dokumentų registras (TPDR)</a>.</p>`;
+    const $ = s => root.querySelector(s);
+
+    // ---------- vaizdas ----------
+    const box = document.createElement('div'); box.className = 'geo-overlay plan-overlay';
+    map.getCanvasContainer().insertBefore(box, map.getCanvas().nextSibling);
+    const imgs = new Map();
+    function place(o) {
+      if (!o.bbox) return;
+      const [x0, y0, x1, y1] = o.bbox;
+      const a = map.project(unmerc(x0, y1)), b = map.project(unmerc(x1, y0));
+      Object.assign(o.el.style, { left: a.x + 'px', top: a.y + 'px', width: (b.x - a.x) + 'px', height: (b.y - a.y) + 'px' });
+    }
+    const flat = () => Math.abs(map.getPitch()) < 0.5 && Math.abs(map.getBearing()) < 0.5;
+    const note = txt => { const n = $('#planNote'); n.hidden = !txt; n.textContent = txt || ''; };
+    function layerDefs(l) {
+      if (!focus || !l.sav) return '';
+      const w = `(TPD_PAVAD LIKE '%${sq(focus.stem)}%'${focus.nrs.length ? ` OR TPD_NR IN (${focus.nrs.map(n => `'${sq(n)}'`).join(',')})` : ''})`;
+      return '&layerDefs=' + encodeURIComponent(JSON.stringify(Object.fromEntries(l.ids.map(i => [i, w]))));
+    }
+    let reqT;
+    function refresh() {
+      clearTimeout(reqT);
+      reqT = setTimeout(() => {
+        if (!on.size) return;
+        if (!flat()) { box.hidden = true; note('Planai rodomi tik žiūrint tiesiai iš viršaus (be pakreipimo ir pasukimo).'); return; }
+        box.hidden = false; note('');
+        const c = map.getCanvas(), w = c.clientWidth, h = c.clientHeight, k = Math.min(2, window.devicePixelRatio || 1);
+        const b = map.getBounds(), [x0, y0] = merc(b.getWest(), b.getSouth()), [x1, y1] = merc(b.getEast(), b.getNorth());
+        const bbox = [x0, y0, x1, y1];
+        const W = Math.min(4096, Math.round(w * k)), H = Math.min(4096, Math.round(h * k));
+        const hidden = [];
+        for (const l of on) {
+          const o = imgs.get(l.id);
+          if (l.minzoom && map.getZoom() < l.minzoom) { o.el.hidden = true; hidden.push(l.label); continue; }
+          const url = `${SVC[l.svc || 'spr']}/export?bbox=${bbox.join(',')}&bboxSR=3857&imageSR=3857&size=${W},${H}&dpi=${Math.round(96 * W / w)}&format=png32&transparent=true&layers=show:${l.ids.join(',')}${layerDefs(l)}&f=image`;
+          const im = new Image();
+          im.onload = () => { if (!on.has(l)) return; o.el.src = im.src; o.bbox = bbox; o.el.hidden = false; place(o); };
+          im.onerror = () => note(`„${l.label}“: TPDR vaizdo negrąžino – paslauga gali būti laikinai neprieinama.`);
+          im.src = url;
+        }
+        if (hidden.length) note(`Priartink, kad matytum: ${hidden.join(', ')}.`);
+      }, 250);
+    }
+    map.on('move', () => imgs.forEach(place));
+    map.on('moveend', refresh);
+    map.on('resize', refresh);
+
+    function setLayer(l, show, silent) {
+      const cb = root.querySelector(`[data-plan="${l.id}"]`); if (cb) cb.checked = show;
+      if (show) {
+        if (!imgs.has(l.id)) { const el = document.createElement('img'); el.alt = ''; el.hidden = true; el.style.opacity = opacity; imgs.set(l.id, { el, bbox: null }); }
+        on.add(l);
+        [...ALL].filter(x => on.has(x)).reverse().forEach(x => box.append(imgs.get(x.id).el));
+      } else { on.delete(l); const o = imgs.get(l.id); if (o) { o.el.remove(); o.el.hidden = true; o.bbox = null; } }
+      root.querySelectorAll('.geo-grp').forEach(d => { const n = d.querySelectorAll('input:checked').length; d.querySelector('.geo-n').textContent = n || ''; });
+      if (!silent) { renderLegend(); refresh(); }
+    }
+    root.addEventListener('change', e => { const id = e.target.dataset.plan; if (id) setLayer(ALL.find(l => l.id === id), e.target.checked); });
+    root.addEventListener('click', e => { if (e.target.closest('[data-act="unfocus"]')) { e.stopPropagation(); setFocus(null); } });
+    $('#planOp').addEventListener('input', e => {
+      opacity = +e.target.value; $('.geo-op output').textContent = Math.round(opacity * 100) + ' %';
+      localStorage.setItem('ltz-plan-opacity', opacity);
+      imgs.forEach(o => o.el.style.opacity = opacity);
+      const lo = legendBox.querySelector('#planOpL'); if (lo && lo !== e.target) lo.value = opacity;
+    });
+
+    // ---------- legenda (TPDR legend; kodų reikšmės – identify kortelei) ----------
+    let legendData = null, legendTried = false;
+    const codeLabels = new Map(); // layerId → Map(kodas → pavadinimas)
+    async function loadLegend() {
+      if (legendData || legendTried) return legendData;
+      legendTried = true;
+      try {
+        const j = await getJSON(`${SVC.spr}/legend?f=json`);
+        legendData = new Map(j.layers.map(L => [L.layerId, L]));
+        for (const L of j.layers) {
+          const m = new Map();
+          for (const it of L.legend || []) for (const v of it.values || []) m.set(String(v), it.label);
+          codeLabels.set(L.layerId, m);
+        }
+      } catch { legendData = null; }
+      return legendData;
+    }
+    async function renderLegend() {
+      const vis = [...on].filter(l => !l.svc);
+      legendBox.hidden = !on.size;
+      if (!on.size) return;
+      const head = `<div class="leg-head"><b>Teritorijų planavimas</b><button type="button" class="iconbtn plan-x" aria-label="Išjungti planus">×</button></div>
+        ${focus ? `<p class="src plan-for">Tik ${esc(focus.name.replace(/savivaldybė$/, 'savivaldybės'))} bendrasis planas · <button type="button" class="se-link" data-act="unfocus">visa Lietuva</button></p>` : ''}
+        <div class="geo-op plan-opl"><label for="planOpL">Ryškumas</label><input type="range" id="planOpL" min="0.2" max="1" step="0.05" value="${opacity}"><output></output></div>`;
+      legendBox.innerHTML = head + '<div class="plan-leg"><p class="hint">Įkeliama legenda…</p></div>';
+      const ld = await loadLegend();
+      const pl = legendBox.querySelector('.plan-leg'); if (!pl) return;
+      if (!ld) { pl.innerHTML = `<p class="hint"><a href="${SVC.spr}/legend" target="_blank" rel="noopener">Legenda TPDR svetainėje ↗</a></p>`; return; }
+      pl.innerHTML = vis.map(l => {
+        // to paties pavadinimo įrašai skirtinguose sluoksniuose (pvz. tos pačios zonos miesto ir rajono planuose) – vieną kartą
+        const seen = new Set(), items = [];
+        for (const id of l.ids) for (const it of ld.get(id)?.legend || []) {
+          const lab = it.label || ld.get(id)?.layerName || ''; if (seen.has(lab)) continue; seen.add(lab);
+          items.push(`<li><img src="data:${it.contentType};base64,${it.imageData}" alt="" width="16" height="16">${esc(lab)}</li>`);
+        }
+        return `<details class="geo-leg"${vis.length === 1 ? ' open' : ''}><summary>${esc(l.label)}</summary><ul class="plan-sw">${items.slice(0, 80).join('')}</ul></details>`;
+      }).join('') + (on.has(ALL.find(l => l.id === 'ribos')) ? '<p class="hint">Ribos: oranžinė – bendrieji, raudona – detalieji, rožinė – specialieji planai.</p>' : '');
+    }
+    legendBox.addEventListener('click', e => {
+      if (e.target.closest('.plan-x')) { [...on].forEach(l => setLayer(l, false, true)); setFocus(null, true); renderLegend(); refresh(); }
+      if (e.target.closest('[data-act="unfocus"]')) setFocus(null);
+    });
+    legendBox.addEventListener('input', e => { if (e.target.id === 'planOpL') { const s = $('#planOp'); s.value = e.target.value; s.dispatchEvent(new Event('input')); } });
+
+    function setFocus(f, silent) {
+      focus = f;
+      const fb = $('.plan-focus'); fb.hidden = !f; if (f) fb.querySelector('span').textContent = `Rodomas tik „${f.name}“ bendrasis planas.`;
+      if (!silent) { renderLegend(); refresh(); }
+    }
+
+    // ---------- vienos savivaldybės bendrasis planas ----------
+    // galiojantys savivaldybės (ir LR) bendrieji planai savivaldybės viduje esančiame taške
+    async function municipalityDocs(pt) {
+      const docs = await docsAt(pt, `AKTUALI=1 AND PL_PORUSIS IN ('B_LT','B_SAV','B_SAVR','B_SAVM')`);
+      return docs.sort((a, b) => (a.PL_PORUSIS === 'B_LT') - (b.PL_PORUSIS === 'B_LT') || (b.ISIGALIOJO || 0) - (a.ISIGALIOJO || 0));
+    }
+    async function showMunicipality(name, bbox, pt) {
+      const fc = { name, stem: stemOf(name), nrs: [] };
+      setFocus(fc, true);
+      setLayer(ALL.find(l => l.id === 'sav'), true, true);
+      renderLegend();
+      if (bbox) map.fitBounds([[bbox[0], bbox[1]], [bbox[2], bbox[3]]], { padding: 60, duration: 800 });
+      else refresh();
+      try {
+        const docs = await municipalityDocs(pt);
+        fc.nrs = docs.filter(d => SAV_TYPES.includes(d.PL_PORUSIS)).map(d => d.NR).filter(Boolean);
+        if (focus === fc && fc.nrs.length) refresh();
+      } catch {}
+    }
+    function docList(docs) {
+      if (!docs.length) return '<p class="hint">Galiojančių planų nerasta.</p>';
+      return `<ul class="plan-docs">${docs.map(d => `<li><a href="${esc(d.TPD_URL || docUrl(d.TPD_ID))}" target="_blank" rel="noopener">${esc(d.PAVAD || d.NR)}</a>
+        <small>${esc(PORUSIS[d.PL_PORUSIS] || d.PL_PORUSIS_APRASYMAS || '')}${d.NR ? ' · ' + esc(d.NR) : ''}${d.ISIGALIOJO || d.TVIRT_DATA ? ' · įsigaliojo ' + fmtDate(d.ISIGALIOJO || d.TVIRT_DATA) : ''}</small></li>`).join('')}</ul>`;
+    }
+    // savivaldybės kortelės skiltis „Bendrasis planas“ (el – vieta kortelėje)
+    async function fillMunicipalityCard(el, pt) {
+      el.innerHTML = '<p class="hint">Ieškoma galiojančių bendrųjų planų…</p>';
+      try {
+        const docs = await municipalityDocs(pt);
+        if (!el.isConnected) return;
+        el.innerHTML = docList(docs) + `<p class="hint">Visi planai, taip pat detalieji ir specialieji – <a href="${TPDR_MAP}" target="_blank" rel="noopener">TPDR žemėlapyje ↗</a></p>`;
+      } catch {
+        if (!el.isConnected) return;
+        el.innerHTML = `<p class="hint"><a href="${docsUrl(pt, "AKTUALI=1 AND PL_PORUSIS IN ('B_LT','B_SAV','B_SAVR','B_SAVM')", 'html')}" target="_blank" rel="noopener">Galiojantys bendrieji planai (TPDR) ↗</a> · <a href="${TPDR_MAP}" target="_blank" rel="noopener">TPDR žemėlapis ↗</a></p>`;
+      }
+    }
+
+    // ---------- informacija paspaudus ----------
+    const SKIP = /identifikator|OBJECTID|^Shape|SHAPE|Plotas, kv|Perimetras|Sluoksnis|Viešumo|Aktualumo|eilės numeris|^Porūšis$|šakninis|Sprendinio ID|galiojimo pabaiga/i;
+    const isEmpty = v => v == null || v === '' || v === 'Null' || v === ' ';
+    function identifyUrl(e, f = 'json') {
+      const b = map.getBounds(), c = map.getCanvas();
+      const ids = [...on].filter(l => !l.svc && !(l.minzoom && map.getZoom() < l.minzoom)).flatMap(l => l.ids);
+      const defs = focus ? '&layerDefs=' + encodeURIComponent(JSON.stringify(Object.fromEntries(SAV_IDS.filter(i => ids.includes(i)).map(i => [i, `(TPD_PAVAD LIKE '%${sq(focus.stem)}%'${focus.nrs.length ? ` OR TPD_NR IN (${focus.nrs.map(n => `'${sq(n)}'`).join(',')})` : ''})`])))) : '';
+      return ids.length ? `${SVC.spr}/identify?geometry=${e.lngLat.lng},${e.lngLat.lat}&geometryType=esriGeometryPoint&sr=4326&layers=visible:${ids.join(',')}${defs}&tolerance=3` +
+        `&mapExtent=${b.getWest()},${b.getSouth()},${b.getEast()},${b.getNorth()}&imageDisplay=${c.clientWidth},${c.clientHeight},96&returnGeometry=false&f=${f}` : null;
+    }
+    function resultHtml(r) {
+      const labels = codeLabels.get(r.layerId);
+      const a = r.attributes || {};
+      const tpdId = a['TPDR versijos identifikatorius'] ?? a.TPD_ID;
+      const tpdName = a['TPD pavadinimas'] ?? a.TPD_PAVAD;
+      const rows = Object.entries(a).filter(([k, v]) => !SKIP.test(k) && !isEmpty(v) && !/^TPD (pavadinimas|numeris)$/i.test(k) && !/^(TPD_PAVAD|TPD_NR|TPD_ID)$/.test(k))
+        .map(([k, v]) => { const lab = labels?.get(String(v)); return `<div class="kv"><span>${esc(k)}</span><b>${esc(lab ? `${lab} (${v})` : v)}</b></div>`; }).join('');
+      return `<p class="el-h">${esc(r.layerName)}</p>${rows}${tpdName ? `<p class="hint">${tpdId ? `<a href="${docUrl(tpdId)}" target="_blank" rel="noopener">${esc(tpdName)} ↗</a>` : esc(tpdName)}</p>` : ''}`;
+    }
+    function click(e) { if (!on.size) return false; query(e); return true; }
+    async function query(e) {
+      const idUrl = identifyUrl(e);
+      showCard(`<p class="eyebrow">Teritorijų planavimas</p><h3>Šioje vietoje</h3>
+        <div id="planInfo">${idUrl ? '<p class="hint">Ieškoma sprendinių…</p>' : ''}</div>
+        <p class="el-h">Čia galiojantys planai</p><div id="planDocs"><p class="hint">Ieškoma…</p></div>
+        <details class="more"><summary>Daugiau informacijos</summary>${pointRows(e.lngLat)}</details>
+        <p class="src">Šaltinis: Teritorijų planavimo dokumentų registras (TPDR).</p>`);
+      const info = document.getElementById('planInfo'), docsEl = document.getElementById('planDocs');
+      const jobs = [];
+      if (idUrl) jobs.push((async () => {
+        try {
+          await loadLegend();
+          const j = await getJSON(idUrl);
+          const res = (j.results || []).slice(0, 8);
+          if (info.isConnected) info.innerHTML = res.length ? res.map(resultHtml).join('<hr class="geo-hr">') : '<p class="hint">Įjungtuose sluoksniuose šioje vietoje sprendinių nėra.</p>';
+        } catch { if (info.isConnected) info.innerHTML = `<p class="hint"><a href="${identifyUrl(e, 'html')}" target="_blank" rel="noopener">Sprendiniai šioje vietoje (TPDR) ↗</a></p>`; }
+      })());
+      jobs.push((async () => {
+        try {
+          const docs = await docsAt(e.lngLat);
+          // svarbiausi viršuje: bendrieji (nuo aukščiausio lygmens), tada detalieji ir specialieji
+          const rank = d => ({ B_LT: 0, B_APS: 1, B_SAV: 2, B_SAVR: 2, B_SAVM: 2, B_SAVD: 3, B_MSTD: 4, K_D: 5 }[d.PL_PORUSIS] ?? 6);
+          docs.sort((a, b) => rank(a) - rank(b) || (b.ISIGALIOJO || 0) - (a.ISIGALIOJO || 0));
+          if (docsEl.isConnected) docsEl.innerHTML = docList(docs.slice(0, 25)) + (docs.length > 25 ? `<p class="hint">Ir dar ${docs.length - 25}.</p>` : '');
+        } catch { if (docsEl.isConnected) docsEl.innerHTML = `<p class="hint"><a href="${docsUrl(e.lngLat, 'AKTUALI=1', 'html')}" target="_blank" rel="noopener">Planų sąrašas (TPDR) ↗</a></p>`; }
+      })());
+      await Promise.all(jobs);
+    }
+
+    return { click, active: () => on.size > 0, showMunicipality, fillMunicipalityCard, focusName: () => focus?.name || null };
+  };
+})();

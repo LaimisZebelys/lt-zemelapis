@@ -111,6 +111,7 @@ async function init() {
 
   initDraw();
   geo = GeoLayers({ map, root: $('#geoPanel'), beforeLayer: 'seniunijos-fill', esc, pointRows, showCard: html => { cardFeature = null; setSel(null); showCard(html); } });
+  plans = Plans({ map, root: $('#planPanel'), legendBox: $('#planLegend'), esc, pointRows, showCard: html => { cardFeature = null; setSel(null); showCard(html); } });
   nets = Networks({ map, root: $('#netPanel'), esc, fmt, pointRows, beforeLayer: 'dr-hit', showCard: html => { cardFeature = null; setSel(null); showCard(html); } });
   nets.init();
   bindUI();
@@ -161,7 +162,7 @@ function computeProps() {
 
 // ---------- statistika ----------
 // Rodiklį pasirenka arba kategorijų meniu (StatPresets), arba visų rodiklių naršyklė (StatCatalog).
-let statInd = null, presets = null, catalog = null, elections = null, geo = null, nets = null;
+let statInd = null, presets = null, catalog = null, elections = null, geo = null, nets = null, plans = null;
 const activeInd = () => statInd;
 // vienetas po skaičiaus: „55,6 / 1000 gyv.“, „2 411 €/mėn.“
 const withUnit = (v, u) => fmt(v, 1) + (u ? (/^\d/.test(u) ? ' / ' : ' ') + u : '');
@@ -411,14 +412,18 @@ function adminCard(lvl, f, lngLat) {
   if (p.gyventojai) pop = row('Gyventojai (2024)', fmt(p.gyventojai)) + row('Tankis', fmt(p.tankis, 1) + ' gyv./km²');
   else { const est = populationIn(f); if (est.sum) pop = row('Gyventojai ≈', fmt(Math.round(est.sum / 10) * 10) + ' <small>(pagal savivaldybės tankį)</small>'); }
   const edited = overrides[lvl]?.[p.name];
+  // bendrasis planas: savivaldybei – jos, seniūnijai – jos savivaldybės
+  const bpMuni = lvl === 'savivaldybes' ? f : lvl === 'seniunijos' ? parentOf(f, 'savivaldybes') : null;
   showCard(`
     <p class="eyebrow">${esc(LEVELS[lvl].label)}${parent ? ' · ' + esc(parent) : ''}</p>
     <div class="card-head"><h3>${esc(p.name)}</h3><img class="coa" alt="${esc(p.name)} herbas" hidden></div>
     ${leaderRows(lvl, p)}
     ${row('Plotas', fmt(p.plotas_km2, 2) + ' km²')}${pop}${statRow}
-    <details class="more"><summary>Daugiau informacijos</summary>${pointRows(lngLat)}${p.wikidata ? row('Wikidata', `<a href="https://www.wikidata.org/wiki/${esc(p.wikidata)}" target="_blank" rel="noopener">${esc(p.wikidata)}</a>`) : ''}</details>
+    <details class="more" id="moreInfo"><summary>Daugiau informacijos</summary>${pointRows(lngLat)}${p.wikidata ? row('Wikidata', `<a href="https://www.wikidata.org/wiki/${esc(p.wikidata)}" target="_blank" rel="noopener">${esc(p.wikidata)}</a>`) : ''}
+      ${bpMuni ? `<p class="el-h">Bendrasis planas${lvl === 'seniunijos' ? ` <small>(${esc(bpMuni.properties.name)})</small>` : ''}</p><div id="bpDocs"></div>` : ''}</details>
     ${edited ? '<p class="note">Šios ribos geometrija pakeista tavo naršyklėje.</p>' : ''}
     <div class="btnrow">
+      ${bpMuni ? `<button data-act="bp" class="primary">Rodyti bendrąjį planą</button>` : ''}
       <button data-act="edit">Koreguoti ribą</button>
       <button data-act="obj">3D reljefas (.obj)</button>
       <button data-act="r16">Aukščių žemėlapis (.r16)</button>
@@ -426,6 +431,11 @@ function adminCard(lvl, f, lngLat) {
       <a class="btn" href="https://lt.wikipedia.org/wiki/${encodeURIComponent(p.name.replace(/ /g, '_'))}" target="_blank" rel="noopener">Vikipedija</a>
     </div>
     <p class="prog" id="prog"></p>`);
+  if (bpMuni && plans) {
+    const pt = turf.pointOnFeature(bpMuni).geometry.coordinates;
+    let filled = false; // užklausa siunčiama tik atidarius „Daugiau informacijos“
+    $('#moreInfo').addEventListener('toggle', e => { if (e.target.open && !filled) { filled = true; plans.fillMunicipalityCard($('#bpDocs'), { lng: pt[0], lat: pt[1] }); } });
+  }
   coatOfArms(p.wikidata).then(url => {
     const img = $('#cardBody .coa');
     if (!url || !img || cardFeature?.f !== f) return;
@@ -666,6 +676,12 @@ function bindUI() {
   $('#cardBody').addEventListener('click', e => {
     const a = e.target.closest('[data-act]')?.dataset.act; if (!a) return;
     if (a === 'edit') startEdit();
+    if (a === 'bp') {
+      const { lvl, f } = cardFeature, m = lvl === 'savivaldybes' ? f : parentOf(f, 'savivaldybes'); if (!m) return;
+      const pt = turf.pointOnFeature(m).geometry.coordinates;
+      plans.showMunicipality(m.properties.name, turf.bbox(m), { lng: pt[0], lat: pt[1] });
+      hideCard();
+    }
     if (a === 'obj' || a === 'r16') exportCurrent(a);
     if (a === 'reset') { const { lvl, f } = cardFeature; applyGeometry(lvl, f.properties.name, originals[lvl + '|' + f.properties.name]); hideCard(); }
   });
@@ -721,6 +737,7 @@ function bindUI() {
     }
     if (elections?.click(e)) return;
     if (geo?.click(e)) return;
+    if (plans?.click(e)) return;
     const hit = pick(e.point);
     if (!hit) { showCard(`<p class="eyebrow">Taškas</p><h3>Koordinatės</h3>${pointRows(e.lngLat)}`); setSel(null); cardFeature = null; return; }
     const f = data[hit.source].features[hit.id];

@@ -441,3 +441,18 @@ hr.geo-hr{border:0;border-top:1px dashed var(--line);margin:4px 0}
 @media (max-width:900px){
   .se{left:8px;right:8px;width:auto;bottom:8px;max-height:62%;z-index:6}
 }
+
+/* ---------- planai ---------- */
+#planLegend{max-height:46vh;overflow-y:auto}
+#planLegend .leg-head .iconbtn{border:0;background:transparent;color:var(--muted);font-size:20px;line-height:1;cursor:pointer;padding:0 2px}
+.plan-opl{grid-template-columns:62px 1fr;margin-top:6px}
+.plan-opl output{display:none}
+.plan-sw{list-style:none;margin:4px 0 0;padding:0;font-size:12px;display:grid;gap:2px}
+.plan-sw li{display:flex;align-items:center;gap:7px}
+.plan-sw img{flex:none;width:16px;height:16px}
+.plan-docs{list-style:none;margin:4px 0 0;padding:0;display:grid;gap:6px;font-size:12.5px}
+.plan-docs a{color:#b9c0ff;text-decoration:underline;text-underline-offset:2px}
+.plan-docs small{display:block;color:var(--muted);font-size:11.5px;margin-top:1px}
+.plan-focus{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
+.plan-focus .se-link{color:#ffd59a}
+.btnrow .primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
