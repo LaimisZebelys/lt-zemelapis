@@ -34,6 +34,7 @@
         <label class="row"><input type="checkbox" id="reliefColor"> Aukščiai spalvomis</label>
         <label class="row"><input type="checkbox" id="hillshade"> Šešėliavimas</label>
         <label class="row"><input type="checkbox" id="terrain3d"> 3D reljefas</label>
+        <label class="row"><input type="checkbox" id="bld3d"> 3D pastatai <small>visa Lietuva, priartinus</small></label>
         <p class="hint">3D režime žemėlapį pakreipsi laikydamas dešinį pelės mygtuką.</p>
       </div>
     </div>
@@ -179,6 +180,7 @@
 
   <div id="legends">
     <div id="planLegend" class="legend" hidden></div>
+    <div id="bldLegend" class="legend" hidden></div>
     <div id="statLegend" class="legend" hidden>
       <div class="leg-head"><b id="statTitle"></b><button type="button" id="statScaleBtn" class="cs-btn" title="Spalvos, gradientas, klasės, kontrastas" aria-label="Spalvų skalės nustatymai">Spalvos</button></div>
       <p class="src" id="statSub" hidden></p>
@@ -219,6 +221,7 @@
 <script src="data/valdzia.js"></script>
 <script src="src/lks94.js"></script>
 <script src="src/terrain-export.js"></script>
+<script src="src/buildings.js"></script>
 <script src="src/color-scale.js"></script>
 <script src="src/stat-presets.js"></script>
 <script src="src/stat-catalog.js"></script>

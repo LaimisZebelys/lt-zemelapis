@@ -111,6 +111,9 @@ async function init() {
 
   initDraw();
   geo = GeoLayers({ map, root: $('#geoPanel'), beforeLayer: 'seniunijos-fill', esc, pointRows, showCard: html => { cardFeature = null; setSel(null); showCard(html); } });
+  buildings = Buildings({ map, base: C.buildings, legendBox: $('#bldLegend'), esc, fmt, pointRows, showCard: html => { cardFeature = null; setSel(null); showCard(html); },
+    before: () => map.getLayer('sel-line') ? 'sel-line' : undefined });
+  $('#bld3d').onchange = async e => { if (!(await buildings.setOn(e.target.checked))) e.target.checked = false; };
   plans = Plans({ map, root: $('#planPanel'), legendBox: $('#planLegend'), esc, pointRows, showCard: html => { cardFeature = null; setSel(null); showCard(html); } });
   nets = Networks({ map, root: $('#netPanel'), esc, fmt, pointRows, beforeLayer: 'dr-hit', showCard: html => { cardFeature = null; setSel(null); showCard(html); } });
   nets.init();
@@ -162,7 +165,7 @@ function computeProps() {
 
 // ---------- statistika ----------
 // Rodiklį pasirenka arba kategorijų meniu (StatPresets), arba visų rodiklių naršyklė (StatCatalog).
-let statInd = null, presets = null, catalog = null, elections = null, geo = null, nets = null, plans = null;
+let statInd = null, presets = null, catalog = null, elections = null, geo = null, nets = null, plans = null, buildings = null;
 const activeInd = () => statInd;
 // vienetas po skaičiaus: „55,6 / 1000 gyv.“, „2 411 €/mėn.“
 const withUnit = (v, u) => fmt(v, 1) + (u ? (/^\d/.test(u) ? ' / ' : ' ') + u : '');
@@ -501,9 +504,16 @@ async function exportCurrent(kind, f = cardFeature?.f, prog = $('#prog')) {
     const res = await exportTerrain(f, { tiles: C.dem.tiles, onProgress: x => prog.textContent = `Renkami aukščių duomenys… ${Math.round(x * 100)}%` });
     const base = (f.properties?.name || 'reljefas').replace(/[^\p{L}\p{N} _-]/gu, '').trim().replace(/\s+/g, '_') || 'reljefas';
     const i = res.info;
-    if (kind === 'obj') download(base + '.obj', res.obj, 'text/plain');
+    let extra = '';
+    if (kind === 'obj' && buildings?.isOn()) {
+      prog.textContent = 'Renkami pastatai…';
+      const b = await buildings.within(f);
+      if (b.list.length) extra = '\n' + buildingsOBJ(b.list, { ground: res.ground, toLocal: res.toLocal, vOffset: res.vCount }).text;
+      res.info.bld = b.list.length; res.info.bldNote = b.note;
+    }
+    if (kind === 'obj') download(base + '.obj', res.obj + extra, 'text/plain');
     else download(`${base}_${i.cols}x${i.rows}.r16`, res.r16, 'application/octet-stream');
-    prog.textContent = `Paruošta: ${i.cols}×${i.rows} taškų, žingsnis ${fmt(i.step, 1)} m, aukščiai ${fmt(i.rawMin, 0)}–${fmt(i.rawMax, 0)} m.`;
+    prog.textContent = `Paruošta: ${i.cols}×${i.rows} taškų, žingsnis ${fmt(i.step, 1)} m, aukščiai ${fmt(i.rawMin, 0)}–${fmt(i.rawMax, 0)} m.` + (i.bld != null ? ` Pastatų: ${fmt(i.bld)}${i.bldNote ? ' (' + i.bldNote + ')' : ''}.` : (kind === 'obj' ? ' Įjunk „3D pastatai“, kad pastatai būtų įtraukti.' : ''));
   } catch (e) { prog.textContent = 'Nepavyko: ' + e.message; }
 }
 
@@ -735,6 +745,7 @@ function bindUI() {
       const p = map.queryRenderedFeatures(e.point, { layers: ['parcels-fill'] })[0];
       if (p) return parcelCard(p, e.lngLat);
     }
+    if (buildings?.click(e)) return;
     if (elections?.click(e)) return;
     if (geo?.click(e)) return;
     if (plans?.click(e)) return;

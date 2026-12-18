@@ -31,6 +31,9 @@ window.CONFIG = {
   // Sklypai: parsisiųsk parcels.pmtiles (žr. README) ir padėk į data/ aplanką.
   parcels: 'data/parcels.pmtiles',
 
+  // 3D pastatai: PMTiles pagal apskritis + meta.json (žr. scripts/pastatai.py)
+  buildings: 'data/pastatai/',
+
   // Statistikos duomenų aplankas (žr. scripts/stat-update.py). Pagrindinių rodiklių kategorijos – src/stat-presets.js.
   statBase: 'data/stat/'
 };

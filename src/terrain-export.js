@@ -86,7 +86,16 @@
     const raw = new Uint16Array(cols * rows);
     for (let i = 0; i < raw.length; i++) raw[i] = Math.round((heights[i] - rmin) / Math.max(0.01, rmax - rmin) * 65535);
 
+    // žemės aukštis bet kuriame taške (bilinijinė interpoliacija tinklelyje) – pastatams statyti ant reljefo
+    const ground = (lo, la) => {
+      const fc = Math.max(0, Math.min(cols - 1, (lo - w) / (e - w) * (cols - 1))), fr = Math.max(0, Math.min(rows - 1, (n - la) / (n - s) * (rows - 1)));
+      const c0 = Math.floor(fc), r0 = Math.floor(fr), c1 = Math.min(cols - 1, c0 + 1), r1 = Math.min(rows - 1, r0 + 1), tc = fc - c0, tr = fr - r0;
+      const H = (r, c) => heights[r * cols + c];
+      return (H(r0, c0) * (1 - tc) + H(r0, c1) * tc) * (1 - tr) + (H(r1, c0) * (1 - tc) + H(r1, c1) * tc) * tr;
+    };
+    const toLocal = (lo, la) => { const [E, N] = toLKS94(lo, la); return [E - E0, -(N - N0)]; };
     return {
+      ground, toLocal, vCount: k - 1,
       obj: out.join('\n'), r16: raw.buffer,
       info: { cols, rows, step, zoom: z, faces, minH, maxH, rawMin: rmin, rawMax: rmax, widthM, heightM }
     };
