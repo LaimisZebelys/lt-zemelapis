@@ -453,12 +453,26 @@ function adminCard(lvl, f, lngLat) {
   });
 }
 
+// Žemės sklypų paskirtys: RC NTR paskirčių tipų klasifikatorius (data.gov.lt, rinkinys 1897, CC BY 4.0), sklypams – kodai 610–999
+const LAND_PURPOSE = {
+  610: 'Žemės ūkio', 611: 'Žemės ūkio (sodų, senas kodas)', 612: 'Žemės ūkio (sodų)', 710: 'Miškų ūkio', 810: 'Konservacinė', 820: 'Vandens ūkio',
+  910: 'Valstybinio vandenų fondo', 920: 'Laisvos valstybinės žemės fondo', 940: 'Kita (gyvenamosios teritorijos)', 950: 'Kita (individualiems namams)',
+  952: 'Kita (mažaaukščių statinių teritorija)', 953: 'Kita (daugiaaukščių statinių teritorija)', 954: 'Kita (daugiabučiams namams)',
+  956: 'Kita (socialiniams objektams)', 957: 'Kita (nuotekų valymo teritorija)', 958: 'Kita (susisiekimo ir komunikacijų)',
+  959: 'Kita (inžinerinės infrastruktūros teritorija)', 960: 'Kita (naudingųjų iškasenų)', 966: 'Kita (krašto apsaugos tikslams)',
+  967: 'Kita (valstybės sienos apsaugai)', 968: 'Kita (rekreaciniams statiniams)', 970: 'Kita (pramonės ir sandėliavimo statiniams)',
+  972: 'Kita (komercinei veiklai)', 978: 'Kita (atliekų saugojimui ir utilizavimui)', 980: 'Kita (specialiajai paskirčiai)',
+  982: 'Kita (savivaldybių poreikiams)', 990: 'Kita (ne žemės ir ne miškų ūkio)', 992: 'Kita (vandens telkinys)', 993: 'Kita (infrastruktūros teritorija)',
+  994: 'Kita (visuomeninės paskirties teritorija)', 995: 'Kitos paskirties žemė', 996: 'Kita (bendrojo naudojimo teritorija)', 997: 'Kita (atskirųjų želdynų teritorija)', 999: 'Tarpinė'
+};
+const landGroup = c => c >= 900 && c !== 910 && c !== 999 ? 'Kitos paskirties žemė' : c >= 820 ? 'Vandens ūkio' : c >= 810 ? 'Konservacinė' : c >= 710 ? 'Miškų ūkio' : c >= 610 ? 'Žemės ūkio' : '';
 function parcelCard(f, lngLat) {
   cardFeature = null; setSel(null);
   const p = f.properties;
   showCard(`<p class="eyebrow">Žemės sklypas</p><h3>${esc(p.cadastral_number || 'Sklypas')}</h3>
     ${row('Plotas', esc(p.area_ha) + ' ha')}${row('Unikalus Nr.', esc(p.unique_number))}
-    ${row('Paskirties kodas', esc(p.purpose_id ?? '—'))}${row('Statuso kodas', esc(p.status_id ?? '—'))}
+    ${p.purpose_id != null ? row('Pagrindinė paskirtis', esc(LAND_PURPOSE[p.purpose_id] ? `${landGroup(+p.purpose_id)}${LAND_PURPOSE[p.purpose_id] !== landGroup(+p.purpose_id) ? ' – ' + LAND_PURPOSE[p.purpose_id] : ''}` : 'kodas ' + p.purpose_id)) : ''}
+    ${p.status_id != null ? row('Statuso kodas', esc(p.status_id)) : ''}
     ${pointRows(lngLat)}
     <p class="src">Šaltinis: Registrų centras, atviri duomenys (CC BY 4.0).</p>`);
 }
