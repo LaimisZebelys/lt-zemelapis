@@ -169,7 +169,7 @@ let statInd = null, presets = null, catalog = null, elections = null, geo = null
 const activeInd = () => statInd;
 // vienetas po skaičiaus: „55,6 / 1000 gyv.“, „2 411 €/mėn.“
 const withUnit = (v, u) => fmt(v, 1) + (u ? (/^\d/.test(u) ? ' / ' : ' ') + u : '');
-function setInd(ind) { statInd = ind ? { ...ind, prop: '_sc' } : null; if (ind) elections?.off(); applyStats(); }
+function setInd(ind) { statInd = ind ? { ...ind, prop: '_sc' } : null; if (ind) elections?.off(); applyStats(); scheduleDots(); }
 // rinkimai – atskiras meniu; įjungus rinkimus statistika išvaloma (ir atvirkščiai)
 function initElections() {
   elections = Elections({
@@ -303,6 +303,21 @@ function themeLines(base) {
 }
 // sklypų ribos: ant tamsių pagrindų balta, ant šviesių – elektrinė violetinė
 function parcelColor(base = $('#baseSeg button.on')?.dataset.base) { return base === 'sat' || base === 'dark' ? '#ffffff' : '#7a1cff'; }
+// Mėlynas taškelis ant meniu mygtuko, kai tame meniu kas nors įjungta (valstybės siena – ne sluoksnis, neskaičiuojama).
+function updateMenuDots() {
+  document.querySelectorAll('.menu-item').forEach(mi => {
+    const drop = mi.querySelector('.drop'), btn = mi.querySelector('.menu-btn'); if (!drop || !btn) return;
+    let on = [...drop.querySelectorAll('input[type=checkbox]:checked')].some(i => i.id !== 'lyr-valstybe' && !i.closest('.no-dot'));
+    if (mi.id === 'statMenu' && statInd) on = true;
+    btn.classList.toggle('has-on', on);
+    btn.title = on ? 'Šiame meniu yra įjungtų sluoksnių' : '';
+  });
+}
+let dotRaf = 0;
+const scheduleDots = () => { cancelAnimationFrame(dotRaf); dotRaf = requestAnimationFrame(updateMenuDots); };
+document.addEventListener('change', scheduleDots, true);
+document.addEventListener('click', () => setTimeout(scheduleDots, 50), true);
+setInterval(updateMenuDots, 2000); // programiškai pakeistiems jungikliams
 function syncAdminVisibility() {
   setVis('valstybe-line', $('#lyr-valstybe').checked);
   for (const l of ORDER) { const on = $('#lyr-' + l).checked; setVis(l + '-line', on); setVis(l + '-fill', on); }
@@ -696,6 +711,7 @@ function bindUI() {
   };
   for (const l of ORDER) $('#lyr-' + l).onchange = () => { syncAdminVisibility(); if (!$('#lyr-' + l).checked && $('#statLevel').value === l) clearStats(); };
   $('#lyr-official').onchange = syncAdminVisibility;
+  $('#lyr-valstybe').onchange = syncAdminVisibility; // anksčiau neturėjo veiksmo – suveikdavo tik palietus kitą ribą
   $('#lyr-parcels').onchange = e => toggleParcels(e.target.checked);
   map.on('zoomend', () => { if ($('#lyr-parcels').checked) toggleParcels(true); });
   $('#statLevel').onchange = e => levelChanged(e.target.value);
