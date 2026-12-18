@@ -1,0 +1,10 @@
+<!DOCTYPE html><meta charset="utf-8"><title>CORS test</title><pre id="o">…</pre>
+<script>
+const B='https://tpdr.planuojustatau.lt/arcgis/rest/services/duomenu_viesinimas/';
+const tests={
+ legend:B+'sprendiniai/MapServer/legend?f=json',
+ ribos:B+"ribos/MapServer/0/query?geometry=24.25,55.25&geometryType=esriGeometryPoint&inSR=4326&where=AKTUALI%3D1&outFields=NR,PAVAD&returnGeometry=false&f=json",
+ identify:B+'sprendiniai/MapServer/identify?geometry=24.28,55.076&geometryType=esriGeometryPoint&sr=4326&layers=visible:14,28,208&tolerance=3&mapExtent=24.2,55.0,24.4,55.15&imageDisplay=800,600,96&returnGeometry=false&f=json'
+};
+(async()=>{let out='';for(const[k,u]of Object.entries(tests)){try{const r=await fetch(u);const t=await r.text();out+=k+': OK '+r.status+' '+t.length+' B\n'+t.slice(0,400)+'\n\n';}catch(e){out+=k+': FAIL '+e+'\n\n';}}document.getElementById('o').textContent=out;})();
+</script>
