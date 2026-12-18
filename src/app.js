@@ -295,7 +295,14 @@ function themeLines(base) {
   const colors = darkBg ? { seniunijos: '#d9dbe4', savivaldybes: '#ffffff', apskritys: '#ffd23f' } : { seniunijos: '#6b6f80', savivaldybes: '#14110f', apskritys: '#1d2bd8' };
   for (const l of ORDER) if (map.getLayer(l + '-line')) map.setPaintProperty(l + '-line', 'line-color', colors[l]);
   if (map.getLayer('valstybe-line')) map.setPaintProperty('valstybe-line', 'line-color', darkBg ? '#ff5a4f' : '#c1121f');
+  const pc = parcelColor(base);
+  (parcelParts || []).forEach((_, i) => {
+    if (map.getLayer('parcels-line-' + i)) map.setPaintProperty('parcels-line-' + i, 'line-color', pc);
+    if (map.getLayer('parcels-fill-' + i)) map.setPaintProperty('parcels-fill-' + i, 'fill-color', pc);
+  });
 }
+// sklypų ribos: ant tamsių pagrindų balta, ant šviesių – elektrinė violetinė
+function parcelColor(base = $('#baseSeg button.on')?.dataset.base) { return base === 'sat' || base === 'dark' ? '#ffffff' : '#7a1cff'; }
 function syncAdminVisibility() {
   setVis('valstybe-line', $('#lyr-valstybe').checked);
   for (const l of ORDER) { const on = $('#lyr-' + l).checked; setVis(l + '-line', on); setVis(l + '-fill', on); }
@@ -329,8 +336,8 @@ async function toggleParcels(on) {
     }
     parcelParts.forEach((pt, i) => {
       map.addSource('parcels-' + i, { type: 'vector', url: 'pmtiles://' + new URL(C.parcels + pt.file, location.href).href, attribution: '© Registrų centras (CC BY 4.0)' });
-      map.addLayer({ id: 'parcels-fill-' + i, type: 'fill', source: 'parcels-' + i, 'source-layer': 'parcels', minzoom: 14, paint: { 'fill-color': '#ff6a00', 'fill-opacity': 0.04 } }, 'sel-line');
-      map.addLayer({ id: 'parcels-line-' + i, type: 'line', source: 'parcels-' + i, 'source-layer': 'parcels', minzoom: 14, paint: { 'line-color': '#c1121f', 'line-width': ['interpolate', ['linear'], ['zoom'], 14, 0.6, 18, 1.6] } }, 'sel-line');
+      map.addLayer({ id: 'parcels-fill-' + i, type: 'fill', source: 'parcels-' + i, 'source-layer': 'parcels', minzoom: 14, paint: { 'fill-color': parcelColor(), 'fill-opacity': 0.04 } }, 'sel-line');
+      map.addLayer({ id: 'parcels-line-' + i, type: 'line', source: 'parcels-' + i, 'source-layer': 'parcels', minzoom: 14, paint: { 'line-color': parcelColor(), 'line-width': ['interpolate', ['linear'], ['zoom'], 14, 0.7, 18, 1.8] } }, 'sel-line');
     });
   }
   note.hidden = !on || map.getZoom() >= 14;
