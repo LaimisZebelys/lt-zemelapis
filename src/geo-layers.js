@@ -5,6 +5,7 @@
 // iš iš anksto paruoštų duomenų (data/zeme/, scripts/zeme-duomenys.py); didžiuliams sluoksniams – nuoroda į geoportalą.
 (function () {
   const BASE = 'https://www.inspire-geoportal.lt/geoserver/';
+  const NASUMAS = 'https://www.geoportal.lt/mapproxy/nzt_dirv_dr10lt_vert/MapServer';
   const GROUPS = [
     { title: 'Geologija', layers: [
       { ws: 'ge', name: 'GE.GeologicUnit.LithogeneticUnit', label: 'Paviršiaus nuogulos (gruntai)', hint: 'kvartero geologinis žemėlapis 1:200 000', local: 'litho' },
@@ -22,6 +23,7 @@
       { ws: 'lc', name: 'LC.LandCoverSurfaces.Peatland_2026', label: 'Durpžemiai (organinės nuogulos)', minzoom: 9 }
     ] },
     { title: 'Dirvožemiai', layers: [
+      { arc: NASUMAS, show: '0,1,2,3', name: 'nasumas', label: 'Žemės našumas (derlingumas)', hint: 'našumo balas 0–100; priartinus – kiekvienas kontūras, toliau – vidurkiai pagal kadastro vietoves, seniūnijas, savivaldybes', identify: [0, 1, 2, 3] },
       { ws: 'so', name: 'SO.SoilBody', label: 'Dirvožemių žemėlapis', hint: 'M 1:10 000, grupės pagal LTDK-99', minzoom: 12 },
       { ws: 'lc', name: 'LC.LandCoverSurfaces.SoilErosion_2026', label: 'Dirvožemio erozija', minzoom: 9 }
     ] },
@@ -33,7 +35,13 @@
   ];
   // Savi spalvų stiliai (SLD_BODY): geoportalo numatytasis geologijos stilius rodo tik kontūrus arba nieko.
   // like – dalis reikšmės (nepaisant raidžių dydžio), eq – tiksli reikšmė.
+  // Dirvožemio našumo balas (NŽT / ŽŪDC, Dirv_DR10LT vertinimas) – ArcGIS MapServer, vaizdas per export (EPSG:3857)
   const STYLES = {
+    // spalvos – kaip paslaugos legendoje (paslauga pati piešia, čia tik legenda)
+    nasumas: { title: 'Našumo balas', legendOnly: true, rules: [
+      ['iki 22', '#ffffbe'], ['22–27', '#ffff73'], ['27–32', '#eddbaf'], ['32–37', '#f7be43'], ['37–42', '#ffbebe'], ['42–47', '#ff8f7a'],
+      ['47–52', '#f27066'], ['52–57', '#ffbee8'], ['57–62', '#ff73df'], ['62–67', '#ca7af5'], ['daugiau nei 67', '#a900e6'], ['nėra duomenų (ne žemės ūkio naudmenos)', '#beffe8']
+    ] },
     'GE.GeologicUnit.LithogeneticUnit': { field: 'eventenvironment_title', title: 'Nuogulų kilmė', rules: [
       ['Moreninės (ledyno) nuogulos', '#d6b37a', { like: ['glacier', 'subglacial', 'englacial'] }],
       ['Ledyno tirpsmo vandenų (smėlis, žvyras)', '#f3d46b', { like: ['glaciofluvial', 'outwash'] }],
@@ -85,7 +93,7 @@
   const xesc = v => v.replace(/&/g, '&amp;').replace(/</g, '&lt;');
   // kompaktiškas SLD (be vardų erdvių – GeoServer jį priima), nes GET užklausa ribojama ~8 000 simbolių
   function sld(name) {
-    const st = STYLES[name]; if (!st) return '';
+    const st = STYLES[name]; if (!st || st.legendOnly) return '';
     const P = `<PropertyName>${st.field}</PropertyName>`;
     const cond = r => r.else ? null : [
       ...(r.pre || []).map(v => `<PropertyIsLike wildCard='*' singleChar='.' escape='!'>${P}<Literal>${xesc(v)}*</Literal></PropertyIsLike>`),
@@ -127,7 +135,7 @@
       <div class="geo-op"><label for="geoOp">Ryškumas</label><input type="range" id="geoOp" min="0.2" max="1" step="0.05" value="${opacity}"><output>${Math.round(opacity * 100)} %</output></div>
       <div id="geoLegend"></div>
       <p class="note" id="geoNote" hidden></p>
-      <p class="hint">Paspaudus žemėlapį rodoma, kas yra toje vietoje. Šaltinis – <a href="https://www.inspire-geoportal.lt" target="_blank" rel="noopener">INSPIRE geoportalas</a> (Lietuvos geologijos tarnyba, NMA, NŽT, EEA).</p>`;
+      <p class="hint">Paspaudus žemėlapį rodoma, kas yra toje vietoje. Šaltinis – <a href="https://www.inspire-geoportal.lt" target="_blank" rel="noopener">INSPIRE geoportalas</a> (Lietuvos geologijos tarnyba, NMA, NŽT, EEA); žemės našumas – <a href="https://www.geoportal.lt" target="_blank" rel="noopener">geoportal.lt</a> (NŽT, ŽŪDC).</p>`;
     const $ = s => root.querySelector(s);
 
     // ---------- vaizdas: <img> virš žemėlapio ----------
@@ -155,7 +163,7 @@
         for (const l of on) {
           const o = imgs.get(l.id);
           if (l.minzoom && map.getZoom() < l.minzoom) { o.el.hidden = true; continue; }
-          const url = `${BASE}${l.ws}/wms?service=WMS&version=1.1.1&request=GetMap&layers=${l.name}&styles=&format=image/png&transparent=true&srs=EPSG:3857&bbox=${bbox.join(',')}&width=${Math.round(w * k)}&height=${Math.round(h * k)}` + (STYLES[l.name] ? '&SLD_BODY=' + qenc(sld(l.name)) : '');
+          const url = l.arc ? `${l.arc}/export?bbox=${bbox.join(',')}&bboxSR=3857&imageSR=3857&size=${Math.round(w * k)},${Math.round(h * k)}&dpi=${Math.round(96 * k)}&format=png32&transparent=true&layers=show:${l.show}&f=image` : `${BASE}${l.ws}/wms?service=WMS&version=1.1.1&request=GetMap&layers=${l.name}&styles=&format=image/png&transparent=true&srs=EPSG:3857&bbox=${bbox.join(',')}&width=${Math.round(w * k)}&height=${Math.round(h * k)}` + (STYLES[l.name] && !l.arc ? '&SLD_BODY=' + qenc(sld(l.name)) : '');
           const im = new Image();
           im.onload = () => { if (!on.has(l)) return; o.el.src = im.src; o.bbox = bbox; o.el.hidden = false; place(o); };
           im.onerror = () => note(`„${l.label}“: geoportalas vaizdo negrąžino – gali būti laikinai neprieinamas.`, true);
@@ -226,14 +234,38 @@
       const bbox = [x - h * res, y - h * res, x + h * res, y + h * res].join(',');
       return `${BASE}${l.ws}/wms?service=WMS&version=1.1.1&request=GetFeatureInfo&layers=${l.name}&query_layers=${l.name}&styles=&srs=EPSG:3857&bbox=${bbox}&width=101&height=101&x=50&y=50&feature_count=5&info_format=text/html`;
     }
+    // ArcGIS identify: našumo balas ir jo sudedamosios dalys
+    const NAS_LT = { BALAS: 'Našumo balas', BAZ_BALAS: 'Bazinis balas', VIETOVE: 'Kadastro vietovė', SAVIVALDYB: 'Savivaldybė', TIPAS: 'Dirvožemis', Humusas: 'Humusas, %', pH_I: 'pH', P2O5: 'P₂O₅, mg/kg', K2O: 'K₂O, mg/kg', AKMENUOT: 'Akmenuotumo pataisa', KLIMAT: 'Klimato pataisa', MARGUM: 'Margumo pataisa', AGROCHEM: 'Agrochem. pataisa', DREKINAM: 'Melioruota', PLOTAS_N: 'Naudmenų plotas, ha' };
+    function arcUrl(l, lngLat, f) {
+      const c = map.getCanvas(), b = map.getBounds(), [x0, y0] = merc(b.getWest(), b.getSouth()), [x1, y1] = merc(b.getEast(), b.getNorth()), [x, y] = merc(lngLat.lng, lngLat.lat);
+      return `${l.arc}/identify?geometry=${x},${y}&geometryType=esriGeometryPoint&sr=3857&layers=visible:${l.identify.join(',')}&tolerance=1&mapExtent=${x0},${y0},${x1},${y1}&imageDisplay=${c.clientWidth},${c.clientHeight},96&returnGeometry=false&f=${f}`;
+    }
+    async function arcInfo(l, lngLat) {
+      const link = `<a href="${arcUrl(l, lngLat, 'html')}" target="_blank" rel="noopener">duomenys geoportale ↗</a>`;
+      try {
+        const r = await fetch(arcUrl(l, lngLat, 'json')); const d = await r.json();
+        const res = (d.results || []).filter(x => x.attributes); if (!res.length) return '<p class="hint">Šioje vietoje vertinimo nėra (ne žemės ūkio naudmenos).</p>';
+        const a = res[0].attributes, lvl = res[0].layerName.replace(/^Dirvožemio našumo balas ?/, '').replace(/[()]/g, '');
+        const num = v => { const n = parseFloat(String(v).replace(',', '.')); return isFinite(n) && n >= 0 ? n.toLocaleString('lt-LT', { maximumFractionDigits: 2 }) : null; };
+        const b = num(a.BALAS);
+        let h = `<div class="kv"><span>Našumo balas${lvl ? ' (vidurkis: ' + esc(lvl) + ')' : ''}</span><b>${b ?? 'nėra duomenų'}</b></div>`;
+        for (const [k, t] of Object.entries(NAS_LT)) {
+          if (k === 'BALAS' || a[k] == null || a[k] === '' || a[k] === 'Null') continue;
+          const v = typeof a[k] === 'number' || /^-?[\d.,]+$/.test(a[k]) ? num(a[k]) : a[k]; if (v == null) continue;
+          h += `<div class="kv"><span>${t}</span><b>${esc(String(v))}</b></div>`;
+        }
+        return h + '<p class="hint">Balas – sutartinis žemės ūkio naudmenų derlingumo įvertis (kuo didesnis, tuo derlingesnė žemė).</p>';
+      } catch { return `<p class="hint">${link}</p>`; }
+    }
     function click(e) { if (!on.size) return false; query(e); return true; }
     async function query(e) {
       const layers = [...on];
       showCard(`<p class="eyebrow">Žemė ir gelmės</p><h3>Šioje vietoje</h3><div id="geoInfo">${layers.map(l => `<section data-l="${l.id}"><p class="el-h">${l.label}</p><p class="hint">${l.local ? 'Ieškoma…' : ''}</p></section>`).join('')}</div>
         <details class="more"><summary>Daugiau informacijos</summary>${pointRows(e.lngLat)}</details>
-        <p class="src">Šaltinis: INSPIRE geoportalas (inspire-geoportal.lt): Lietuvos geologijos tarnyba, NMA, NŽT, EEA.</p>`);
+        <p class="src">Šaltinis: INSPIRE geoportalas (inspire-geoportal.lt): Lietuvos geologijos tarnyba, NMA, NŽT, EEA${layers.some(l => l.arc) ? '; našumas – NŽT, ŽŪDC (Dirv_DR10LT), geoportal.lt' : ''}.</p>`);
       for (const l of layers) {
         const sec = document.querySelector(`#geoInfo section[data-l="${l.id}"]`); if (!sec) continue;
+        if (l.arc) { sec.innerHTML = `<p class="el-h">${l.label}</p>` + await arcInfo(l, e.lngLat); continue; }
         const link = `<a href="${infoUrl(l, e.lngLat)}" target="_blank" rel="noopener">geoportalo duomenys apie šią vietą ↗</a>`;
         if (!l.local) { sec.innerHTML = `<p class="el-h">${l.label}</p><p class="hint">${link}</p>`; continue; }
         const d = await dataAt(l.local, e.lngLat);
