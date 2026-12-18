@@ -456,3 +456,6 @@ hr.geo-hr{border:0;border-top:1px dashed var(--line);margin:4px 0}
 .plan-focus{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
 .plan-focus .se-link{color:#ffd59a}
 .btnrow .primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.geo-about{font-size:12.5px;line-height:1.45;margin:10px 0 4px;color:var(--ink)}
+.geo-about b{font-weight:600}
+.geo-ex{font-size:12px;line-height:1.4;color:var(--muted);margin:-2px 0 6px}

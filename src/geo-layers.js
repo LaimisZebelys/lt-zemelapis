@@ -8,29 +8,29 @@
   const NASUMAS = 'https://www.geoportal.lt/mapproxy/nzt_dirv_dr10lt_vert/MapServer';
   const GROUPS = [
     { title: 'Geologija', layers: [
-      { ws: 'ge', name: 'GE.GeologicUnit.LithogeneticUnit', label: 'Paviršiaus nuogulos (gruntai)', hint: 'kvartero geologinis žemėlapis 1:200 000', local: 'litho' },
-      { ws: 'ge', name: 'GE.GeologicUnit.BiostratigraphicUnit', label: 'Prekvartero uolienos', hint: 'senesni sluoksniai po kvarteru, pagal amžių', local: 'bio' },
-      { ws: 'ge', name: 'GE.GeomorphologicFeature', label: 'Geomorfologija', hint: 'reljefo formos ir jų kilmė', local: 'geom' },
-      { ws: 'ge', name: 'GE.GeologicFault', label: 'Tektoniniai lūžiai' }
+      { ws: 'ge', name: 'GE.GeologicUnit.LithogeneticUnit', label: 'Paviršiaus nuogulos (gruntai)', hint: 'kvartero geologinis žemėlapis 1:200 000', local: 'litho', about: 'Kokia žemė (gruntas) slypi po dirvožemiu, iki kelių metrų gylio. Beveik visa ji susidarė per ledynmečius: ledynas paliko moreną (molio, smėlio ir akmenų mišinį), tirpsmo vandenys – smėlį ir žvyrą, prieledyniniai ežerai – molį. Svarbu statyboms ir šuliniams: smėlis vandenį praleidžia, molis – ne.' },
+      { ws: 'ge', name: 'GE.GeologicUnit.BiostratigraphicUnit', label: 'Prekvartero uolienos', hint: 'senesni sluoksniai po kvarteru, pagal amžių', local: 'bio', about: 'Senosios uolienos po ledynų suneštais sluoksniais – dažniausiai keliasdešimties ar šimtų metrų gylyje. Spalva rodo, kada uoliena susidarė: nuo silūro (prieš ~430 mln. metų) iki neogeno (prieš kelis mln. metų). Daugumą jų suklostė jūros, tuomet dengusios Lietuvą. Iš jų kasama klintis, dolomitas, kreida, gipsas.' },
+      { ws: 'ge', name: 'GE.GeomorphologicFeature', label: 'Geomorfologija', hint: 'reljefo formos ir jų kilmė', local: 'geom', about: 'Kaip susidarė vietovės reljefas: ledyno supiltos kalvos ir lygumos, tirpsmo vandenų smėlio lygumos, buvusių ežerų dugnai, upių slėniai, kopos. Beveik visas Lietuvos paviršius – paskutinio ledynmečio palikimas (prieš ~25–12 tūkst. metų).' },
+      { ws: 'ge', name: 'GE.GeologicFault', label: 'Tektoniniai lūžiai', about: 'Senos žemės plutos plyšimo linijos giliai po žeme. Šiandien jos ramios ir paviršiuje nematomos, bet svarbios geologams ir požeminiam vandeniui.' }
     ] },
     { title: 'Požeminis vanduo', layers: [
-      { ws: 'ge_hg', name: 'GE.GroundWaterbody', label: 'Požeminio vandens telkiniai', local: 'gwb' },
-      { ws: 'ge_hg', name: 'GE.Aquifer', label: 'Vandeningieji sluoksniai', local: 'aquifer' },
-      { ws: 'ge_hg', name: 'GE.Aquitard', label: 'Silpnai laidūs sluoksniai', local: 'aquitard' }
+      { ws: 'ge_hg', name: 'GE.GroundWaterbody', label: 'Požeminio vandens telkiniai', local: 'gwb', about: 'Plotai, iš kurių imamas požeminis (šulinių ir vandenviečių) vanduo. Būklė rodo, ar vanduo pakitęs dėl žmogaus veiklos.' },
+      { ws: 'ge_hg', name: 'GE.Aquifer', label: 'Vandeningieji sluoksniai', local: 'aquifer', about: 'Požeminiai sluoksniai (smėlis, smiltainis, plyšiuota klintis), kuriuose kaupiasi ir teka vanduo – iš jų tiekiamas geriamasis vanduo. Sluoksniai guli vienas ant kito, todėl vienoje vietoje jų gali būti keli.' },
+      { ws: 'ge_hg', name: 'GE.Aquitard', label: 'Silpnai laidūs sluoksniai', local: 'aquitard', about: 'Vandeniui sunkiai praeinami sluoksniai (molis, mergelis). Jie skiria vandeningus sluoksnius ir saugo giluminį vandenį nuo taršos iš paviršiaus.' }
     ] },
     { title: 'Naudingosios iškasenos', layers: [
-      { ws: 'mr', name: 'MR.Mine', label: 'Karjerų tankumas', hint: 'karjerų skaičius 10 km gardelėse' },
-      { ws: 'lc', name: 'LC.LandCoverSurfaces.Peatland_2026', label: 'Durpžemiai (organinės nuogulos)', minzoom: 9 }
+      { ws: 'mr', name: 'MR.Mine', label: 'Karjerų tankumas', hint: 'karjerų skaičius 10 km gardelėse', about: 'Kiek karjerų (žvyro, smėlio, molio, durpių) yra kiekviename 10 × 10 km kvadrate – rodo, kur daugiausia kasama naudingųjų iškasenų.' },
+      { ws: 'lc', name: 'LC.LandCoverSurfaces.Peatland_2026', label: 'Durpžemiai (organinės nuogulos)', minzoom: 9, about: 'Plotai, kur žemė susidariusi iš durpių – nesupuvusių pelkių augalų. Tai esamos ar nusausintos pelkės: drėgna, minkšta, statyti sunku.' }
     ] },
     { title: 'Dirvožemiai', layers: [
-      { arc: NASUMAS, show: '0,1,2,3', name: 'nasumas', label: 'Žemės našumas (derlingumas)', hint: 'našumo balas 0–100; priartinus – kiekvienas kontūras, toliau – vidurkiai pagal kadastro vietoves, seniūnijas, savivaldybes', identify: [0, 1, 2, 3] },
-      { ws: 'so', name: 'SO.SoilBody', label: 'Dirvožemių žemėlapis', hint: 'M 1:10 000, grupės pagal LTDK-99', minzoom: 12 },
-      { ws: 'lc', name: 'LC.LandCoverSurfaces.SoilErosion_2026', label: 'Dirvožemio erozija', minzoom: 9 }
+      { arc: NASUMAS, show: '0,1,2,3', name: 'nasumas', label: 'Žemės našumas (derlingumas)', hint: 'našumo balas 0–100; priartinus – kiekvienas kontūras, toliau – vidurkiai pagal kadastro vietoves, seniūnijas, savivaldybes', identify: [0, 1, 2, 3], about: 'Kiek žemė tinka ūkininkauti: 100 balų – geriausia, 30–40 ir mažiau – menkos, smėlėtos ar šlapios žemės. Balas naudojamas žemės vertei nustatyti.' },
+      { ws: 'so', name: 'SO.SoilBody', label: 'Dirvožemių žemėlapis', hint: 'M 1:10 000, grupės pagal LTDK-99', minzoom: 12, about: 'Viršutinis derlingas žemės sluoksnis pagal tipus. Išplautžemiai ir rudžemiai – derlingiausi, smėlžemiai – smėlėti ir nederlingi, šlynžemiai – šlapi, per daug drėgni.' },
+      { ws: 'lc', name: 'LC.LandCoverSurfaces.SoilErosion_2026', label: 'Dirvožemio erozija', minzoom: 9, about: 'Kur dirvą nuplauna lietus ar nupusto vėjas – dažniausiai kalvų šlaituose. Ten dirvožemis plonesnis ir mažiau derlingas.' }
     ] },
     { title: 'Žemės danga ir naudojimas', layers: [
-      { ws: 'lc', name: 'LC.LandCoverSurfaces.CORINE', label: 'CORINE žemės danga', hint: 'miškai, laukai, užstatyta, pelkės, vandenys (2018)', local: 'corine' },
-      { ws: 'lc', name: 'LC.LandCoverSurfaces.AgriculturalArea_2026', label: 'Žemės ūkio naudmenos', minzoom: 9 },
-      { ws: 'lc', name: 'LC.LandCoverSurfaces.EcoLandscapeElement_2026', label: 'Kraštovaizdžio elementai', hint: 'gyvatvorės, medžių juostos, tvenkiniai', minzoom: 9 }
+      { ws: 'lc', name: 'LC.LandCoverSurfaces.CORINE', label: 'CORINE žemės danga', hint: 'miškai, laukai, užstatyta, pelkės, vandenys (2018)', local: 'corine', about: 'Kas dengia žemę: miškai, laukai, pievos, miestai, vandenys, pelkės. Europos žemėlapis pagal palydovines nuotraukas (2018 m.), mažiausias pažymėtas plotas – 25 ha.' },
+      { ws: 'lc', name: 'LC.LandCoverSurfaces.AgriculturalArea_2026', label: 'Žemės ūkio naudmenos', minzoom: 9, about: 'Žemės ūkio plotai: dirbama žemė, pievos ir ganyklos, sodai.' },
+      { ws: 'lc', name: 'LC.LandCoverSurfaces.EcoLandscapeElement_2026', label: 'Kraštovaizdžio elementai', hint: 'gyvatvorės, medžių juostos, tvenkiniai', minzoom: 9, about: 'Smulkūs gamtos elementai tarp laukų: gyvatvorės, medžių eilės, pavieniai medžiai, tvenkiniai. Svarbūs paukščiams ir vabzdžiams.' }
     ] }
   ];
   // Savi spalvų stiliai (SLD_BODY): geoportalo numatytasis geologijos stilius rodo tik kontūrus arba nieko.
@@ -78,6 +78,27 @@
       ['Pradžiažemiai, eroduoti (PR)', '#e3a3a3', { pre: ['PR'] }],
       ['Durpžemiai ir kiti', '#8a6a49', { else: true }]
     ] },
+    // CORINE: standartinės CORINE spalvos; ribos tik priartinus ir plonos (numatytasis stilius toli – juoda košė)
+    'LC.LandCoverSurfaces.CORINE': { field: 'class_href', title: 'Žemės danga (CORINE)',
+      outline: [{ max: 60000, w: 0.5, op: 0.45 }, { min: 60000, max: 200000, w: 0.3, op: 0.2 }], rules: [
+      ['Miestų užstatymas', '#e6004d', { like: ['/11'] }],
+      ['Pramonė, keliai, uostai, oro uostai', '#cc4df2', { like: ['/12'] }],
+      ['Karjerai, sąvartynai, statybvietės', '#a600cc', { like: ['/13'] }],
+      ['Parkai, sporto ir poilsio vietos', '#ffa6ff', { like: ['/14'] }],
+      ['Ariama žemė', '#ffffa8', { like: ['/21'] }],
+      ['Sodai ir uogynai', '#f2a64d', { like: ['/22'] }],
+      ['Pievos ir ganyklos', '#e6e64d', { like: ['/23'] }],
+      ['Mišrūs žemės ūkio plotai', '#ffe64d', { like: ['/24'] }],
+      ['Lapuočių miškai', '#80ff00', { like: ['/311'] }],
+      ['Spygliuočių miškai', '#00a600', { like: ['/312'] }],
+      ['Mišrūs miškai', '#4dff00', { like: ['/313'] }],
+      ['Krūmynai, kirtavietės, natūralios pievos', '#ccf24d', { like: ['/32'] }],
+      ['Kopos, smėlynai, retos augmenijos plotai', '#e6e6e6', { like: ['/33'] }],
+      ['Pelkės', '#a6a6ff', { like: ['/411'] }],
+      ['Durpynai (aukštapelkės)', '#4d4dff', { like: ['/412'] }],
+      ['Upės, ežerai, tvenkiniai', '#80f2e6', { like: ['/51'] }],
+      ['Marios ir jūra', '#00ccf2', { like: ['/52'] }]
+    ] },
     'GE.GeomorphologicFeature': { field: 'naturalgeomorphologicfeaturetype_title', title: 'Reljefo kilmė', rules: [
       ['Ledyninės formos (moreninės)', '#d6b37a', { eq: ['glacial features'] }],
       ['Ledyno tirpsmo vandenų formos', '#f3d46b', { eq: ['glaciofluvial features'] }],
@@ -105,7 +126,9 @@
       const sc = st.maxScale ? `<MaxScaleDenominator>${st.maxScale}</MaxScaleDenominator>` : '';
       return `<Rule>${filter}${sc}<PolygonSymbolizer><Fill><CssParameter name='fill'>${color}</CssParameter></Fill></PolygonSymbolizer></Rule>`;
     }).join('');
-    const line = `<FeatureTypeStyle><Rule>${st.maxScale ? `<MaxScaleDenominator>${st.maxScale}</MaxScaleDenominator>` : ''}<PolygonSymbolizer><Stroke><CssParameter name='stroke'>#5a5048</CssParameter><CssParameter name='stroke-width'>0.4</CssParameter></Stroke></PolygonSymbolizer></Rule></FeatureTypeStyle>`;
+    const scale = o => (o.min ? `<MinScaleDenominator>${o.min}</MinScaleDenominator>` : '') + (o.max ? `<MaxScaleDenominator>${o.max}</MaxScaleDenominator>` : '');
+    const outline = st.outline || [{ max: st.maxScale, w: 0.4, op: 1 }];
+    const line = `<FeatureTypeStyle>${outline.map(o => `<Rule>${scale(o)}<PolygonSymbolizer><Stroke><CssParameter name='stroke'>#5a5048</CssParameter><CssParameter name='stroke-width'>${o.w}</CssParameter>${o.op < 1 ? `<CssParameter name='stroke-opacity'>${o.op}</CssParameter>` : ''}</Stroke></PolygonSymbolizer></Rule>`).join('')}</FeatureTypeStyle>`;
     return `<StyledLayerDescriptor version='1.0.0'><NamedLayer><Name>${name}</Name><UserStyle><FeatureTypeStyle>${rules}</FeatureTypeStyle>${line}</UserStyle></NamedLayer></StyledLayerDescriptor>`;
   }
   // koduojami tik būtini simboliai (encodeURIComponent ištęstų užklausą ~1,5 karto)
@@ -187,9 +210,9 @@
       note(''); legend(); refresh();
     }
     function legend() {
-      $('#geoLegend').innerHTML = [...on].map(l => STYLES[l.name]
+      $('#geoLegend').innerHTML = [...on].map(l => (l.about ? `<p class="geo-about"><b>${l.label}.</b> ${l.about}</p>` : '') + (STYLES[l.name]
         ? `<details class="geo-leg" open><summary>Legenda: ${l.label}</summary><ul class="geo-sw">${STYLES[l.name].rules.map(([t, c]) => `<li><i style="background:${c}"></i>${t}</li>`).join('')}</ul></details>`
-        : `<details class="geo-leg"><summary>Legenda: ${l.label}</summary><img src="${legendUrl(l)}" alt="Legenda: ${l.label}" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('small'),{textContent:'Legenda nepasiekiama'}))"></details>`).join('');
+        : `<details class="geo-leg"><summary>Legenda: ${l.label}</summary><img src="${legendUrl(l)}" alt="Legenda: ${l.label}" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('small'),{textContent:'Legenda nepasiekiama'}))"></details>`)).join('');
     }
     root.addEventListener('change', e => { const id = e.target.dataset.geo; if (id) setLayer(ALL.find(l => l.id === id), e.target.checked); });
     $('#geoOp').addEventListener('input', e => {
@@ -228,7 +251,8 @@
         return kv;
       });
     }
-    const rows = kv => kv.map(([k, v]) => `<div class="kv"><span>${esc(FIELD_LT[k] || k)}</span><b>${esc(tr(k, v))}</b></div>`).join('');
+    const explain = (k, v) => [...new Set(String(v).split(',').map(x => T.explain?.[fieldOf(k)]?.[x.trim()]).filter(Boolean))].join(' ');
+    const rows = kv => kv.map(([k, v]) => { const ex = explain(k, v); return `<div class="kv"><span>${esc(FIELD_LT[k] || k)}</span><b>${esc(tr(k, v))}</b></div>${ex ? `<p class="geo-ex">${esc(ex)}</p>` : ''}`; }).join('');
     function infoUrl(l, lngLat) {
       const res = 2 * R / (512 * 2 ** map.getZoom()), [x, y] = merc(lngLat.lng, lngLat.lat), h = 50;
       const bbox = [x - h * res, y - h * res, x + h * res, y + h * res].join(',');
