@@ -456,7 +456,9 @@ function adminCard(lvl, f, lngLat) {
     <div class="btnrow">
       ${bpMuni ? `<button data-act="bp" class="primary">Rodyti bendrąjį planą</button>` : ''}
       <button data-act="edit">Koreguoti ribą</button>
-      <button data-act="obj">3D reljefas (.obj)</button>
+      <button data-act="ifc" title="Revit, ArchiCAD – reljefas ir pastatai su LKS94">3D modelis IFC</button>
+      <button data-act="dxf" title="AutoCAD, Civil 3D – LKS94 koordinatės">3D modelis DXF</button>
+      <button data-act="obj" title="Blender, žaidimų varikliai">3D reljefas (.obj)</button>
       <button data-act="r16">Aukščių žemėlapis (.r16)</button>
       ${edited ? '<button data-act="reset">Grąžinti originalą</button>' : ''}
       <a class="btn" href="https://lt.wikipedia.org/wiki/${encodeURIComponent(p.name.replace(/ /g, '_'))}" target="_blank" rel="noopener">Vikipedija</a>
@@ -546,16 +548,21 @@ async function exportCurrent(kind, f = cardFeature?.f, prog = $('#prog')) {
     const res = await exportTerrain(f, { tiles: C.dem.tiles, onProgress: x => prog.textContent = `Renkami aukščių duomenys… ${Math.round(x * 100)}%` });
     const base = (f.properties?.name || 'reljefas').replace(/[^\p{L}\p{N} _-]/gu, '').trim().replace(/\s+/g, '_') || 'reljefas';
     const i = res.info;
-    let extra = '';
-    if (kind === 'obj' && buildings?.isOn()) {
+    let extra = '', blist = [];
+    const model = kind === 'obj' || kind === 'ifc' || kind === 'dxf';
+    if (model && buildings?.isOn()) {
       prog.textContent = 'Renkami pastatai…';
       const b = await buildings.within(f);
-      if (b.list.length) extra = '\n' + buildingsOBJ(b.list, { ground: res.ground, toLocal: res.toLocal, vOffset: res.vCount }).text;
+      blist = b.list;
+      if (kind === 'obj' && b.list.length) extra = '\n' + buildingsOBJ(b.list, { ground: res.ground, toLocal: res.toLocal, vOffset: res.vCount }).text;
       res.info.bld = b.list.length; res.info.bldNote = b.note;
     }
     if (kind === 'obj') download(base + '.obj', res.obj + extra, 'text/plain');
+    else if (kind === 'ifc') { prog.textContent = 'Kuriamas IFC…'; download(base + '.ifc', modelExport.ifc({ mesh: res.mesh, buildings: blist, ground: res.ground, name: base, useName: u => buildings?.useName(u), srcName: x => buildings?.srcName(x) }), 'application/x-step'); }
+    else if (kind === 'dxf') { prog.textContent = 'Kuriamas DXF…'; download(base + '.dxf', modelExport.dxf({ mesh: res.mesh, buildings: blist, ground: res.ground }), 'application/dxf'); }
     else download(`${base}_${i.cols}x${i.rows}.r16`, res.r16, 'application/octet-stream');
-    prog.textContent = `Paruošta: ${i.cols}×${i.rows} taškų, žingsnis ${fmt(i.step, 1)} m, aukščiai ${fmt(i.rawMin, 0)}–${fmt(i.rawMax, 0)} m.` + (i.bld != null ? ` Pastatų: ${fmt(i.bld)}${i.bldNote ? ' (' + i.bldNote + ')' : ''}.` : (kind === 'obj' ? ' Įjunk „3D pastatai“, kad pastatai būtų įtraukti.' : ''));
+    const coordNote = kind === 'ifc' ? ' Koordinatės: LKS94 (EPSG:3346) per IfcMapConversion, aukščiai LAS07.' : kind === 'dxf' ? ' Koordinatės: LKS94 (EPSG:3346), metrai.' : '';
+    prog.textContent = `Paruošta: ${i.cols}×${i.rows} taškų, žingsnis ${fmt(i.step, 1)} m, aukščiai ${fmt(i.rawMin, 0)}–${fmt(i.rawMax, 0)} m.` + (i.bld != null ? ` Pastatų: ${fmt(i.bld)}${i.bldNote ? ' (' + i.bldNote + ')' : ''}.` : (model ? ' Įjunk „3D pastatai“, kad pastatai būtų įtraukti.' : '')) + coordNote;
   } catch (e) { prog.textContent = 'Nepavyko: ' + e.message; }
 }
 
@@ -735,7 +742,7 @@ function bindUI() {
       plans.showMunicipality(m.properties.name, turf.bbox(m), { lng: pt[0], lat: pt[1] });
       hideCard();
     }
-    if (a === 'obj' || a === 'r16') exportCurrent(a);
+    if (a === 'obj' || a === 'r16' || a === 'ifc' || a === 'dxf') exportCurrent(a);
     if (a === 'reset') { const { lvl, f } = cardFeature; applyGeometry(lvl, f.properties.name, originals[lvl + '|' + f.properties.name]); hideCard(); }
   });
   // viršutinis meniu

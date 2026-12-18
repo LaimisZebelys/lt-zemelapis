@@ -64,6 +64,7 @@
     const idx = new Int32Array(cols * rows).fill(-1);
     const out = ['# Lietuvos žemėlapis – reljefo eksportas', `# LKS94 pradžia E=${E0.toFixed(1)} N=${N0.toFixed(1)}, žingsnis ${step.toFixed(1)} m, zoom ${z}`, 'o reljefas'];
     let k = 1, minH = Infinity, maxH = -Infinity;
+    const pos = [], tri = []; // IFC / DXF: x = E−E0, y = N−N0, z = aukštis (Z aukštyn)
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
       const i = r * cols + c;
       if (!inside[i]) continue;
@@ -71,13 +72,14 @@
       const h = heights[i];
       minH = Math.min(minH, h); maxH = Math.max(maxH, h);
       out.push(`v ${(E - E0).toFixed(2)} ${h.toFixed(2)} ${(-(N - N0)).toFixed(2)}`);
+      pos.push(E - E0, N - N0, h);
       idx[i] = k++;
     }
     let faces = 0;
     for (let r = 0; r < rows - 1; r++) for (let c = 0; c < cols - 1; c++) {
       const a = idx[r * cols + c], b = idx[r * cols + c + 1], d = idx[(r + 1) * cols + c], f = idx[(r + 1) * cols + c + 1];
-      if (a > 0 && d > 0 && b > 0) { out.push(`f ${a} ${d} ${b}`); faces++; }
-      if (b > 0 && d > 0 && f > 0) { out.push(`f ${b} ${d} ${f}`); faces++; }
+      if (a > 0 && d > 0 && b > 0) { out.push(`f ${a} ${d} ${b}`); tri.push(a - 1, d - 1, b - 1); faces++; }
+      if (b > 0 && d > 0 && f > 0) { out.push(`f ${b} ${d} ${f}`); tri.push(b - 1, d - 1, f - 1); faces++; }
     }
 
     // .r16 – visas stačiakampis, 0..65535 = minH..maxH
@@ -96,6 +98,7 @@
     const toLocal = (lo, la) => { const [E, N] = toLKS94(lo, la); return [E - E0, -(N - N0)]; };
     return {
       ground, toLocal, vCount: k - 1,
+      mesh: { E0, N0, pos, tri, bbox: [w, s, e, n] },
       obj: out.join('\n'), r16: raw.buffer,
       info: { cols, rows, step, zoom: z, faces, minH, maxH, rawMin: rmin, rawMax: rmax, widthM, heightM }
     };

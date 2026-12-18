@@ -181,7 +181,7 @@
         ${isNew ? '<div class="btnrow dr-new"><button class="primary" data-dr="ok">Išsaugoti</button><button data-dr="discard">Atmesti</button></div>' : ''}
         <div class="btnrow">
           <button data-dr="geom">Keisti formą</button><button data-dr="zoom">Rodyti</button><button data-dr="kmz">Atsisiųsti KMZ</button>
-          ${g === 'Polygon' ? '<button data-dr="obj">3D reljefas (.obj)</button><button data-dr="r16">Aukščių žemėlapis (.r16)</button>' : ''}
+          ${g === 'Polygon' ? '<button data-dr="ifc" title="Revit, ArchiCAD">3D modelis IFC</button><button data-dr="dxf" title="AutoCAD, Civil 3D">3D modelis DXF</button><button data-dr="obj">3D reljefas (.obj)</button><button data-dr="r16">Aukščių žemėlapis (.r16)</button>' : ''}
           <button class="danger" data-dr="del">Ištrinti</button>
         </div><p class="prog" id="drProg"></p>`;
       box.hidden = false;
@@ -322,7 +322,7 @@
       if (a === 'geom') startGeom(it.id);
       if (a === 'zoom') zoomTo(it);
       if (a === 'kmz') exportAs('kmz', [it], safeName(it.name));
-      if (a === 'obj' || a === 'r16') A.exportTerrain(a, feat(it), $('#drProg'));
+      if (a === 'obj' || a === 'r16' || a === 'ifc' || a === 'dxf') A.exportTerrain(a, feat(it), $('#drProg'));
       if (a === 'view') lightbox(e.target.src);
       if (a === 'rmimg') { it.images = it.images.filter(x => x.id !== e.target.closest('[data-img]').dataset.img); changed(it); editor(it.id); }
       if (a === 'del') {

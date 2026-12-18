@@ -195,13 +195,13 @@
         if (parts.length > 1) { try { g = turf.union(turf.featureCollection(parts.flat().map(c => turf.polygon(c)))) || g; } catch {} }
         const c = turf.centroid(g).geometry.coordinates;
         if (!turf.booleanPointInPolygon(c, poly)) continue;
-        list.push({ geom: g.geometry, h: props.h, c });
+        list.push({ geom: g.geometry, h: props.h, c, p: props });
         if (list.length >= maxCount) break;
       }
       return { list, note: list.length >= maxCount ? `įtraukta tik ${maxCount} pastatų` : '' };
     }
 
-    return { setOn, isOn: () => on, click, within, layerIds: ids };
+    return { setOn, isOn: () => on, click, within, layerIds: ids, useName: u => meta?.uses?.[u], srcName: s => SRC[s] };
   };
 
   // OBJ pastatų dalis: ground(lon,lat) → žemės aukštis, toLocal(lon,lat) → [x, z] metrais, vOffset – reljefo viršūnių skaičius
