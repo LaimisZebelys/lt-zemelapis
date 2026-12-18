@@ -1,5 +1,6 @@
 node_modules/
 data/parcels.pmtiles
+parcels.pmtiles
 .DS_Store
 .stat-cache/
 __pycache__/

@@ -312,24 +312,30 @@ function syncAdminVisibility() {
 const visibleLevels = () => ORDER.filter(l => $('#lyr-' + l).checked);
 
 // ---------- sklypai ----------
+// Sklypai: RC (govlt/national-boundaries, CC BY 4.0), padalinti į kelias PMTiles dalis (data/sklypai/, žr. scripts/sklypai-dalinti.py),
+// kad tilptų GitHub Pages. MapLibre krauna tik tas dalis, kurių ribose yra matomas plotas.
+let parcelParts = null;
+const parcelFillIds = () => (parcelParts || []).map((_, i) => 'parcels-fill-' + i);
 async function toggleParcels(on) {
   const note = $('#parcelsNote');
-  if (on && !map.getSource('parcels')) {
+  if (on && !parcelParts) {
     try {
-      const r = await fetch(C.parcels, { headers: { Range: 'bytes=0-15' } });
-      if (!r.ok && r.status !== 206) throw 0;
+      const m = await fetch(C.parcels + 'meta.json').then(r => { if (!r.ok) throw 0; return r.json(); });
+      parcelParts = m.parts;
     } catch {
       note.hidden = false;
-      note.textContent = 'Sklypų failas nerastas. Parsisiųsk parcels.pmtiles iš Registrų centro atvirų duomenų (nuoroda README faile) ir padėk į data/ aplanką.';
+      note.textContent = 'Sklypų duomenų nerasta (data/sklypai/). Žr. README – „Sklypų įjungimas“.';
       $('#lyr-parcels').checked = false; return;
     }
-    map.addSource('parcels', { type: 'vector', url: 'pmtiles://' + new URL(C.parcels, location.href).href, attribution: '© Registrų centras (CC BY 4.0)' });
-    map.addLayer({ id: 'parcels-fill', type: 'fill', source: 'parcels', 'source-layer': 'parcels', minzoom: 14, paint: { 'fill-color': '#ff6a00', 'fill-opacity': 0.04 } }, 'sel-line');
-    map.addLayer({ id: 'parcels-line', type: 'line', source: 'parcels', 'source-layer': 'parcels', minzoom: 14, paint: { 'line-color': '#c1121f', 'line-width': 0.8 } }, 'sel-line');
+    parcelParts.forEach((pt, i) => {
+      map.addSource('parcels-' + i, { type: 'vector', url: 'pmtiles://' + new URL(C.parcels + pt.file, location.href).href, attribution: '© Registrų centras (CC BY 4.0)' });
+      map.addLayer({ id: 'parcels-fill-' + i, type: 'fill', source: 'parcels-' + i, 'source-layer': 'parcels', minzoom: 14, paint: { 'fill-color': '#ff6a00', 'fill-opacity': 0.04 } }, 'sel-line');
+      map.addLayer({ id: 'parcels-line-' + i, type: 'line', source: 'parcels-' + i, 'source-layer': 'parcels', minzoom: 14, paint: { 'line-color': '#c1121f', 'line-width': ['interpolate', ['linear'], ['zoom'], 14, 0.6, 18, 1.6] } }, 'sel-line');
+    });
   }
   note.hidden = !on || map.getZoom() >= 14;
   if (on && map.getZoom() < 14) note.textContent = 'Priartink iki 14 lygio (kelių gatvių mastelio), kad matytum sklypus.';
-  setVis('parcels-fill', on); setVis('parcels-line', on);
+  (parcelParts || []).forEach((_, i) => { setVis('parcels-fill-' + i, on); setVis('parcels-line-' + i, on); });
 }
 
 // ---------- gyventojų įvertis poligonui ----------
@@ -741,8 +747,9 @@ function bindUI() {
     if (drawings.click(e)) return;
     if (nets?.click(e)) return;
     if (drawOpen) drawings.deselect();
-    if (map.getLayer('parcels-fill') && map.getLayoutProperty('parcels-fill', 'visibility') === 'visible') {
-      const p = map.queryRenderedFeatures(e.point, { layers: ['parcels-fill'] })[0];
+    const pl = parcelFillIds().filter(id => map.getLayer(id) && map.getLayoutProperty(id, 'visibility') === 'visible');
+    if (pl.length) {
+      const p = map.queryRenderedFeatures(e.point, { layers: pl })[0];
       if (p) return parcelCard(p, e.lngLat);
     }
     if (buildings?.click(e)) return;

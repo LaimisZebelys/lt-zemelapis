@@ -35,7 +35,7 @@ Atsidaryk http://localhost:8080. Failo tiesiog atidaryti dvigubu paspaudimu nega
 | Ribų koregavimas | kortelėje „Koreguoti ribą“ → tempi taškus → „Išsaugoti“; „Grąžinti originalą“ atstato |
 | 3D eksportas | bet kuriam poligonui ar ribai: `.obj` (Blender, Unity, Unreal) ir `.r16` aukščių žemėlapis |
 | Import / eksport | KMZ (su paveikslėliais, atsidaro Google Earth), KML, GeoJSON; importuojami KML / KMZ iš Google Earth ir GeoJSON |
-| Sklypai | veikia, kai `data/` aplanke yra `parcels.pmtiles` (žr. žemiau) |
+| Sklypai | Registrų centro žemės sklypai (govlt/national-boundaries, CC BY 4.0), matomi nuo 14 mastelio; paspaudus – kadastro Nr., plotas, unikalus Nr., paskirties ir statuso kodai. `data/sklypai/` – 3 PMTiles dalys po ~81–83 MB (kad tilptų GitHub Pages) + `meta.json` |
 
 ## Duomenys ir šaltiniai
 
@@ -63,41 +63,8 @@ Skriptas pats suranda visas VDA lenteles su teritoriniu skaidiniu, parsisiunčia
 
 Neįtraukta 12 labai didelių lentelių (eksportas pagal prekę ir šalį partnerę, turistai ir nakvynės pagal šalį): suspaustos jos užima 8–55 MB ir naršyklei per sunkios. Ribą keičia `--max-kb`.
 
-### Sklypų įjungimas
+### Sklypų atnaujinimas
 
-1. Parsisiųsk `parcels.pmtiles`: https://github.com/govlt/national-boundaries/releases/latest/download/parcels.pmtiles (kelių šimtų MB failas)
-2. Padėk į `data/parcels.pmtiles`.
-3. Paleisk `node scripts/serve.mjs`, nes šis serveris palaiko Range užklausas. Sklypai matosi nuo 14 priartinimo lygio.
-
-Internete failą reikia talpinti ten, kur veikia Range užklausos ir CORS (pvz. Cloudflare R2, S3). Kelią pakeisk `src/config.js` faile.
-
-## Struktūra
-
-```
-index.html             puslapis
-src/config.js          visi šaltiniai ir rodikliai (čia pridėsi naujus)
-src/app.js             žemėlapio logika
-src/stat-presets.js    pagrindinių rodiklių kategorijos (čia keisk ar pridėk)
-src/stat-catalog.js    statistikos skaičiavimas, kategorijų meniu ir visų rodiklių naršyklė
-scripts/stat-update.py rodiklių atnaujinimas iš API
-src/terrain-export.js  3D / aukščių eksportas
-src/lks94.js           WGS84 → LKS94
-src/style.css          išvaizda
-data/                  ribos (GeoJSON), data/stat/ – rodikliai
-vendor/                MapLibre GL 5.24, Terra Draw 1.40, Turf 7.4, PMTiles 4.5
-scripts/serve.mjs      vietinis serveris
-```
-
-## Žinomi apribojimai
-
-- OSM plytelių serveris skirtas tik nedideliam naudojimui. Viešai svetainei reikės savo plytelių arba MapTiler / Stadia rakto.
-- Ribų pakeitimai (localStorage) ir brėžiniai (IndexedDB) saugomi tik toje naršyklėje; perkelti galima per KMZ failą. Paskyros ir Google Disko sujungimas dar nepadaryti.
-- 3D eksporte kol kas tik reljefas, be pastatų. `.r16` failo dydis (taškų skaičius) nurodytas jo pavadinime.
-
-## Kiti žingsniai
-
-1. Automatinis rodiklių atnaujinimas (GitHub Actions kartą per savaitę), didžiųjų lentelių skaidymas.
-2. Geoportal.lt WMS: ORT10LT ortofoto, inžineriniai tinklai, Regia sluoksniai su patogia legenda ir iššokančia lentele.
-3. Žemės sluoksnių patikra naršyklėje (ar geoportalas leidžia plyteles ir GetFeatureInfo), lietuviški laukų pavadinimai kortelėje.
-4. Seniūnai (atviro sąrašo nėra), biudžetai; 2014–2015 m. rinkimai.
-5. LiDAR reljefas ir pastatų 3D (iš kontūrų ir aukščių), GLB / DXF eksportas.
+1. `curl -L -o parcels.pmtiles https://github.com/govlt/national-boundaries/releases/latest/download/parcels.pmtiles` (~245 MB)
+2. `pip install pmtiles` ir `python3 scripts/sklypai-dalinti.py parcels.pmtiles data/sklypai` – padalina į dalis < 95 MB (plytelės nekeičiamos).
+3. Vietoje paleisk `node scripts/serve.mjs` (palaiko Range užklausas).

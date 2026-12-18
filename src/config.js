@@ -28,8 +28,8 @@ window.CONFIG = {
     elderships: 'https://boundaries.startupgov.lt/pmtiles/elderships.pmtiles'
   },
 
-  // Sklypai: parsisiųsk parcels.pmtiles (žr. README) ir padėk į data/ aplanką.
-  parcels: 'data/parcels.pmtiles',
+  // Sklypai: PMTiles dalys + meta.json (žr. scripts/sklypai-dalinti.py)
+  parcels: 'data/sklypai/',
 
   // 3D pastatai: PMTiles pagal apskritis + meta.json (žr. scripts/pastatai.py)
   buildings: 'data/pastatai/',
