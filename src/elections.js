@@ -21,7 +21,6 @@
   const pName = k => PARTIES[k]?.[0] || k;
   const pColor = k => PARTIES[k]?.[1] || '#9e9e9e';
   const LEVELS = { apl: 'Apylinkės', apg: 'Apygardos', sav: 'Savivaldybės' };
-  const TURNOUT_RAMP = ['#f1eef6', '#bdc9e1', '#74a9cf', '#2b8cbe', '#045a8d'];
 
   async function gz(url) {
     const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status);
@@ -31,7 +30,7 @@
   }
 
   window.Elections = function ({ map, root, pollRoot, base = 'data/rinkimai/', savFeatures, showCard, beforeLayer, onActivate }) {
-    const st = { on: false, level: 'apl', mode: 'win', ballot: 'pl', res: null, list: [], cache: new Map(), geo: null, hover: null, polls: null };
+    const st = { on: false, level: 'apl', mode: 'win', ballot: 'pl', shade: (() => { try { return localStorage.getItem('ltz-el-shade') !== '0'; } catch { return true; } })(), scale: null, ctx: null, res: null, list: [], cache: new Map(), geo: null, hover: null, polls: null };
 
     root.innerHTML = `
       <label class="row"><input type="checkbox" id="elOn"> Rodyti rinkimų rezultatus</label>
@@ -39,6 +38,8 @@
       <div class="field"><label for="elBallot">Balsavimas</label><select id="elBallot"></select></div>
       <div class="seg el-lv">${Object.entries(LEVELS).map(([k, v]) => `<button type="button" data-lv="${k}" class="${k === st.level ? 'on' : ''}">${v}</button>`).join('')}</div>
       <div class="field"><label for="elMode">Spalvos</label><select id="elMode"></select></div>
+      <label class="row el-shade-row"><input type="checkbox" id="elShade"> Ryškumas pagal pergalės dydį</label>
+      <div class="el-scale" hidden><div class="leg-head"><span class="el-scale-t"></span><button type="button" class="cs-btn el-scale-btn" aria-label="Spalvų skalės nustatymai">Spalvos</button></div><div class="cs el-cs"></div></div>
       <div class="el-lt"></div>
       <p class="hint el-note"></p>
       <div class="btnrow"><button type="button" id="pollBtn">Partijų reitingai</button></div>`;
@@ -119,34 +120,79 @@
       $('#elMode').value = st.mode;
     }
 
+    // Spalvos: laimėtojas – partijos ar kandidato spalva (ryškiau – didesnė persvara); aktyvumas ir partijos dalis –
+    // tolydus gradientas arba klasės (ColorScale), nustatymai įsimenami.
     function paint() {
       for (const k of Object.keys(LEVELS)) for (const t of ['fill', 'line']) map.getLayer(`el-${k}-${t}`) && map.setLayoutProperty(`el-${k}-${t}`, 'visibility', st.on && k === st.level ? 'visible' : 'none');
-      if (!st.on || !st.res) { legend(); return; }
+      st.scale = null; st.ctx = null;
+      $('.el-shade-row').hidden = st.mode !== 'win'; $('#elShade').checked = st.shade;
+      if (!st.on || !st.res) { $('.el-scale').hidden = true; window.ColorScale?.close(); legend(); return; }
       const fc = st.geo[st.level];
       for (const f of fc.features) {
-        const p = f.properties; delete p._c; delete p._v;
+        const p = f.properties; delete p._c; delete p._v; delete p._b;
         const r = recOf(st.level, p._key); if (!r) continue;
-        if (st.mode === 'win') { const [c, v] = winner(r); if (c) { p._c = c; p._v = v; } }
+        if (st.mode === 'win') { const [c, v] = winner(r); if (c) { p._b = c; p._v = v; } }
         else if (st.mode === 'turnout') { const t = turnout(r); if (t != null) p._v = t; }
         else { const sh = shares(r); if (sh) p._v = sh[st.mode.slice(2)] ?? 0; }
       }
+      const vals = fc.features.map(f => f.properties._v).filter(v => v != null).sort((a, b) => a - b);
+      let op = 0.78;
+      if (st.mode === 'win') {
+        // persvara: šviesesnė partijos spalva ties mažiausia laimėtojo dalimi, sodri – ties didžiausia
+        const lo = vals[Math.floor(vals.length * 0.02)] ?? 0, hi = vals[Math.floor(vals.length * 0.98)] ?? 100, cache = new Map();
+        for (const f of fc.features) {
+          const p = f.properties; if (!p._b) continue;
+          if (!st.shade) { p._c = p._b; continue; }
+          const t = Math.round(Math.max(0, Math.min(1, (p._v - lo) / ((hi - lo) || 1))) * 20) / 20, k = p._b + t;
+          if (!cache.has(k)) cache.set(k, ColorScale.mix(ColorScale.mix(p._b, '#f4f2ee', 0.72), p._b, 0.15 + 0.85 * t));
+          p._c = cache.get(k);
+        }
+        st.winRange = st.shade && vals.length ? [lo, hi] : null;
+        $('.el-scale').hidden = !st.winRange;
+        if (st.winRange) {
+          $('.el-scale-t').textContent = 'Pergalės dydis'; $('.el-scale-btn').hidden = true;
+          const g = ColorScale.mix('#9a9a9a', '#f4f2ee', 0.72);
+          $('.el-cs').innerHTML = `<div class="cs-bar" style="background:linear-gradient(90deg,${ColorScale.mix(g, '#6b6b6b', 0.15)},#4a4a4a)"></div><div class="ticks"><span>${fmt(lo)} %</span><span>sodriau – tvirčiau laimėta</span><span>${fmt(hi)} %</span></div>`;
+        }
+        window.ColorScale?.close();
+      } else if (vals.length) {
+        const party = st.mode.startsWith('p:') ? pColor(st.mode.slice(2)) : null;
+        const key = st.mode === 'turnout' ? 'el:turnout' : 'el:party';
+        const defaults = () => ColorScale.defaults(vals, 'seq', { pal: party ? 'party' : 'pubu', opacity: 0.78 });
+        const stored = ColorScale.store.get(key);
+        st.ctx = { key, vals, party, defaults, settings: { ...defaults(), ...(stored || {}), ...(stored ? {} : { tf: 'lin' }) } };
+        paintScale(fc);
+        op = st.ctx.settings.opacity;
+        $('.el-scale').hidden = false; $('.el-scale-btn').hidden = false;
+        $('.el-scale-t').textContent = st.mode === 'turnout' ? 'Aktyvumas' : st.mode.slice(2) + ' – balsų dalis';
+        ColorScale.retarget(scaleTarget());
+      } else { $('.el-scale').hidden = true; window.ColorScale?.close(); }
       map.getSource('el-' + st.level).setData(fc);
-      let color; st.classes = null;
-      if (st.mode === 'win') color = ['coalesce', ['get', '_c'], 'rgba(0,0,0,0)'];
-      else {
-        const vals = fc.features.map(f => f.properties._v).filter(v => v != null).sort((a, b) => a - b);
-        const q = x => vals[Math.min(vals.length - 1, Math.floor(x * vals.length))];
-        const ths = [...new Set([.2, .4, .6, .8].map(q))].filter(t => t > vals[0]);
-        const ramp = st.mode === 'turnout' ? TURNOUT_RAMP : rampFor(pColor(st.mode.slice(2)));
-        st.classes = { ths, ramp, min: vals[0], max: vals[vals.length - 1] };
-        color = ['case', ['==', ['typeof', ['get', '_v']], 'number'], ths.length ? ['step', ['get', '_v'], ramp[0], ...ths.flatMap((t, i) => [t, ramp[i + 1]])] : ramp[2], 'rgba(0,0,0,0)'];
-      }
-      map.setPaintProperty('el-' + st.level + '-fill', 'fill-color', color);
+      map.setPaintProperty('el-' + st.level + '-fill', 'fill-color', ['coalesce', ['get', '_c'], 'rgba(0,0,0,0)']);
+      map.setPaintProperty('el-' + st.level + '-fill', 'fill-opacity', ['case', ['boolean', ['feature-state', 'hover'], false], Math.min(1, op + 0.17), op]);
       legend();
     }
-    function rampFor(hex) { // šviesi → partijos spalva
-      const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
-      return [0.12, 0.3, 0.5, 0.72, 1].map(t => '#' + c.map(v => Math.round(245 + (v - 245) * t).toString(16).padStart(2, '0')).join(''));
+    function paintScale(fc, setData) {
+      const c = st.ctx; if (!c) return;
+      const sc = st.scale = ColorScale.build(c.vals, c.settings, 'seq', { baseColor: c.party });
+      for (const f of fc.features) { const p = f.properties; if (p._v != null) p._c = sc.colorOf(p._v); }
+      const nm = p => st.level === 'apl' ? `${p.pav} (${p.sav || p.apg})` : st.level === 'apg' ? `${p.apg}. ${p.pav}` : p.pav;
+      ColorScale.legend($('.el-cs'), sc, { fmt: v => fmt(v, 1) + ' %', items: fc.features.filter(f => f.properties._v != null).map(f => ({ v: f.properties._v, name: nm(f.properties) })),
+        onBreaks: br => { c.settings = { ...c.settings, method: 'custom', breaks: br, n: br.length + 1 }; ColorScale.store.set(c.key, c.settings); repaintScale(); ColorScale.retarget(scaleTarget()); } });
+      if (setData) {
+        map.getSource('el-' + st.level).setData(fc);
+        const op = c.settings.opacity;
+        map.setPaintProperty('el-' + st.level + '-fill', 'fill-opacity', ['case', ['boolean', ['feature-state', 'hover'], false], Math.min(1, op + 0.17), op]);
+      }
+    }
+    const repaintScale = () => paintScale(st.geo[st.level], true);
+    function scaleTarget() {
+      const c = st.ctx; if (!c) return null;
+      return { key: c.key, title: $('.el-scale-t').textContent + ' · ' + (st.res?.title || ''), kind: 'seq', party: c.party, minVal: c.vals[0], settings: c.settings, defaults: c.defaults,
+        fmt: v => fmt(v, 1), autoLo: () => c.vals[0], autoHi: () => c.vals[c.vals.length - 1], currentBreaks: () => st.scale?.breaks || [],
+        onChange: s => { c.settings = s; repaintScale(); },
+        exportPNG: () => ColorScale.exportPNG(map, { title: st.res.title, sub: $('.el-scale-t').textContent + ' · ' + LEVELS[st.level].toLowerCase(), source: 'Šaltinis: Vyriausioji rinkimų komisija', sc: st.scale, fmt: v => fmt(v, 1) + ' %', name: 'rinkimai' })
+          .catch(() => alert('Nepavyko išsaugoti paveikslėlio. Pabandyk kitą pagrindą (pvz. „Šviesus“).')) };
     }
 
     const bars = (rows, mx, attrs = () => '') => `<ul class="el-bars">${rows.map(([lab, v, col, txt]) =>
@@ -171,10 +217,6 @@
         const total = sorted.reduce((a, x) => a + x[1], 0);
         html = `<p class="el-h">${type === 'seimas' ? 'Laimėtos vienmandatės' : 'Išrinkti merai'} <small>iš ${total}</small></p>` +
           (sorted.length ? bars(sorted.map(([p, v]) => [p.length > 12 ? p.slice(0, 11) + '…' : p, v, pColor(p), String(v)]), sorted[0][1]) : '<p class="hint">Duomenų nėra.</p>');
-      }
-      if (st.on && st.classes) {
-        const { ths, ramp, min, max } = st.classes; const edges = [min, ...ths, max];
-        html += `<ul class="classes">${ramp.slice(0, ths.length + 1).map((c, i) => `<li><i style="background:${c}"></i><span>${fmt(edges[i])} – ${fmt(edges[i + 1])} %</span></li>`).reverse().join('')}</ul>`;
       }
       box.innerHTML = html;
     }
@@ -242,6 +284,8 @@
       ensureOn();
     });
     $('#elMode').onchange = e => { st.mode = e.target.value; ensureOn(); };
+    $('#elShade').onchange = e => { st.shade = e.target.checked; try { localStorage.setItem('ltz-el-shade', st.shade ? '1' : '0'); } catch {} paint(); };
+    $('.el-scale-btn').onclick = e => { e.stopPropagation(); if (ColorScale.isOpen()) ColorScale.close(); else if (st.ctx) ColorScale.open(scaleTarget()); };
     $('.el-lt').addEventListener('click', e => {
       const li = e.target.closest('li[data-p]'); if (!li) return; e.stopPropagation();
       st.mode = st.mode === 'p:' + li.dataset.p ? 'win' : 'p:' + li.dataset.p; $('#elMode').value = st.mode;

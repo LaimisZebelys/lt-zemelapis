@@ -27,7 +27,6 @@ const LEVELS = {
   apskritys:    { file: 'data/apskritys.json',    label: 'Apskritis',   line: '#1d2bd8', width: 2.4 }
 };
 const ORDER = ['seniunijos', 'savivaldybes', 'apskritys']; // nuo smulkiausio
-const RAMP = ['#eef0ff', '#b9c0fb', '#7c87f2', '#3c48e0', '#141c8f'];
 const data = {}, originals = {};
 let overrides = ls.get('ltz-overrides', {});
 
@@ -164,7 +163,6 @@ function computeProps() {
 // Rodiklį pasirenka arba kategorijų meniu (StatPresets), arba visų rodiklių naršyklė (StatCatalog).
 let statInd = null, presets = null, catalog = null, elections = null, geo = null, nets = null;
 const activeInd = () => statInd;
-const DIV_RAMP = ['#b2182b', '#ef8a62', '#f4f1ec', '#8c96f0', '#2b37c9']; // neigiama → teigiama
 // vienetas po skaičiaus: „55,6 / 1000 gyv.“, „2 411 €/mėn.“
 const withUnit = (v, u) => fmt(v, 1) + (u ? (/^\d/.test(u) ? ' / ' : ' ') + u : '');
 function setInd(ind) { statInd = ind ? { ...ind, prop: '_sc' } : null; if (ind) elections?.off(); applyStats(); }
@@ -204,7 +202,7 @@ function openCatalog(on) {
 
 // rodiklio reikšmes surašo į pasirinkto lygio objektų savybę _sc
 function writeStatValues(lvl) {
-  for (const l of ORDER) for (const f of data[l].features) delete f.properties._sc;
+  for (const l of ORDER) for (const f of data[l].features) { delete f.properties._sc; delete f.properties._col; }
   if (statInd) for (const f of data[lvl].features) {
     const p = f.properties;
     const key = statInd.regMode ? (p.name === 'Vilniaus apskritis' ? 'LT01' : 'LT02') : p._k;
@@ -214,37 +212,17 @@ function writeStatValues(lvl) {
   map.getSource(lvl)?.setData(data[lvl]);
 }
 
-// Spalvų klasės: 5 kvantilinės (arba po 2 neigiamas ir teigiamas pokyčiams). Legendoje – tikrosios kiekvienos klasės ribos.
-function classify(vals, div) {
-  let ths, colors;
-  if (div) {
-    const neg = vals.filter(v => v < 0), pos = vals.filter(v => v >= 0);
-    const med = a => a[Math.floor(a.length / 2)];
-    ths = []; colors = [];
-    if (neg.length > 1) { colors.push(DIV_RAMP[0]); ths.push(med(neg)); }
-    colors.push(DIV_RAMP[1]); ths.push(0); colors.push(DIV_RAMP[3]);
-    if (pos.length > 1) { ths.push(med(pos)); colors.push(DIV_RAMP[4]); }
-    if (ths[0] === 0 && !neg.length) { ths.shift(); colors.shift(); }
-  } else {
-    const q = p => vals[Math.min(vals.length - 1, Math.floor(p * vals.length))];
-    ths = [...new Set([.2, .4, .6, .8].map(q))].filter(t => t > vals[0]);
-    colors = RAMP.slice(5 - (ths.length + 1));
-  }
-  // tikrosios klasių ribos
-  const cls = colors.map((c, i) => {
-    const lo = i ? ths[i - 1] : -Infinity, hi = i < ths.length ? ths[i] : Infinity;
-    const m = vals.filter(v => v >= lo && v < hi);
-    return { color: c, min: m[0], max: m[m.length - 1], n: m.length };
-  }).filter(c => c.n);
-  return { ths, colors, cls };
-}
+// Spalvos – ColorScale (src/color-scale.js): tolydus gradientas arba klasės, nustatymai įsimenami kiekvienam rodikliui.
+let statCtx = null, statScale = null;
+const fmtL = v => fmt(v, Math.abs(v) < 1 ? 3 : Math.abs(v) < 10 ? 2 : Math.abs(v) < 1000 ? 1 : 0);
 
 function applyStats() {
   const lvl = $('#statLevel').value, ind = activeInd();
   writeStatValues(lvl);
   for (const l of ORDER) { map.setPaintProperty(l + '-fill', 'fill-color', 'rgba(0,0,0,0)'); setVis(l + '-nodata', false); }
   const leg = $('#statLegend'), top = $('#statTop');
-  if (!ind) { leg.hidden = top.hidden = true; return; }
+  statCtx = null; statScale = null;
+  if (!ind) { leg.hidden = top.hidden = true; ColorScale.close(); return; }
   $('#lyr-' + lvl).checked = true; syncAdminVisibility();
   setVis(lvl + '-nodata', true); // be duomenų – pilkas brūkšniavimas
   const vals = data[lvl].features.map(f => f.properties[ind.prop]).filter(v => v != null).sort((a, b) => a - b);
@@ -253,24 +231,56 @@ function applyStats() {
   $('#statTitle').textContent = ind.label;
   $('#statSub').textContent = [ind.sub, ind.period].filter(Boolean).join(' · ');
   $('#statSub').hidden = !$('#statSub').textContent;
-  const missing = data[lvl].features.length - vals.length;
   if (!vals.length) {
+    $('#statScale').innerHTML = ''; $('#statScaleBtn').hidden = true;
     $('#statClasses').innerHTML = '<li><i class="nodata"></i><span>Nėra duomenų</span></li>';
     $('#statSrc').textContent = 'Šiam lygiui ir pasirinkimui duomenų nėra.';
-    top.hidden = true; return;
+    top.hidden = true; ColorScale.close(); return;
   }
-  const { ths, colors, cls } = classify(vals, div);
-  const expr = ths.length ? ['step', ['get', ind.prop], colors[0], ...ths.flatMap((t, i) => [t, colors[i + 1]])] : colors[0];
-  map.setPaintProperty(lvl + '-fill', 'fill-color', ['case', ['==', ['typeof', ['get', ind.prop]], 'number'], expr, 'rgba(0,0,0,0)']);
-  const rng = c => c.min === c.max ? withUnit(c.min, ind.unit) : `${fmt(c.min, 1)} – ${withUnit(c.max, ind.unit)}`;
-  $('#statClasses').innerHTML = [...cls].reverse().map(c => `<li><i style="background:${c.color}"></i><span>${esc(rng(c))}</span><small>${c.n}</small></li>`).join('')
-    + (missing ? `<li><i class="nodata"></i><span>Nėra duomenų</span><small>${missing}</small></li>` : '');
+  $('#statScaleBtn').hidden = false;
+  const kind = div ? 'div' : 'seq';
+  const key = 'stat:' + (ind.id || ind.label) + (div ? ':d' : '');
+  const defaults = () => ColorScale.defaults(vals, kind);
+  statCtx = { lvl, ind, vals, kind, key, defaults, settings: { ...defaults(), ...(ColorScale.store.get(key) || {}) } };
+  paintStats();
   $('#statSrc').textContent = (ind.lt != null ? `Lietuva: ${withUnit(ind.lt, ind.unit)}. `.replace('.. ', '. ') : '') + 'Šaltinis: ' + ind.source + '.' + (div ? ' Raudona – mažėjimas, mėlyna – augimas.' : '');
   const best = [...data[lvl].features].filter(f => f.properties[ind.prop] != null)
     .sort((a, b) => b.properties[ind.prop] - a.properties[ind.prop]).slice(0, 5);
   const mx = Math.max(...best.map(f => Math.abs(f.properties[ind.prop]))) || 1;
   top.innerHTML = '<li class="th"><span>Didžiausios reikšmės</span></li>' + best.map(f => `<li><span>${esc(f.properties.name)}</span><b>${fmt(f.properties[ind.prop], 1)}</b><i style="width:${(Math.abs(f.properties[ind.prop]) / mx * 100).toFixed(1)}%"></i></li>`).join('');
   top.hidden = false;
+  ColorScale.retarget(statTarget());
+}
+
+// nuspalvina pagal statCtx.settings ir perpiešia legendą
+function paintStats() {
+  const c = statCtx; if (!c) return;
+  const { lvl, ind, vals, kind, settings: s } = c;
+  const sc = statScale = ColorScale.build(vals, s, kind, { lt: ind.lt });
+  for (const f of data[lvl].features) { const v = f.properties[ind.prop]; if (v != null) f.properties._col = sc.colorOf(v); else delete f.properties._col; }
+  map.getSource(lvl)?.setData(data[lvl]);
+  map.setPaintProperty(lvl + '-fill', 'fill-color', ['coalesce', ['get', '_col'], 'rgba(0,0,0,0)']);
+  map.setPaintProperty(lvl + '-fill', 'fill-opacity', ['case', ['boolean', ['feature-state', 'hover'], false], Math.min(1, s.opacity + 0.18), s.opacity]);
+  const items = data[lvl].features.filter(f => f.properties[ind.prop] != null).map(f => ({ v: f.properties[ind.prop], name: f.properties.name }));
+  ColorScale.legend($('#statScale'), sc, { fmt: fmtL, unit: ind.unit && !/^\d/.test(ind.unit) ? ind.unit : '', items,
+    onBreaks: br => { c.settings = { ...c.settings, method: 'custom', breaks: br, n: br.length + 1 }; ColorScale.store.set(c.key, c.settings); paintStats(); ColorScale.retarget(statTarget()); } });
+  const missing = data[lvl].features.length - vals.length;
+  const rng = q => q.min === q.max ? withUnit(q.min, ind.unit) : `${fmt(q.min, 1)} – ${withUnit(q.max, ind.unit)}`;
+  $('#statClasses').innerHTML = (s.mode === 'class' ? [...sc.classes].filter(q => q.n).reverse().map(q => `<li><i style="background:${q.color}"></i><span>${esc(rng(q))}</span><small>${q.n}</small></li>`).join('') : '')
+    + (missing ? `<li><i class="nodata"></i><span>Nėra duomenų</span><small>${missing}</small></li>` : '');
+  $('#statClasses').hidden = !$('#statClasses').innerHTML;
+}
+
+function statTarget() {
+  const c = statCtx; if (!c) return null;
+  return {
+    key: c.key, title: c.ind.label, kind: c.kind, lt: c.ind.lt, minVal: c.vals[0], settings: c.settings, defaults: c.defaults,
+    fmt: fmtL, autoLo: () => c.vals[0], autoHi: () => c.vals[c.vals.length - 1], currentBreaks: () => statScale?.breaks || [],
+    onChange: s => { c.settings = s; paintStats(); },
+    exportPNG: () => ColorScale.exportPNG(map, { title: c.ind.label, sub: [c.ind.sub, c.ind.period, LEVELS[c.lvl].label === 'Seniūnija' ? 'seniūnijos' : LEVELS[c.lvl].label === 'Savivaldybė' ? 'savivaldybės' : 'apskritys'].filter(Boolean).join(' · '),
+      source: 'Šaltinis: ' + c.ind.source, sc: statScale, fmt: fmtL, unit: c.ind.unit, name: (c.ind.label || 'zemelapis').replace(/[^\p{L}\p{N} _-]/gu, '').slice(0, 60) })
+      .catch(() => alert('Nepavyko išsaugoti paveikslėlio. Pabandyk kitą pagrindą (pvz. „Šviesus“) – kai kurios plytelės neleidžia eksportuoti.'))
+  };
 }
 
 // ---------- matomumas ----------
@@ -567,6 +577,58 @@ function applyGeometry(lvl, name, geom) {
   applyStats();
 }
 
+// ---------- reljefo spalvos (aukščių skalė, paletė, kontrastas) ----------
+const RELIEF_PALS = {
+  topo: { n: 'Topografinė', c: ['#2f7d4f', '#6aa84f', '#b8cf6b', '#ecdf8c', '#e0b264', '#c47c43', '#8f4f34', '#6b3b2e'] },
+  hypso: { n: 'Hipsometrinė', c: ['#4c8c4a', '#9cc27a', '#e9e2a0', '#d6ad7b', '#a87452', '#7a5240', '#f2efe9'] },
+  ylgnbu: { n: 'Geltona–mėlyna', c: [...ColorScale.PAL.ylgnbu.c].reverse() },
+  magma: { n: 'Magma', c: [...ColorScale.PAL.magma.c].reverse() },
+  viridis: { n: 'Viridis', c: [...ColorScale.PAL.viridis.c].reverse() },
+  greys: { n: 'Pilka', c: [...ColorScale.PAL.greys.c].reverse() }
+};
+const RELIEF_DEF = { pal: 'topo', rev: false, lo: 0, hi: 300, gamma: 0, opacity: 0.72 };
+let relief = { ...RELIEF_DEF, ...ls.get('ltz-relief', {}) };
+function reliefStops() {
+  const st = RELIEF_PALS[relief.pal]?.c || RELIEF_PALS.topo.c, pal = ColorScale.ramp(relief.rev ? [...st].reverse() : st);
+  const g = 2 ** (-(relief.gamma || 0) / 50), lo = Math.max(-50, +relief.lo || 0), hi = Math.max(lo + 1, +relief.hi || 300), K = 12;
+  const out = [];
+  for (let i = 0; i <= K; i++) out.push(lo + (hi - lo) * i / K, pal((i / K) ** g));
+  return { out, pal, g, lo, hi };
+}
+function applyRelief() {
+  const { out, pal, g, lo, hi } = reliefStops();
+  const water = '#3d78ab', first = out[1];
+  const pre = lo > 0 ? [-60, water, -0.5, water, 0, first] : [-60, water, Math.min(-0.5, lo - 0.5), water];
+  const expr = ['interpolate', ['linear'], ['elevation'], ...pre, ...out];
+  for (const id of ['relief', 'topo-relief']) if (map.getLayer(id)) map.setPaintProperty(id, 'color-relief-color', expr);
+  if (map.getLayer('relief')) map.setPaintProperty('relief', 'color-relief-opacity', relief.opacity);
+  $('#reliefRamp').style.background = `linear-gradient(90deg,${Array.from({ length: 13 }, (_, i) => pal((i / 12) ** g)).join(',')})`;
+  $('#reliefTicks').innerHTML = [0, 1, 2, 3].map(i => `<span>${fmt(lo + (hi - lo) * i / 3)}${i === 3 ? ' m' : ''}</span>`).join('');
+  $('#reliefPals').innerHTML = Object.entries(RELIEF_PALS).map(([k, p]) => `<button type="button" data-rp="${k}" class="${k === relief.pal ? 'on' : ''}" title="${p.n}" aria-label="${p.n}" style="background:linear-gradient(90deg,${(relief.rev ? [...p.c].reverse() : p.c).join(',')})"></button>`).join('');
+  $('#reliefRev').checked = relief.rev; $('#reliefGamma').value = relief.gamma; $('#reliefOp').value = relief.opacity;
+  $('#reliefGv').textContent = relief.gamma > 0 ? '+' + relief.gamma : relief.gamma; $('#reliefOv').textContent = Math.round(relief.opacity * 100) + ' %';
+  if (document.activeElement !== $('#reliefLo')) $('#reliefLo').value = lo;
+  if (document.activeElement !== $('#reliefHi')) $('#reliefHi').value = hi;
+  $$('.rel-pre button').forEach(b => b.classList.toggle('on', b.dataset.r === `${lo},${hi}`));
+}
+function setRelief(p) { relief = { ...relief, ...p }; ls.set('ltz-relief', relief); applyRelief(); }
+function syncReliefLegend() {
+  const topo = $('#baseSeg button.on')?.dataset.base === 'topo';
+  $('#reliefLegend').hidden = !($('#reliefColor').checked || topo);
+}
+function initReliefScale() {
+  applyRelief(); syncReliefLegend();
+  $('#reliefCfgBtn').onclick = () => { const c = $('#reliefCfg'); c.hidden = !c.hidden; $('#reliefCfgBtn').setAttribute('aria-expanded', String(!c.hidden)); };
+  $('#reliefPals').onclick = e => { const b = e.target.closest('[data-rp]'); if (b) setRelief({ pal: b.dataset.rp }); };
+  $('#reliefRev').onchange = e => setRelief({ rev: e.target.checked });
+  $('#reliefGamma').oninput = e => setRelief({ gamma: +e.target.value });
+  $('#reliefOp').oninput = e => setRelief({ opacity: +e.target.value });
+  $('#reliefLo').oninput = e => { if (e.target.value !== '') setRelief({ lo: +e.target.value }); };
+  $('#reliefHi').oninput = e => { if (e.target.value !== '') setRelief({ hi: +e.target.value }); };
+  $$('.rel-pre button').forEach(b => b.onclick = () => { const [lo, hi] = b.dataset.r.split(',').map(Number); setRelief({ lo, hi }); });
+  $('#reliefReset').onclick = () => setRelief({ ...RELIEF_DEF });
+}
+
 // ---------- sąsaja ----------
 function bindUI() {
   $('#baseSeg').addEventListener('click', e => {
@@ -575,8 +637,11 @@ function bindUI() {
     for (const id of Object.keys(C.basemaps)) setVis('base-' + id, id === b.dataset.base);
     setVis('topo-relief', b.dataset.base === 'topo'); setVis('topo-hill', b.dataset.base === 'topo');
     themeLines(b.dataset.base);
+    syncReliefLegend();
   });
-  $('#reliefColor').onchange = e => { setVis('relief', e.target.checked); $('#reliefLegend').hidden = !e.target.checked; };
+  $('#reliefColor').onchange = e => { setVis('relief', e.target.checked); syncReliefLegend(); };
+  $('#statScaleBtn').onclick = () => { if (ColorScale.isOpen()) ColorScale.close(); else if (statCtx) ColorScale.open(statTarget()); };
+  initReliefScale();
   $('#hillshade').onchange = e => setVis('hillshade', e.target.checked);
   $('#terrain3d').onchange = e => {
     if (e.target.checked) { map.setTerrain({ source: 'dem-terrain', exaggeration: 2 }); map.easeTo({ pitch: 60, duration: 900 }); }
@@ -613,7 +678,7 @@ function bindUI() {
     closeMenus(it); it.classList.toggle('open', open);
     e.currentTarget.setAttribute('aria-expanded', String(open));
   }));
-  document.addEventListener('click', e => { if (!e.target.closest('.menu-item')) closeMenus(); });
+  document.addEventListener('click', e => { if (!e.target.closest('.menu-item, #scaleEditor')) closeMenus(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('.menu-item.open')) closeMenus(); });
   $('#drawList').addEventListener('click', () => closeMenus());
 

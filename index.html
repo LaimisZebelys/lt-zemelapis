@@ -174,15 +174,25 @@
 
   <div id="legends">
     <div id="statLegend" class="legend" hidden>
-      <b id="statTitle"></b>
+      <div class="leg-head"><b id="statTitle"></b><button type="button" id="statScaleBtn" class="cs-btn" title="Spalvos, gradientas, klasės, kontrastas" aria-label="Spalvų skalės nustatymai">Spalvos</button></div>
       <p class="src" id="statSub" hidden></p>
+      <div id="statScale" class="cs"></div>
       <ul id="statClasses" class="classes"></ul>
       <p class="src" id="statSrc"></p>
     </div>
     <div id="reliefLegend" class="legend" hidden>
-      <b>Aukštis virš jūros lygio</b>
-      <div class="ramp relief"></div>
-      <div class="ticks"><span>0 m</span><span>100</span><span>200</span><span>300 m</span></div>
+      <div class="leg-head"><b>Aukštis virš jūros lygio</b><button type="button" id="reliefCfgBtn" class="cs-btn" aria-expanded="false" aria-controls="reliefCfg">Spalvos</button></div>
+      <div class="ramp" id="reliefRamp"></div>
+      <div class="ticks" id="reliefTicks"></div>
+      <div id="reliefCfg" class="rel-cfg" hidden>
+        <div class="se-pals" id="reliefPals"></div>
+        <label class="row"><input type="checkbox" id="reliefRev"> Apversti</label>
+        <div class="se-mm"><label>Nuo <input type="number" id="reliefLo" step="5"> m</label><label>Iki <input type="number" id="reliefHi" step="5"> m</label></div>
+        <div class="seg rel-pre"><button type="button" data-r="0,300">Visa Lietuva</button><button type="button" data-r="0,120">Žemumos</button><button type="button" data-r="100,300">Aukštumos</button></div>
+        <label class="se-sl"><span>Kontrastas <b id="reliefGv"></b></span><input type="range" id="reliefGamma" min="-100" max="100" step="5"><small class="se-ticks"><span>daugiau žemų spalvų</span><span>daugiau aukštų</span></small></label>
+        <label class="se-sl"><span>Ryškumas (sluoksnio) <b id="reliefOv"></b></span><input type="range" id="reliefOp" min="0.15" max="1" step="0.05"></label>
+        <div class="btnrow"><button type="button" id="reliefReset">Numatytieji</button></div>
+      </div>
     </div>
   </div>
 
@@ -203,6 +213,7 @@
 <script src="data/valdzia.js"></script>
 <script src="src/lks94.js"></script>
 <script src="src/terrain-export.js"></script>
+<script src="src/color-scale.js"></script>
 <script src="src/stat-presets.js"></script>
 <script src="src/stat-catalog.js"></script>
 <script src="src/elections.js"></script>

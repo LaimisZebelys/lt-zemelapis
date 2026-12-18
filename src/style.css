@@ -101,7 +101,9 @@ select{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8p
   #drawBtn span{display:none}
   #drawBtn{padding:7px 9px}
   #drawPanel{left:8px!important;right:8px;width:auto!important;bottom:8px!important;max-height:50%!important}
-  #legends{display:none}
+  #legends{left:8px;right:8px;width:auto;max-width:none}
+  #legends .legend{padding:8px 10px}
+  #statSrc,#statSub{display:none}
   #card{right:12px;left:12px;width:auto;max-width:none;top:auto;bottom:40px;max-height:55%}
   #status{display:none}
   #legends{bottom:12px}
@@ -370,3 +372,72 @@ hr.geo-hr{border:0;border-top:1px dashed var(--line);margin:4px 0}
 .net-sw i.dash{background:repeating-linear-gradient(90deg,currentColor 0 5px,transparent 5px 8px)}
 #netPanel .row{flex-wrap:wrap;row-gap:0}
 #netPanel .row small{flex-basis:100%;margin-left:0!important;text-align:left;padding-left:27px;margin-top:-3px;color:var(--muted);font-size:11.5px}
+
+/* ---------- spalvų skalė: legenda, histograma, redaktorius ---------- */
+.leg-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:4px}
+.leg-head b{margin-bottom:0}
+.cs-btn{flex:none;border:1px solid var(--line);background:var(--soft);border-radius:999px;padding:3px 10px 3px 24px;font-size:12px;cursor:pointer;position:relative;line-height:1.4}
+.cs-btn::before{content:'';position:absolute;left:8px;top:50%;width:11px;height:11px;margin-top:-5.5px;border-radius:50%;background:conic-gradient(#fde725,#5ec962,#21918c,#3b528b,#e31a1c,#fde725)}
+.cs-btn:hover{background:#45443f}
+.cs{margin:6px 0 2px}
+.cs-wrap{position:relative;padding-bottom:22px}
+.cs-hist{display:block;width:100%;height:26px}
+.cs-bar{height:12px;border-radius:3px;margin-top:2px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.cs-marks{position:absolute;left:0;right:0;top:28px;height:14px;pointer-events:none}
+.cs-tick,.cs-brk{position:absolute;top:0;width:0;height:18px;border-left:1px solid rgba(255,255,255,.7)}
+.cs-tick em,.cs-brk em{position:absolute;top:18px;left:0;transform:translateX(-50%);font-style:normal;font-size:11px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.cs-tick.c{border-left-style:dashed}
+.cs-tick.c em{color:var(--ink)}
+.cs-brk{pointer-events:auto;cursor:ew-resize;top:-30px;height:46px;border-left:2px solid #fff;touch-action:none}
+.cs-brk::before{content:'';position:absolute;left:-7px;top:-3px;width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.35)}
+.cs-brk::after{content:'';position:absolute;left:-10px;right:-10px;top:-6px;bottom:0;width:20px}
+.cs-brk em{top:48px;color:var(--ink)}
+.cs-wrap.cls .cs-ends{visibility:hidden}
+.cs-ends{position:absolute;left:0;right:0;top:46px;display:flex;justify-content:space-between;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;pointer-events:none}
+.cs-ext{display:grid;gap:2px;margin-top:6px;font-size:12px}
+.cs-ext>span{display:grid;grid-template-columns:62px 10px minmax(0,1fr) auto;align-items:center;gap:6px}
+.cs-ext small{color:var(--muted);font-size:11px}
+.cs-ext i{width:10px;height:10px;border-radius:2px}
+.cs-ext em{font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cs-ext b{font-weight:600;font-variant-numeric:tabular-nums}
+.se{position:absolute;right:284px;bottom:40px;z-index:20;width:300px;max-height:calc(100vh - var(--barh) - 60px);overflow-y:auto;background:var(--bg);color:var(--ink);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.5);padding:12px 14px 14px}
+.se-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.se-head b{font-size:14px;display:block}
+.se-head small{color:var(--muted);font-size:12px;display:block;margin-top:1px}
+.se-x{border:0;background:transparent;font-size:22px;line-height:1;cursor:pointer;color:var(--muted);padding:0 4px}
+.se-sec{border-top:1px solid var(--line);margin-top:10px;padding-top:10px;display:grid;gap:8px}
+.se-lab{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.se-pals{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.se-pals button{height:22px;border-radius:5px;border:2px solid transparent;cursor:pointer;padding:0;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.se-pals button.on{border-color:#fff;box-shadow:0 0 0 2px var(--accent)}
+.se-row{display:flex;justify-content:space-between;align-items:center}
+.se-link{border:0;background:transparent;color:#a9b0ff;cursor:pointer;font-size:13px;padding:4px 0;text-decoration:underline}
+.se-custom{display:flex;flex-wrap:wrap;gap:10px;font-size:12.5px;color:var(--muted)}
+.se-custom label{display:flex;align-items:center;gap:5px}
+.se-custom input[type=color]{width:34px;height:26px;padding:0 2px;border:1px solid var(--line);border-radius:6px;background:var(--field);cursor:pointer}
+.se .seg{grid-template-columns:repeat(auto-fit,minmax(0,1fr))}
+.se .seg button{padding:7px 6px;font-size:12.5px}
+.se .seg button:disabled{opacity:.4;cursor:not-allowed}
+.se .field{grid-template-columns:1fr;gap:4px;margin:0}
+.se-sl{display:grid;gap:3px;font-size:13px}
+.se-sl>span{display:flex;justify-content:space-between;color:var(--muted)}
+.se-sl b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.se-sl input[type=range]{width:100%;accent-color:var(--accent);margin:0}
+.se-ticks{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}
+.se-mm{display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12.5px;color:var(--muted)}
+.se-mm label{display:flex;align-items:center;gap:6px}
+.se-mm input,.se-cv,.se-brks input{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--field);color:var(--ink);font-size:13px}
+.se-brks{display:grid;gap:4px;font-size:12.5px;color:var(--muted)}
+.se-div{display:grid;gap:6px}
+.se .btnrow button{flex:1}
+.rel-cfg{display:grid;gap:8px;border-top:1px solid var(--line);margin-top:8px;padding-top:8px}
+.rel-cfg .se-pals{grid-template-columns:repeat(3,1fr)}
+.rel-cfg .seg{grid-template-columns:repeat(3,1fr)}
+.rel-cfg .seg button{padding:5px 4px;font-size:12px}
+.rel-cfg .btnrow{margin-top:0}
+.el-scale{margin-top:8px}
+.el-scale .leg-head{align-items:center}
+.el-scale .leg-head span{font-size:12.5px;color:var(--muted)}
+@media (max-width:900px){
+  .se{left:8px;right:8px;width:auto;bottom:8px;max-height:62%;z-index:6}
+}
