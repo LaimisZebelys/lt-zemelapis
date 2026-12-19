@@ -302,6 +302,10 @@ function themeLines(base) {
     if (map.getLayer('parcels-line-' + i)) map.setPaintProperty('parcels-line-' + i, 'line-color', pc);
     if (map.getLayer('parcels-fill-' + i)) map.setPaintProperty('parcels-fill-' + i, 'fill-color', pc);
   });
+  (parcelOverview || []).forEach((_, i) => {
+    if (map.getLayer('parcels-oline-' + i)) map.setPaintProperty('parcels-oline-' + i, 'line-color', pc);
+    if (map.getLayer('parcels-ofill-' + i)) map.setPaintProperty('parcels-ofill-' + i, 'fill-color', pc);
+  });
 }
 // sklypų ribos: ant tamsių pagrindų balta, ant šviesių – elektrinė violetinė
 function parcelColor(base = $('#baseSeg button.on')?.dataset.base) { return base === 'sat' || base === 'dark' ? '#ffffff' : '#7a1cff'; }
@@ -338,13 +342,14 @@ const visibleLevels = () => ORDER.filter(l => $('#lyr-' + l).checked);
 // ---------- sklypai ----------
 // Sklypai: RC (govlt/national-boundaries, CC BY 4.0), padalinti į kelias PMTiles dalis (data/sklypai/, žr. scripts/sklypai-dalinti.py),
 // kad tilptų GitHub Pages. MapLibre krauna tik tas dalis, kurių ribose yra matomas plotas.
-let parcelParts = null;
+let parcelParts = null, parcelOverview = null;
 const parcelFillIds = () => (parcelParts || []).map((_, i) => 'parcels-fill-' + i);
 async function toggleParcels(on) {
   const note = $('#parcelsNote');
   if (on && !parcelParts) {
+    let m;
     try {
-      const m = await fetch(C.parcels + 'meta.json').then(r => { if (!r.ok) throw 0; return r.json(); });
+      m = await fetch(C.parcels + 'meta.json').then(r => { if (!r.ok) throw 0; return r.json(); });
       parcelParts = m.parts;
     } catch {
       note.hidden = false;
@@ -356,10 +361,20 @@ async function toggleParcels(on) {
       map.addLayer({ id: 'parcels-fill-' + i, type: 'fill', source: 'parcels-' + i, 'source-layer': 'parcels', minzoom: 14, paint: { 'fill-color': parcelColor(), 'fill-opacity': 0.04 } }, 'sel-line');
       map.addLayer({ id: 'parcels-line-' + i, type: 'line', source: 'parcels-' + i, 'source-layer': 'parcels', minzoom: 14, paint: { 'line-color': parcelColor(), 'line-width': ['interpolate', ['linear'], ['zoom'], 14, 0.7, 18, 1.8] } }, 'sel-line');
     });
+    // apžvalgos plytelės (12–13 mastelis, supaprastinti kontūrai, be atributų; scripts/sklypai-apzvalga.py)
+    parcelOverview = m.overview || [];
+    parcelOverview.forEach((pt, i) => {
+      map.addSource('parcels-o-' + i, { type: 'vector', url: 'pmtiles://' + new URL(C.parcels + pt.file, location.href).href, attribution: '© Registrų centras (CC BY 4.0)' });
+      map.addLayer({ id: 'parcels-ofill-' + i, type: 'fill', source: 'parcels-o-' + i, 'source-layer': 'parcels', minzoom: 12, maxzoom: 14, paint: { 'fill-color': parcelColor(), 'fill-opacity': 0.02 } }, 'sel-line');
+      map.addLayer({ id: 'parcels-oline-' + i, type: 'line', source: 'parcels-o-' + i, 'source-layer': 'parcels', minzoom: 12, maxzoom: 14,
+        paint: { 'line-color': parcelColor(), 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 0.3, 14, 0.7], 'line-opacity': ['interpolate', ['linear'], ['zoom'], 12, 0.55, 13.5, 0.9] } }, 'sel-line');
+    });
   }
-  note.hidden = !on || map.getZoom() >= 14;
-  if (on && map.getZoom() < 14) note.textContent = 'Priartink iki 14 lygio (kelių gatvių mastelio), kad matytum sklypus.';
+  const minZ = parcelOverview?.length ? 12 : 14;
+  note.hidden = !on || map.getZoom() >= minZ;
+  if (on && map.getZoom() < minZ) note.textContent = minZ === 12 ? 'Priartink iki 12 lygio (miesto mastelio), kad matytum sklypus.' : 'Priartink iki 14 lygio (kelių gatvių mastelio), kad matytum sklypus.';
   (parcelParts || []).forEach((_, i) => { setVis('parcels-fill-' + i, on); setVis('parcels-line-' + i, on); });
+  (parcelOverview || []).forEach((_, i) => { setVis('parcels-ofill-' + i, on); setVis('parcels-oline-' + i, on); });
 }
 
 // ---------- gyventojų įvertis poligonui ----------
@@ -816,6 +831,26 @@ function bindUI() {
     if (drawings.click(e)) return;
     if (drawOpen) drawings.deselect();
     // visi įjungti sluoksniai, kurie toje vietoje ką nors turi, prideda savo dalį į tą pačią kortelę
+    // nutolinus (12–13 mastelis) paspaudus sklypą – priartinama iki jo ir atidaroma įprasta kortelė
+    if (map.getZoom() < 14) {
+      const ol = (parcelOverview || []).map((_, i) => 'parcels-ofill-' + i).filter(id => map.getLayer(id) && map.getLayoutProperty(id, 'visibility') === 'visible');
+      if (ol.length && map.queryRenderedFeatures(e.point, { layers: ol }).length) {
+        const ll = e.lngLat;
+        map.easeTo({ center: ll, zoom: 16, duration: 700 });
+        // laukiama, kol įsikels tikslios sklypų plytelės (idle gali neateiti, jei kuris nors kitas šaltinis stringa)
+        map.once('moveend', () => {
+          let k = 0;
+          const tryClick = () => {
+            const pt = map.project(ll);
+            const pl = parcelFillIds().filter(id => map.getLayer(id));
+            if (map.queryRenderedFeatures(pt, { layers: pl }).length || ++k > 40) map.fire('click', { lngLat: ll, point: pt, originalEvent: {} });
+            else setTimeout(tryClick, 200);
+          };
+          tryClick();
+        });
+        return;
+      }
+    }
     cardStack = { n: 0 };
     let parcel = null;
     try {

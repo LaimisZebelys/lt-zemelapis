@@ -35,7 +35,7 @@ Atsidaryk http://localhost:8080. Failo tiesiog atidaryti dvigubu paspaudimu nega
 | Ribų koregavimas | kortelėje „Koreguoti ribą“ → tempi taškus → „Išsaugoti“; „Grąžinti originalą“ atstato |
 | 3D eksportas | bet kuriam poligonui, ribai ar žemės sklypui (sklypo kortelėje): **IFC4** (Revit, ArchiCAD – reljefas kaip `IfcGeographicElement` TERRAIN, pastatai kaip `IfcBuildingElementProxy` su savybėmis „LT_Pastatas“: aukštis, paskirtis, aukščio šaltinis, plotas; vietinės koordinatės + `IfcMapConversion` į LKS94 EPSG:3346, aukščiai LAS07), **DXF R12** (AutoCAD, Civil 3D – absoliučios LKS94 koordinatės, sluoksniai RELJEFAS, PASTATAI, PASTATU_KONTURAI), `.obj` (Blender, Unity, Unreal) ir `.r16` aukščių žemėlapis. Pastatai įtraukiami, kai įjungti „3D pastatai“ (iki 40 km²). Kodas `src/model-export.js`; IFC patikrintas ifcopenshell (0 klaidų), DXF – ezdxf audit |
 | Import / eksport | KMZ (su paveikslėliais, atsidaro Google Earth), KML, GeoJSON; importuojami KML / KMZ iš Google Earth ir GeoJSON |
-| Sklypai | Registrų centro žemės sklypai (govlt/national-boundaries, CC BY 4.0), matomi nuo 14 mastelio; paspaudus – kadastro Nr., plotas, unikalus Nr., paskirties ir statuso kodai. `data/sklypai/` – 3 PMTiles dalys po ~81–83 MB (kad tilptų GitHub Pages) + `meta.json` |
+| Sklypai | Registrų centro žemės sklypai (govlt/national-boundaries, CC BY 4.0), matomi nuo 12 mastelio (12–13 mastelyje – supaprastinti kontūrai iš `sklypai-apz-*.pmtiles`, sukurti `scripts/sklypai-apzvalga.py`; paspaudus priartinama), nuo 14 – tikslūs; paspaudus – kadastro Nr., plotas, unikalus Nr., paskirties ir statuso kodai. `data/sklypai/` – 3 PMTiles dalys po ~81–83 MB (kad tilptų GitHub Pages) + `meta.json` |
 
 ## Duomenys ir šaltiniai
 
@@ -67,4 +67,5 @@ Neįtraukta 12 labai didelių lentelių (eksportas pagal prekę ir šalį partne
 
 1. `curl -L -o parcels.pmtiles https://github.com/govlt/national-boundaries/releases/latest/download/parcels.pmtiles` (~245 MB)
 2. `pip install pmtiles` ir `python3 scripts/sklypai-dalinti.py parcels.pmtiles data/sklypai` – padalina į dalis < 95 MB (plytelės nekeičiamos).
-3. Vietoje paleisk `node scripts/serve.mjs` (palaiko Range užklausas).
+3. `pip install mapbox-vector-tile shapely` ir `KEEP=none python3 scripts/sklypai-apzvalga.py data/sklypai` – apžvalgos plytelės 12–13 masteliui (~25 min. su 2 branduoliais).
+4. Vietoje paleisk `node scripts/serve.mjs` (palaiko Range užklausas).
