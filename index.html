@@ -105,13 +105,18 @@
       <div class="drop wide">
         <h2>Istorinės Lietuvos ribos</h2>
         <label class="row"><input type="checkbox" id="lyr-hist"> Rodyti istorines sienas</label>
+        <div class="hist-opts">
+          <label><input type="checkbox" id="histPoi" checked> Sostinės, pilys, mūšiai</label>
+          <label><input type="checkbox" id="histUnits" checked> Vaivadijos, gubernijos</label>
+          <label><input type="checkbox" id="histNb"> Kaimyninės valstybės</label>
+        </div>
         <p class="hist-now"><b id="histYear"></b> <span id="histTitle"></span></p>
         <div id="histEras" class="hist-eras"></div>
         <input type="range" id="histSlider" min="0" step="1" class="hist-slider" aria-label="Metai">
         <div id="histTicks" class="hist-ticks"></div>
         <p id="histDesc" class="hint"></p>
         <div id="histModern"></div>
-        <p class="hint">Ribos iki 1945 m. apytikslės, supaprastintos (šaltinis: A. Ourednik, historical-basemaps, GPL-3.0). XV–XVIII a. šaltinis rodo bendrą Lenkijos ir Lietuvos teritoriją. Senesnės savivaldybių ir seniūnijų ribos, istoriniai merai ir statistika – ruošiama.</p>
+        <p class="hint">Ribos apytikslės. Iki 1918 m. – A. Ourednik „historical-basemaps“ (GPL-3.0); XV–XVIII a. šaltinis rodo bendrą Lenkijos ir Lietuvos teritoriją. 1918–1940 m. – sudaryta iš dabartinės sienos, CShapes 2.0 (Vilniaus kraštas) ir seniūnijų (Klaipėdos kraštas). Vaivadijų ir gubernijų vietos – tik užrašai. Paspausk ★ ♜ ⚔ – matysi aprašymą.</p>
       </div>
     </div>
   </nav>
