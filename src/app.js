@@ -822,7 +822,9 @@ function bindUI() {
       osmNets?.click(e); nets?.click(e);
       const pl = parcelFillIds().filter(id => map.getLayer(id) && map.getLayoutProperty(id, 'visibility') === 'visible');
       if (pl.length) { const p = map.queryRenderedFeatures(e.point, { layers: pl })[0]; if (p) parcel = parcelCard(p, e.lngLat); }
-      buildings?.click(e); elections?.click(e); geo?.click(e); plans?.click(e);
+      buildings?.click(e); elections?.click(e);
+      if (parcel && geo?.active()) geo.summary(parcel, e.lngLat, 'Žemės sklype'); else geo?.click(e);
+      plans?.click(e);
     } finally {
       const n = cardStack.n; cardStack = null;
       if (n) {

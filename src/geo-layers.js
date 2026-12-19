@@ -357,6 +357,65 @@
       }
     }
 
-    return { click, active: () => on.size > 0 };
+    // ---------- sudėtis sklype (ar kitame plote): kiekvienai klasei – dalis ir plotas ----------
+    // Plote tolygiai paimama iki ~1200 taškų ir suskaičiuojama, kas juose yra.
+    const fmt = (v, d = 0) => Number(v).toLocaleString('lt-LT', { maximumFractionDigits: d });
+    const LABEL = { litho: ['eventenvironment_title', 'material_title'], bio: ['oldernamedage_title'], geom: ['naturalgeomorphologicfeaturetype_title'],
+      corine: ['class_href'], gwb: ['localid'], aquifer: ['description'], aquitard: ['description'], mine: ['description'] };
+    function samplePoints(poly) {
+      const [w, s0, e, n] = turf.bbox(poly), area = turf.area(poly);
+      const stepM = Math.max(4, Math.sqrt(area / 1200));
+      const dLat = stepM / 111320, dLon = stepM / (111320 * Math.cos((s0 + n) / 2 * Math.PI / 180));
+      const pts = [];
+      for (let y = s0 + dLat / 2; y < n; y += dLat) for (let x = w + dLon / 2; x < e; x += dLon) if (turf.booleanPointInPolygon([x, y], poly)) pts.push({ lng: x, lat: y });
+      if (!pts.length) { const c = turf.pointOnFeature(poly).geometry.coordinates; pts.push({ lng: c[0], lat: c[1] }); }
+      return { pts, area };
+    }
+    const pctRows = (counts, total, area) => [...counts.entries()].sort((a, b) => b[1].n - a[1].n).map(([lab, { n, color, ex }]) =>
+      `<div class="kv geo-share"><span>${color ? `<i class="geo-dot" style="background:${color}"></i>` : ''}${esc(lab)}</span><b>${fmt(n / total * 100, n / total < 0.1 || n / total > 0.99 ? 1 : 0)} % <small>${fmt(area * n / total / 1e4, 2)} ha</small></b></div>${ex ? `<p class="geo-ex">${esc(ex)}</p>` : ''}`).join('');
+    async function layerSummary(l, pts, area) {
+      const counts = new Map(); let none = 0;
+      const add = (lab, color, ex) => { const c = counts.get(lab) || { n: 0, color, ex }; c.n++; counts.set(lab, c); };
+      for (const p of pts) {
+        if (l.raster) {
+          const v = await rasterAt(l.raster, p); if (v == null) return '<p class="hint">Klasių duomenys neįkelti.</p>';
+          const r = v && STYLES[l.name]?.rules[v - 1];
+          r ? add(r[0], r[1], CLASS_EX[l.name]?.[v]) : none++;
+        } else if (l.local) {
+          const d = await dataAt(l.local, p); if (!d) return '<p class="hint">Duomenys neįkelti.</p>';
+          const hits = lookup(d, p);
+          if (!hits.length) { none++; continue; }
+          for (const kv of hits) {
+            const want = LABEL[l.local] || [kv[0]?.[0]];
+            const lab = want.map(f => { const x = kv.find(q => q[0] === f || (f === 'oldernamedage_title' && q[0] === 'age')); return x ? tr(x[0], x[1]) : ''; }).filter(Boolean).join(' · ') || '—';
+            add(lab);
+          }
+        }
+      }
+      if (!counts.size) return '<p class="hint">Šiame plote nėra (pagal legendą).</p>';
+      return pctRows(counts, pts.length, area) + (none ? `<div class="kv geo-share"><span>Nepažymėta</span><b>${fmt(none / pts.length * 100, none / pts.length > 0.99 || none / pts.length < 0.1 ? 1 : 0)} %</b></div>` : '');
+    }
+    // poly – GeoJSON poligonas (pvz. žemės sklypas), title – kortelės antraštė
+    function summary(poly, lngLat, title = 'Žemės sklype') {
+      if (!on.size) return false;
+      const layers = [...on];
+      showCard(`<p class="eyebrow">Žemė ir gelmės</p><h3>${esc(title)}</h3><p class="hint">Kas yra visame plote – dalis ir plotas.</p>
+        <div id="geoInfo">${layers.map(l => `<section data-l="${l.id}"><p class="el-h">${l.label}</p><p class="hint">Skaičiuojama…</p></section>`).join('')}</div>
+        <p class="src">Šaltinis: INSPIRE geoportalas (inspire-geoportal.lt): Lietuvos geologijos tarnyba, NMA, NŽT, EEA. Dalys apskaičiuotos iš tolygiai išdėstytų taškų – apytikslės.</p>`);
+      (async () => {
+        const { pts, area } = samplePoints(poly);
+        for (const l of layers) {
+          const sec = document.querySelector(`#geoInfo section[data-l="${l.id}"]`); if (!sec) continue;
+          let html;
+          if (l.raster || l.local) html = await layerSummary(l, pts, area);
+          else if (l.arc) html = await arcInfo(l, lngLat) + '<p class="hint">Rodoma paspaustame taške.</p>';
+          else html = `<p class="hint"><a href="${infoUrl(l, lngLat)}" target="_blank" rel="noopener">geoportalo duomenys apie paspaustą vietą ↗</a></p>`;
+          sec.innerHTML = `<p class="el-h">${l.label}</p>` + html;
+        }
+      })();
+      return true;
+    }
+
+    return { click, summary, active: () => on.size > 0 };
   };
 })();
