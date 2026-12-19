@@ -25,7 +25,7 @@ def feat(g, **p): return {'type': 'Feature', 'properties': p, 'geometry': rnd(ma
 
 out = {}
 # --- XIII–XX a. pradžia
-for y in [1279, 1400, 1500, 1600, 1700, 1783, 1815, 1914]:
+for y in [1279, 1300, 1400, 1492, 1500, 1530, 1600, 1650, 1700, 1715, 1783, 1800, 1815, 1880, 1900, 1914]:
     d = json.load(open(f'{HB}/world_{y}.geojson')); fs = []
     for f in d['features']:
         n = f['properties'].get('NAME')

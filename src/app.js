@@ -844,6 +844,8 @@ function bindUI() {
   });
   map.on('mouseout', () => { $('#hoverTip').hidden = true; });
   map.on('click', e => {
+    // istoriniame režime: paspaudus ženkliuką ar užrašą – tik jo aprašymas, be kitų kortelių
+    if (e.originalEvent?.target?.closest?.('.maplibregl-marker, .maplibregl-popup')) return;
     if (tool !== 'static' || editing) return;
     if (drawings.justFinished()) return;
     if (drawings.click(e)) return;
@@ -889,6 +891,7 @@ function bindUI() {
     const hit = pick(e.point);
     if (!hit) {
       const inLT = (data.savivaldybes?.features || []).some(f => turf.booleanPointInPolygon([e.lngLat.lng, e.lngLat.lat], f));
+      if (window.hist?.active()) { $('#card').hidden = true; setSel(null); cardFeature = null; return; }
       if (inLT && window.Government) { stateCard(e.lngLat); return; }
       showCard(`<p class="eyebrow">Taškas</p><h3>Koordinatės</h3>${pointRows(e.lngLat)}`); setSel(null); cardFeature = null; return;
     }

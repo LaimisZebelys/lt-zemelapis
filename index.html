@@ -110,12 +110,8 @@
           <label><input type="checkbox" id="histUnits" checked> Vaivadijos, gubernijos</label>
           <label><input type="checkbox" id="histNb"> Kaimyninės valstybės</label>
         </div>
-        <p class="hist-now"><b id="histYear"></b> <span id="histTitle"></span></p>
+        <p class="hint">Pasirink laikotarpį – dešinėje viršuje atsidarys laiko juosta ir aprašymas.</p>
         <div id="histEras" class="hist-eras"></div>
-        <input type="range" id="histSlider" min="0" step="1" class="hist-slider" aria-label="Metai">
-        <div id="histTicks" class="hist-ticks"></div>
-        <p id="histDesc" class="hint"></p>
-        <div id="histModern"></div>
         <p class="hint">Ribos apytikslės. Iki 1918 m. – A. Ourednik „historical-basemaps“ (GPL-3.0); XV–XVIII a. šaltinis rodo bendrą Lenkijos ir Lietuvos teritoriją. 1918–1940 m. – sudaryta iš dabartinės sienos, CShapes 2.0 (Vilniaus kraštas) ir seniūnijų (Klaipėdos kraštas). Vaivadijų ir gubernijų vietos – tik užrašai. Paspausk ★ ♜ ⚔ – matysi aprašymą.</p>
       </div>
     </div>
@@ -133,6 +129,16 @@
   </div>
 
   <div id="histBanner" hidden></div>
+  <aside id="histPanel" hidden>
+    <div class="hp-head"><span id="histEraName"></span><button id="histClose" class="iconbtn" aria-label="Uždaryti istoriją">×</button></div>
+    <p class="hp-year"><b id="histYear"></b></p>
+    <h3 id="histTitle"></h3>
+    <div class="hp-slide"><button id="histPrev" aria-label="Ankstesnis">‹</button><input type="range" id="histSlider" min="0" step="1" class="hist-slider" aria-label="Metai"><button id="histNext" aria-label="Kitas">›</button></div>
+    <div id="histTicks" class="hist-ticks"></div>
+    <p id="histDesc"></p>
+    <div id="histModern"></div>
+    <div id="histEvents"></div>
+  </aside>
   <div id="card" hidden>
     <button id="cardClose" class="iconbtn" aria-label="Uždaryti">×</button>
     <div id="cardBody"></div>

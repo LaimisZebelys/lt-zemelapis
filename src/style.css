@@ -539,3 +539,19 @@ hr.geo-hr{border:0;border-top:1px dashed var(--line);margin:4px 0}
 .hist-poi.event{color:#1f3a93;border-color:#1f3a93;font-size:9px}
 .maplibregl-popup-content h4{margin:2px 0 4px;font-size:14px}
 .maplibregl-popup-content p{margin:0 0 4px;font-size:12.5px;line-height:1.4}
+
+#histPanel{position:absolute;top:12px;right:56px;z-index:3;width:330px;max-height:calc(100% - 90px);overflow:auto;background:var(--panel,#2b2a28);color:var(--ink,#f2f1ee);border-radius:14px;padding:12px 14px 10px;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+#histPanel .hp-head{display:flex;justify-content:space-between;align-items:center;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+#histPanel .hp-head small{background:#c1121f;color:#fff;border-radius:6px;padding:1px 6px;margin-left:4px;font-size:10.5px;text-transform:none;letter-spacing:0}
+#histPanel .hp-year{margin:2px 0 0}
+#histPanel .hp-year b{font:600 30px var(--display)}
+#histPanel h3{margin:0 0 8px;font-size:16px}
+#histPanel .hp-slide{display:flex;align-items:center;gap:6px}
+#histPanel .hp-slide button{width:28px;height:28px;border-radius:50%;border:1px solid var(--line);background:var(--soft);color:inherit;font-size:18px;line-height:1;cursor:pointer}
+#histPanel #histDesc{font-size:13px;line-height:1.45;margin:6px 0}
+#histPanel .hp-sub{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:10px 0 4px}
+#histPanel .hp-ev{display:flex;gap:7px;align-items:baseline;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);color:inherit;padding:5px 0;font:13px var(--font);cursor:pointer}
+#histPanel .hp-ev span{color:#f2b705;width:14px}
+#histPanel .hp-ev small{color:var(--muted);margin-left:auto}
+body.hist-on #legendDock{display:none}
+@media (max-width:700px){#histPanel{left:8px;right:8px;width:auto;top:auto;bottom:8px;max-height:45%}}
