@@ -57,7 +57,8 @@
     [/\(Cenomanian\)/g, '(cenomano)'], [/\(Callovian\)/g, '(kelovėjaus)'], [/\(Oxfordian\)/g, '(oksfordo)'],
     [/\baquifer\b/g, 'vandeningasis sluoksnis'], [/\baquitard\b/g, 'vandensparis (silpnai laidus sluoksnis)'], [/-/g, ' – ']
   ];
-  const desc = v => words.reduce((s, [re, to]) => s.replace(re, to), v).replace(/^./, c => c.toUpperCase());
+  const desc = v => { const m = /Mine count in one polygon (\d+)/.exec(v); if (m) return `Karjerų šiame 10 × 10 km kvadrate: ${m[1]}`;
+    return words.reduce((s, [re, to]) => s.replace(re, to), v).replace(/^./, c => c.toUpperCase()); };
   // amžius: prieš kiek metų (tarptautinė chronostratigrafinė skalė, ICS 2023; ledynmečiai – Lietuvos stratigrafija)
   const years = {
     Holocene: '11,7 tūkst. metų – dabar', Weichselian: '~115–11,7 tūkst. metų', Weichselianr: '~115–11,7 tūkst. metų', Saalian: '~300–130 tūkst. metų',
@@ -130,6 +131,7 @@
     oldernamedage_title: age, youngernamedage_title: age, naturalgeomorphologicfeaturetype_title: geom, class_href: corine,
     conditionofgroundwaterbody_title: { lightlyModified: 'mažai pakitęs', modified: 'pakitęs' },
     mineralization_title: { freshWater: 'gėlas', brackishWater: 'sūrokas' },
+    relatedactivity_title: { quarry: 'atviras karjeras', dredging: 'kasimas iš vandens (žemsiurbe)', underground: 'požeminis kasimas' },
     description: new Proxy({}, { get: (_, v) => typeof v === 'string' ? desc(v) : undefined })
   };
 })();

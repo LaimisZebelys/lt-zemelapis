@@ -117,12 +117,24 @@
         note(lastErr ? `Nepavyko: ${lastErr}.` : `Rodoma objektų: ${fmt(shown)}. Duomenys – OpenStreetMap, gali būti nepilni.`);
       } finally { busy = false; }
     }
+    function legend() {
+      if (!on.size) return LegendDock.remove('osm');
+      const li = (c, t, cls = '') => `<li><i class="${cls}" style="background:${c}"></i>${t}</li>`;
+      let h = '';
+      if (on.has('power')) h += li('#7e57c2', 'Transformatorių pastotė') + li('#00acc1', 'Vėjo jėgainė') + li('#fdd835', 'Saulės elektrinė') + li('#5e35b1', 'Kita elektrinė');
+      if (on.has('mv')) h += li('#fb8c00', 'Vidutinės įtampos linija (6–20 kV)', 'ln') + li('#8d6e63', 'Žemos įtampos linija', 'ln') + `<li><i class="ln dash" style="color:#fb8c00"></i>Požeminis kabelis</li>`;
+      if (on.has('pipe')) h += [...new Map(Object.values(SUB).map(([t, c]) => [t, c]))].map(([t, c]) => li(c, t, 'ln')).join('') + li('#8e24aa', 'Kita / nežinoma medžiaga', 'ln');
+      if (on.has('water')) h += li('#1e88e5', 'Vandenvietė, vandens bokštas, siurblinė') + li('#6d4c41', 'Nuotekų valykla');
+      if (on.has('tel')) h += li('#546e7a', 'Ryšių bokštas');
+      LegendDock.set('osm', { title: 'Tinklai iš OpenStreetMap', html: `<ul class="geo-sw net-sw">${h}</ul>`,
+        about: 'Duomenis pažymėjo OpenStreetMap savanoriai, todėl kai kur jų gali trūkti. Rodoma priartinus (nuo 11 mastelio).' });
+    }
     let t;
     map.on('moveend', () => { clearTimeout(t); t = setTimeout(refresh, 400); });
     root.addEventListener('change', e => {
       const id = e.target.dataset.osm; if (!id) return;
       e.target.checked ? on.add(id) : on.delete(id);
-      ensureLayers(); render(); refresh();
+      ensureLayers(); render(); refresh(); legend();
     });
 
     // ---------- informacija ----------

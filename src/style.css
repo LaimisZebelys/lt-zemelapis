@@ -465,3 +465,21 @@ hr.geo-hr{border:0;border-top:1px dashed var(--line);margin:4px 0}
 .osm-box{border-top:1px solid var(--line);margin-top:10px;padding-top:2px}
 .osm-box .row{flex-wrap:wrap;row-gap:0}
 .osm-box .row small{flex-basis:100%;margin-left:0!important;text-align:left;padding-left:27px;margin-top:-3px;color:var(--muted);font-size:11.5px}
+
+/* ---------- legendų langelis (dešinėje viršuje) ---------- */
+#legendDock{position:absolute;top:12px;right:56px;width:270px;max-height:calc(100% - 90px);overflow:auto;background:var(--bg);color:var(--ink);border-radius:12px;box-shadow:0 4px 24px rgba(0,0,0,.45);padding:8px 12px 10px;z-index:2;font-size:12.5px}
+#legendDock[hidden]{display:none}
+#legendDock.collapsed{width:auto;padding:6px 10px}
+#legendDock header{display:flex;align-items:center;gap:6px}
+#legendDock header b{font-size:13px}
+#legendDock header .iconbtn{margin-left:auto;font-size:15px}
+#legendDock .ld-n{background:var(--accent);color:#fff;border-radius:999px;font-size:10.5px;min-width:16px;text-align:center;padding:0 5px}
+#legendDock .ld-n:empty{display:none}
+#legendDock .ld-sec{border-top:1px solid var(--line);margin-top:6px;padding-top:5px}
+#legendDock .ld-sec>summary{cursor:pointer;font-weight:600;font-size:12.5px}
+#legendDock .ld-about summary{cursor:pointer;color:var(--muted);font-size:12px;margin-top:4px}
+#legendDock .ld-about p{margin:4px 0 0;line-height:1.45;font-size:12px}
+#legendDock img{max-width:100%;display:block;margin-top:4px;border-radius:4px}
+@media (min-width:901px){ #card:not([hidden]) ~ #legendDock{right:398px} }
+@media (max-width:900px){ #legendDock{right:8px;width:220px;max-height:40%} }
+.geo-dot{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px;border:1px solid rgba(0,0,0,.3)}

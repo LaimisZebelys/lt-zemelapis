@@ -19,18 +19,18 @@
       { ws: 'ge_hg', name: 'GE.Aquitard', label: 'Silpnai laidūs sluoksniai', local: 'aquitard', about: 'Vandeniui sunkiai praeinami sluoksniai (molis, mergelis). Jie skiria vandeningus sluoksnius ir saugo giluminį vandenį nuo taršos iš paviršiaus.' }
     ] },
     { title: 'Naudingosios iškasenos', layers: [
-      { ws: 'mr', name: 'MR.Mine', label: 'Karjerų tankumas', hint: 'karjerų skaičius 10 km gardelėse', about: 'Kiek karjerų (žvyro, smėlio, molio, durpių) yra kiekviename 10 × 10 km kvadrate – rodo, kur daugiausia kasama naudingųjų iškasenų.' },
-      { ws: 'lc', name: 'LC.LandCoverSurfaces.Peatland_2026', label: 'Durpžemiai (organinės nuogulos)', minzoom: 9, about: 'Plotai, kur žemė susidariusi iš durpių – nesupuvusių pelkių augalų. Tai esamos ar nusausintos pelkės: drėgna, minkšta, statyti sunku.' }
+      { ws: 'mr', name: 'MR.Mine', local: 'mine', label: 'Karjerų tankumas', hint: 'karjerų skaičius 10 km gardelėse', about: 'Kiek karjerų (žvyro, smėlio, molio, durpių) yra kiekviename 10 × 10 km kvadrate – rodo, kur daugiausia kasama naudingųjų iškasenų.' },
+      { ws: 'lc', name: 'LC.LandCoverSurfaces.Peatland_2026', raster: 'peat', label: 'Durpžemiai (organinės nuogulos)', minzoom: 9, about: 'Plotai, kur žemė susidariusi iš durpių – nesupuvusių pelkių augalų. Tai esamos ar nusausintos pelkės: drėgna, minkšta, statyti sunku.' }
     ] },
     { title: 'Dirvožemiai', layers: [
       { arc: NASUMAS, show: '0,1,2,3', name: 'nasumas', label: 'Žemės našumas (derlingumas)', hint: 'našumo balas 0–100; priartinus – kiekvienas kontūras, toliau – vidurkiai pagal kadastro vietoves, seniūnijas, savivaldybes', identify: [0, 1, 2, 3], about: 'Kiek žemė tinka ūkininkauti: 100 balų – geriausia, 30–40 ir mažiau – menkos, smėlėtos ar šlapios žemės. Balas naudojamas žemės vertei nustatyti.' },
-      { ws: 'so', name: 'SO.SoilBody', label: 'Dirvožemių žemėlapis', hint: 'M 1:10 000, grupės pagal LTDK-99', minzoom: 12, about: 'Viršutinis derlingas žemės sluoksnis pagal tipus. Išplautžemiai ir rudžemiai – derlingiausi, smėlžemiai – smėlėti ir nederlingi, šlynžemiai – šlapi, per daug drėgni.' },
-      { ws: 'lc', name: 'LC.LandCoverSurfaces.SoilErosion_2026', label: 'Dirvožemio erozija', minzoom: 9, about: 'Kur dirvą nuplauna lietus ar nupusto vėjas – dažniausiai kalvų šlaituose. Ten dirvožemis plonesnis ir mažiau derlingas.' }
+      { ws: 'so', name: 'SO.SoilBody', raster: 'soil', label: 'Dirvožemių žemėlapis', hint: 'M 1:10 000, grupės pagal LTDK-99', minzoom: 12, about: 'Viršutinis derlingas žemės sluoksnis pagal tipus. Išplautžemiai ir rudžemiai – derlingiausi, smėlžemiai – smėlėti ir nederlingi, šlynžemiai – šlapi, per daug drėgni.' },
+      { ws: 'lc', name: 'LC.LandCoverSurfaces.SoilErosion_2026', raster: 'erosion', label: 'Dirvožemio erozija', minzoom: 9, about: 'Kur dirvą nuplauna lietus ar nupusto vėjas – dažniausiai kalvų šlaituose. Ten dirvožemis plonesnis ir mažiau derlingas.' }
     ] },
     { title: 'Žemės danga ir naudojimas', layers: [
       { ws: 'lc', name: 'LC.LandCoverSurfaces.CORINE', label: 'CORINE žemės danga', hint: 'miškai, laukai, užstatyta, pelkės, vandenys (2018)', local: 'corine', about: 'Kas dengia žemę: miškai, laukai, pievos, miestai, vandenys, pelkės. Europos žemėlapis pagal palydovines nuotraukas (2018 m.), mažiausias pažymėtas plotas – 25 ha.' },
-      { ws: 'lc', name: 'LC.LandCoverSurfaces.AgriculturalArea_2026', label: 'Žemės ūkio naudmenos', minzoom: 9, about: 'Žemės ūkio plotai: dirbama žemė, pievos ir ganyklos, sodai.' },
-      { ws: 'lc', name: 'LC.LandCoverSurfaces.EcoLandscapeElement_2026', label: 'Kraštovaizdžio elementai', hint: 'gyvatvorės, medžių juostos, tvenkiniai', minzoom: 9, about: 'Smulkūs gamtos elementai tarp laukų: gyvatvorės, medžių eilės, pavieniai medžiai, tvenkiniai. Svarbūs paukščiams ir vabzdžiams.' }
+      { ws: 'lc', name: 'LC.LandCoverSurfaces.AgriculturalArea_2026', raster: 'agri', label: 'Žemės ūkio naudmenos', minzoom: 9, about: 'Žemės ūkio plotai: dirbama žemė, pievos ir ganyklos, sodai.' },
+      { ws: 'lc', name: 'LC.LandCoverSurfaces.EcoLandscapeElement_2026', raster: 'eco', label: 'Kraštovaizdžio elementai', hint: 'gyvatvorės, medžių juostos, tvenkiniai', minzoom: 9, about: 'Smulkūs gamtos elementai tarp laukų: gyvatvorės, medžių eilės, pavieniai medžiai, tvenkiniai. Svarbūs paukščiams ir vabzdžiams.' }
     ] }
   ];
   // Savi spalvų stiliai (SLD_BODY): geoportalo numatytasis geologijos stilius rodo tik kontūrus arba nieko.
@@ -66,6 +66,16 @@
       ['Silūras', '#b3e1b6', { eq: ['Homerian', 'Pridoli'] }]
     ] },
     // dirvožemiai: LTDK-99 kodo pirmosios raidės – I lygio grupė (numatytasis geoportalo stilius matomas tik iki 1:10 000)
+    'LC.LandCoverSurfaces.Peatland_2026': { field: 'class_title', rules: [['Durpžemis (durpinis dirvožemis)', '#8a6a49', { eq: ['drp'] }]] },
+    'LC.LandCoverSurfaces.SoilErosion_2026': { field: 'class_title', rules: [['Eroduotas dirvožemis', '#e57373', { eq: ['sle'] }]] },
+    'LC.LandCoverSurfaces.AgriculturalArea_2026': { field: 'class_title', rules: [
+      ['Ariama žemė', '#f3df7a', { eq: ['Arable land'] }], ['Daugiametės pievos ir ganyklos', '#9ccc65', { eq: ['Permanent grassland'] }],
+      ['Sodai, uogynai, daugiamečiai sodiniai', '#ef9a3c', { eq: ['Permanent crop'] }]] },
+    'LC.LandCoverSurfaces.EcoLandscapeElement_2026': { field: 'class_title', outline: [{ max: 25000, w: 0.4, op: 0.5 }], rules: [
+      ['Medžių ir krūmų juostos, giraitės', '#2e7d32', { eq: ['Woody'] }], ['Šlapynės, tvenkiniai', '#1e88e5', { eq: ['Wet'] }]] },
+    'MR.Mine': { field: 'description', outline: [{ w: 0.5, op: 0.5 }], rules: [
+      ['1 karjeras', '#ffe0b2', { eq: ['Mine count in one polygon 1'] }], ['2 karjerai', '#ffb74d', { eq: ['Mine count in one polygon 2'] }],
+      ['3–4 karjerai', '#fb8c00', { eq: ['Mine count in one polygon 3', 'Mine count in one polygon 4'] }], ['5 ir daugiau karjerų', '#d84315', { else: true }]] },
     'SO.SoilBody': { field: 'soilbodylabel', title: 'Dirvožemių grupės (LTDK-99)', maxScale: 150000, rules: [
       ['Išplautžemiai (ID)', '#d9a05b', { pre: ['ID'] }],
       ['Rudžemiai (RD)', '#b5783a', { pre: ['RD'] }],
@@ -127,7 +137,7 @@
       return `<Rule>${filter}${sc}<PolygonSymbolizer><Fill><CssParameter name='fill'>${color}</CssParameter></Fill></PolygonSymbolizer></Rule>`;
     }).join('');
     const scale = o => (o.min ? `<MinScaleDenominator>${o.min}</MinScaleDenominator>` : '') + (o.max ? `<MaxScaleDenominator>${o.max}</MaxScaleDenominator>` : '');
-    const outline = st.outline || [{ max: st.maxScale, w: 0.4, op: 1 }];
+    const outline = st.outline || [{ max: Math.min(st.maxScale || 1e9, 60000), w: 0.4, op: 0.6 }, ...(st.maxScale && st.maxScale <= 60000 ? [] : [{ min: 60000, max: Math.min(st.maxScale || 1e9, 300000), w: 0.25, op: 0.3 }])];
     const line = `<FeatureTypeStyle>${outline.map(o => `<Rule>${scale(o)}<PolygonSymbolizer><Stroke><CssParameter name='stroke'>#5a5048</CssParameter><CssParameter name='stroke-width'>${o.w}</CssParameter>${o.op < 1 ? `<CssParameter name='stroke-opacity'>${o.op}</CssParameter>` : ''}</Stroke></PolygonSymbolizer></Rule>`).join('')}</FeatureTypeStyle>`;
     return `<StyledLayerDescriptor version='1.0.0'><NamedLayer><Name>${name}</Name><UserStyle><FeatureTypeStyle>${rules}</FeatureTypeStyle>${line}</UserStyle></NamedLayer></StyledLayerDescriptor>`;
   }
@@ -146,7 +156,7 @@
   const FIELD_LT = {
     material_title: 'Nuogulos', eventenvironment_title: 'Susidarymo aplinka', eventprocess_title: 'Procesas',
     oldernamedage_title: 'Amžius (nuo)', youngernamedage_title: 'Amžius (iki)', naturalgeomorphologicfeaturetype_title: 'Reljefo tipas',
-    localid: 'Kodas', age: 'Amžius', conditionofgroundwaterbody_title: 'Būklė', mineralization_title: 'Mineralizacija', description: 'Aprašymas', class_href: 'Žemės danga'
+    localid: 'Kodas', age: 'Amžius', relatedactivity_title: 'Kasimo būdas', conditionofgroundwaterbody_title: 'Būklė', mineralization_title: 'Mineralizacija', description: 'Aprašymas', class_href: 'Žemės danga'
   };
 
   window.GeoLayers = function ({ map, root, esc, showCard, pointRows }) {
@@ -156,7 +166,6 @@
       ${GROUPS.map(g => `<details class="geo-grp"><summary>${g.title} <span class="geo-n"></span></summary>` + g.layers.map(l => `
         <label class="row"><input type="checkbox" data-geo="${l.id}"> ${l.label}${l.hint || l.minzoom ? ` <small>${[l.hint, l.minzoom ? `matoma priartinus (nuo ${l.minzoom} mastelio)` : ''].filter(Boolean).join(' · ')}</small>` : ''}</label>`).join('') + '</details>').join('')}
       <div class="geo-op"><label for="geoOp">Ryškumas</label><input type="range" id="geoOp" min="0.2" max="1" step="0.05" value="${opacity}"><output>${Math.round(opacity * 100)} %</output></div>
-      <div id="geoLegend"></div>
       <p class="note" id="geoNote" hidden></p>
       <p class="hint">Paspaudus žemėlapį rodoma, kas yra toje vietoje. Šaltinis – <a href="https://www.inspire-geoportal.lt" target="_blank" rel="noopener">INSPIRE geoportalas</a> (Lietuvos geologijos tarnyba, NMA, NŽT, EEA); žemės našumas – <a href="https://www.geoportal.lt" target="_blank" rel="noopener">geoportal.lt</a> (NŽT, ŽŪDC).</p>`;
     const $ = s => root.querySelector(s);
@@ -209,10 +218,17 @@
       root.querySelectorAll('.geo-grp').forEach(d => { const n = d.querySelectorAll('input:checked').length; d.querySelector('.geo-n').textContent = n || ''; });
       note(''); legend(); refresh();
     }
+    // legendos – atskirame langelyje dešinėje viršuje (LegendDock), ne meniu
+    const shownLeg = new Set();
     function legend() {
-      $('#geoLegend').innerHTML = [...on].map(l => (l.about ? `<p class="geo-about"><b>${l.label}.</b> ${l.about}</p>` : '') + (STYLES[l.name]
-        ? `<details class="geo-leg" open><summary>Legenda: ${l.label}</summary><ul class="geo-sw">${STYLES[l.name].rules.map(([t, c]) => `<li><i style="background:${c}"></i>${t}</li>`).join('')}</ul></details>`
-        : `<details class="geo-leg"><summary>Legenda: ${l.label}</summary><img src="${legendUrl(l)}" alt="Legenda: ${l.label}" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('small'),{textContent:'Legenda nepasiekiama'}))"></details>`)).join('');
+      for (const k of shownLeg) if (![...on].some(l => 'geo:' + l.id === k)) { LegendDock.remove(k); shownLeg.delete(k); }
+      for (const l of on) {
+        const st = STYLES[l.name] || STYLES[l.name === 'nasumas' ? 'nasumas' : ''];
+        const html = st ? `<ul class="geo-sw">${st.rules.map(([t, c]) => `<li><i style="background:${c}"></i>${t}</li>`).join('')}</ul>`
+          : l.arc ? '' : `<img src="${legendUrl(l)}" alt="Legenda: ${l.label}" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('small'),{textContent:'Legenda nepasiekiama'}))">`;
+        LegendDock.set('geo:' + l.id, { title: l.label, html, about: l.about });
+        shownLeg.add('geo:' + l.id);
+      }
     }
     root.addEventListener('change', e => { const id = e.target.dataset.geo; if (id) setLayer(ALL.find(l => l.id === id), e.target.checked); });
     $('#geoOp').addEventListener('input', e => {
@@ -281,15 +297,57 @@
         return h + '<p class="hint">Balas – sutartinis žemės ūkio naudmenų derlingumo įvertis (kuo didesnis, tuo derlingesnė žemė).</p>';
       } catch { return `<p class="hint">${link}</p>`; }
     }
+    // klasių rastrai (data/zeme-r/<id>/, scripts/zeme-rastrai.py): pikselio reikšmė = legendos klasės numeris
+    const rmeta = {}, rcells = new Map();
+    async function rasterAt(id, lngLat) {
+      const m = await (rmeta[id] ||= fetch(`data/zeme-r/${id}/meta.json`).then(r => r.ok ? r.json() : null).catch(() => null));
+      if (!m) return null;
+      const ix = Math.floor((lngLat.lng - m.x0) / m.dx), iy = Math.floor((lngLat.lat - m.y0) / m.dy), k = `${ix}_${iy}`;
+      if (!m.cells.includes(k)) return 0;
+      let ctx = rcells.get(id + k);
+      if (!ctx) {
+        const img = new Image(); img.src = `data/zeme-r/${id}/${k}.png`; await img.decode();
+        const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+        ctx = c.getContext('2d', { willReadFrequently: true }); ctx.drawImage(img, 0, 0);
+        rcells.set(id + k, ctx); if (rcells.size > 24) rcells.delete(rcells.keys().next().value);
+      }
+      const W = ctx.canvas.width, Hh = ctx.canvas.height;
+      const px = Math.min(W - 1, Math.floor((lngLat.lng - (m.x0 + ix * m.dx)) / m.dx * W)), py = Math.min(Hh - 1, Math.floor(((m.y0 + (iy + 1) * m.dy) - lngLat.lat) / m.dy * Hh));
+      return ctx.getImageData(px, py, 1, 1).data[0];
+    }
+    // paprasti klasių paaiškinimai (dirvožemių grupės)
+    const CLASS_EX = {
+      'SO.SoilBody': ['', 'Derlingi priemolio ir molio dirvožemiai: molio dalelės išplautos į gilesnį sluoksnį. Vieni geriausių ūkininkauti.',
+        'Rudi, dažnai karbonatingi dirvožemiai – patys derlingiausi (pvz. Vidurio Lietuvos lyguma).',
+        'Su balkšvu išplautu sluoksniu po armeniu; vidutinio derlingumo, dažnai rūgštūs.',
+        'Laikinai permirkstantys: po viršutiniu sluoksniu yra tankus, vandeniui nelaidus sluoksnis.',
+        'Rūgštūs, smėlingi, nederlingi dirvožemiai – dažniausiai po pušynais.',
+        'Smėlio dirvožemiai – sausi, greitai išdžiūsta, nederlingi.',
+        'Nuolat drėgni dirvožemiai: gruntinis vanduo arti paviršiaus, dažnai reikia sausinti.',
+        'Upių salpų dirvožemiai, kuriuos užlieja potvyniai; dažnai derlingi, bet drėgni.',
+        'Ploni, nesusiformavę dirvožemiai – dažniausiai nuplauti kalvų šlaituose.',
+        'Durpžemiai, supilti ar sumaišyti (miestų, karjerų) ir kiti retesni dirvožemiai.'],
+      'LC.LandCoverSurfaces.SoilErosion_2026': ['', 'Čia dirvą plauna lietus ar pusto vėjas – viršutinis derlingas sluoksnis plonesnis.'],
+      'LC.LandCoverSurfaces.Peatland_2026': ['', 'Žemė iš durpių – esama ar nusausinta pelkė. Drėgna, minkšta, statyti sunku; dirbama žemė čia slūgsta.']
+    };
+    async function rasterInfo(l, lngLat) {
+      const v = await rasterAt(l.raster, lngLat);
+      if (v == null) return '<p class="hint">Klasių duomenys neįkelti.</p>';
+      if (!v) return '<p class="hint">Šioje vietoje nėra (pagal legendą).</p>';
+      const st = STYLES[l.name], r = st?.rules[v - 1]; if (!r) return '<p class="hint">Nežinoma klasė.</p>';
+      const ex = CLASS_EX[l.name]?.[v];
+      return `<div class="kv"><span>Legendoje</span><b><i class="geo-dot" style="background:${r[1]}"></i>${esc(r[0])}</b></div>${ex ? `<p class="geo-ex">${esc(ex)}</p>` : ''}`;
+    }
     function click(e) { if (!on.size) return false; query(e); return true; }
     async function query(e) {
       const layers = [...on];
-      showCard(`<p class="eyebrow">Žemė ir gelmės</p><h3>Šioje vietoje</h3><div id="geoInfo">${layers.map(l => `<section data-l="${l.id}"><p class="el-h">${l.label}</p><p class="hint">${l.local ? 'Ieškoma…' : ''}</p></section>`).join('')}</div>
+      showCard(`<p class="eyebrow">Žemė ir gelmės</p><h3>Šioje vietoje</h3><div id="geoInfo">${layers.map(l => `<section data-l="${l.id}"><p class="el-h">${l.label}</p><p class="hint">${l.local || l.raster ? 'Ieškoma…' : ''}</p></section>`).join('')}</div>
         <details class="more"><summary>Daugiau informacijos</summary>${pointRows(e.lngLat)}</details>
         <p class="src">Šaltinis: INSPIRE geoportalas (inspire-geoportal.lt): Lietuvos geologijos tarnyba, NMA, NŽT, EEA${layers.some(l => l.arc) ? '; našumas – NŽT, ŽŪDC (Dirv_DR10LT), geoportal.lt' : ''}.</p>`);
       for (const l of layers) {
         const sec = document.querySelector(`#geoInfo section[data-l="${l.id}"]`); if (!sec) continue;
         if (l.arc) { sec.innerHTML = `<p class="el-h">${l.label}</p>` + await arcInfo(l, e.lngLat); continue; }
+        if (l.raster) { sec.innerHTML = `<p class="el-h">${l.label}</p>` + await rasterInfo(l, e.lngLat); continue; }
         const link = `<a href="${infoUrl(l, e.lngLat)}" target="_blank" rel="noopener">geoportalo duomenys apie šią vietą ↗</a>`;
         if (!l.local) { sec.innerHTML = `<p class="el-h">${l.label}</p><p class="hint">${link}</p>`; continue; }
         const d = await dataAt(l.local, e.lngLat);

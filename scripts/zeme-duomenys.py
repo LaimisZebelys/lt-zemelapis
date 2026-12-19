@@ -19,6 +19,7 @@ LAYERS = {  # id: (workspace, layer, laukai, supaprastinimas laipsniais)
   'aquifer': ('ge_hg', 'GE.Aquifer', ['description'], 0.0005),
   'aquitard':('ge_hg', 'GE.Aquitard', ['description'], 0.0005),
   'corine':  ('lc', 'LC.LandCoverSurfaces.CORINE', ['class_href'], 0.0002),
+  'mine':    ('mr', 'MR.Mine', ['description', 'relatedactivity_title'], 0.0001),
 }
 TILED = {'litho', 'geom', 'corine'}
 DX, DY, X0, Y0 = 0.5, 0.25, 20.0, 53.0

@@ -17,12 +17,6 @@
     const loaded = {}, store = {};
     root.innerHTML = `<h2>Inžineriniai tinklai</h2>
       ${LAYERS.map(l => `<label class="row"><input type="checkbox" data-net="${l.id}"> ${l.label} <small>${l.hint}</small></label>`).join('')}
-      <details class="geo-leg" open><summary>Legenda</summary><ul class="geo-sw net-sw">
-        ${V_COLORS.map(([v, c]) => `<li><i class="ln" style="background:${c}"></i>Elektros linija ${v === 330 ? '330 (300)' : v} kV</li>`).join('')}
-        <li><i class="ln dash" style="color:#e53935"></i>Požeminė (kabelinė) linija</li>
-        ${Object.values(GAS).map(([t, c]) => `<li><i class="ln" style="background:${c}"></i>${t}</li>`).join('')}
-        ${Object.values(ENV).map(([t, c]) => `<li><i style="background:${c}"></i>${t}</li>`).join('')}
-      </ul></details>
       <p class="hint">Rodomi tik atviri duomenys: aukštos įtampos (35–330 kV) linijos ir magistraliniai vamzdynai iš georeferencinio pagrindo kadastro (M 1:10 000) bei aplinkosaugos objektai. Vandentiekio, nuotekų, šilumos, ryšių ir 0,4–10 kV elektros tinklų duomenys viešai neteikiami – juos turi tinklų valdytojai.</p>
       <p class="hint">Šaltinis – <a href="https://www.inspire-geoportal.lt" target="_blank" rel="noopener">INSPIRE geoportalas</a> (NŽT GRPK, Aplinkos apsaugos agentūra).</p>`;
 
@@ -66,8 +60,22 @@
     }
     const showNote = t => { let n = root.querySelector('.note'); if (!n) { n = document.createElement('p'); n.className = 'note'; root.append(n); } n.textContent = t; };
     const layersOf = id => map.getStyle().layers.filter(l => l.id === 'net-' + id || l.id.startsWith('net-' + id + '-')).map(l => l.id);
+    // legenda – langelyje dešinėje viršuje, tik įjungtiems sluoksniams
+    const active = new Set();
+    function legend() {
+      if (!active.size) return LegendDock.remove('net');
+      const li = (c, t, cls = '') => `<li><i class="${cls}" style="background:${c}"></i>${t}</li>`;
+      let h = '';
+      if (active.has('elektra')) h += V_COLORS.map(([v, c]) => li(c, `Elektros linija ${v === 330 ? '330 (300)' : v} kV`, 'ln')).join('') + `<li><i class="ln dash" style="color:#e53935"></i>Požeminė (kabelinė) linija</li>`;
+      if (active.has('atramos')) h += li('#e53935', 'Elektros linijos atrama');
+      if (active.has('dujos')) h += Object.values(GAS).map(([t, c]) => li(c, t, 'ln')).join('');
+      if (active.has('aplinka')) h += Object.values(ENV).map(([t, c]) => li(c, t)).join('');
+      LegendDock.set('net', { title: 'Inžineriniai tinklai', html: `<ul class="geo-sw net-sw">${h}</ul>`,
+        about: 'Aukštos įtampos (35–330 kV) linijos, magistraliniai vamzdynai ir aplinkosaugos objektai iš georeferencinio pagrindo kadastro. Smulkesni tinklai (vandentiekis, šiluma, ryšiai, žema įtampa) viešai neteikiami.' });
+    }
     async function setOn(id, on) {
       if (on) await ensure(id);
+      on ? active.add(id) : active.delete(id); legend();
       layersOf(id).forEach(l => map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none'));
       try { localStorage.setItem('ltz-net-' + id, on ? 1 : 0); } catch {}
     }
