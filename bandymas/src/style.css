@@ -602,7 +602,7 @@ body.hist-on #legendDock{display:none}
 @media (max-width:520px){#welcome .wl-acts{grid-template-columns:1fr}}
 /* telefonas */
 @media (max-width:700px){
-  #menu{margin-left:0;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
+  #menu{margin-left:0}
   .menu-item.soon .menu-btn small{display:none}
   #histPanel{max-height:38%;padding:10px 12px 8px}
   #histPanel .hp-year b{font-size:22px}
