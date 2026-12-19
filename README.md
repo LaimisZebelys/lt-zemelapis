@@ -69,3 +69,7 @@ Neįtraukta 12 labai didelių lentelių (eksportas pagal prekę ir šalį partne
 2. `pip install pmtiles` ir `python3 scripts/sklypai-dalinti.py parcels.pmtiles data/sklypai` – padalina į dalis < 95 MB (plytelės nekeičiamos).
 3. `pip install mapbox-vector-tile shapely` ir `KEEP=none python3 scripts/sklypai-apzvalga.py data/sklypai` – apžvalgos plytelės 12–13 masteliui (~25 min. su 2 branduoliais).
 4. Vietoje paleisk `node scripts/serve.mjs` (palaiko Range užklausas).
+
+### Valdžia ir finansai
+- Savivaldybės kortelė: taryba (mandatai pagal sąrašus ir išrinkti nariai, VRK 2023-03-05) ir biudžetas (paskutiniai metai: išlaidos pagal funkcijas, pajamų šaltiniai, išlaidos per 6 metus; VDA). `data/tarybos.json` – `scripts/tarybos-vrk.py`, `data/finansai.json` – `scripts/finansai.py`.
+- Paspaudus Lietuvoje, kur nėra jokio kito sluoksnio – valstybės kortelė: Seimo sudėtis (2024 m. rinkimai, nariai pagal partijas) ir visos valdžios sektoriaus pajamos, išlaidos, deficitas, išlaidos pagal funkcijas (COFOG).

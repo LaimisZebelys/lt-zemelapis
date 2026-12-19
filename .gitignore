@@ -4,3 +4,4 @@ parcels.pmtiles
 .DS_Store
 .stat-cache/
 __pycache__/
+.vrk-cache/

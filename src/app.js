@@ -455,6 +455,17 @@ function leaderRows(lvl, p) {
   return `<div class="leader" title="${esc(tip)}"><span>${role}</span><b>${esc(m.name)}</b>${party}${m.note ? `<p class="hint">${esc(m.note)}</p>` : ''}</div>`;
 }
 
+// Valstybės kortelė: Seimas ir viešieji finansai (src/government.js)
+function stateCard(lngLat) {
+  setSel(null); cardFeature = null;
+  const pop = (data.savivaldybes?.features || []).reduce((s, f) => s + (f.properties.gyventojai || 0), 0);
+  showCard(`<p class="eyebrow">Valstybė</p><h3>Lietuvos Respublika</h3>
+    ${pop ? row('Gyventojai (2024)', fmt(pop)) : ''}
+    <div id="govState"><p class="hint">Įkeliama…</p></div>
+    <details class="more"><summary>Paspaustas taškas</summary>${pointRows(lngLat)}</details>`);
+  Government.load().then(() => { const b = $('#govState'); if (b) b.innerHTML = Government.seimasHtml() + Government.stateFinanceHtml(); });
+}
+
 function adminCard(lvl, f, lngLat) {
   cardFeature = { lvl, f };
   setSel(f);
@@ -476,6 +487,7 @@ function adminCard(lvl, f, lngLat) {
     <div class="card-head"><h3>${esc(p.name)}</h3><img class="coa" alt="${esc(p.name)} herbas" hidden></div>
     ${leaderRows(lvl, p)}
     ${row('Plotas', fmt(p.plotas_km2, 2) + ' km²')}${pop}${statRow}
+    ${lvl === 'savivaldybes' ? '<div id="govBox"></div>' : ''}
     <details class="more" id="moreInfo"><summary>Daugiau informacijos</summary>${pointRows(lngLat)}${p.wikidata ? row('Wikidata', `<a href="https://www.wikidata.org/wiki/${esc(p.wikidata)}" target="_blank" rel="noopener">${esc(p.wikidata)}</a>`) : ''}
       ${bpMuni ? `<p class="el-h">Bendrasis planas${lvl === 'seniunijos' ? ` <small>(${esc(bpMuni.properties.name)})</small>` : ''}</p><div id="bpDocs"></div>` : ''}</details>
     ${edited ? '<p class="note">Šios ribos geometrija pakeista tavo naršyklėje.</p>' : ''}
@@ -490,6 +502,10 @@ function adminCard(lvl, f, lngLat) {
       <a class="btn" href="https://lt.wikipedia.org/wiki/${encodeURIComponent(p.name.replace(/ /g, '_'))}" target="_blank" rel="noopener">Vikipedija</a>
     </div>
     <p class="prog" id="prog"></p>`);
+  if (lvl === 'savivaldybes' && window.Government) Government.load().then(() => {
+    const box = $('#govBox'); if (!box || cardFeature?.f !== f) return;
+    box.innerHTML = Government.councilHtml(p.name) + Government.budgetHtml(p.name, p.gyventojai);
+  });
   if (bpMuni && plans) {
     const pt = turf.pointOnFeature(bpMuni).geometry.coordinates;
     let filled = false; // užklausa siunčiama tik atidarius „Daugiau informacijos“
@@ -869,7 +885,11 @@ function bindUI() {
       }
     }
     const hit = pick(e.point);
-    if (!hit) { showCard(`<p class="eyebrow">Taškas</p><h3>Koordinatės</h3>${pointRows(e.lngLat)}`); setSel(null); cardFeature = null; return; }
+    if (!hit) {
+      const inLT = (data.savivaldybes?.features || []).some(f => turf.booleanPointInPolygon([e.lngLat.lng, e.lngLat.lat], f));
+      if (inLT && window.Government) { stateCard(e.lngLat); return; }
+      showCard(`<p class="eyebrow">Taškas</p><h3>Koordinatės</h3>${pointRows(e.lngLat)}`); setSel(null); cardFeature = null; return;
+    }
     const f = data[hit.source].features[hit.id];
     adminCard(hit.source, f, e.lngLat);
   });
