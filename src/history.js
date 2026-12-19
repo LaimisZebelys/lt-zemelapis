@@ -13,7 +13,8 @@ window.History = (map) => {
     { y: 1316, k: '1300', t: 'Gedimino valdymo pradžia', d: 'Gediminas tapo didžiuoju kunigaikščiu (apie 1316 m.) – prasidėjo Gediminaičių dinastija ir plėtra į rytus.' },
     { y: 1323, k: '1300', t: 'Vilnius – sostinė', d: 'Gedimino laiškuose Europos miestams pirmą kartą paminėtas Vilnius. Kviečiami amatininkai ir pirkliai.' },
     { y: 1345, k: 'g1341', t: 'Algirdas ir Kęstutis', d: 'Valdžią perėmė broliai: Algirdas valdė rytus ir plėtė LDK į Rusios žemes, Kęstutis gynė vakarus nuo kryžiuočių.' },
-    { y: 1362, k: 'g1377', t: 'Mėlynųjų Vandenų mūšis', d: 'Algirdas sumušė totorius – LDK prisijungė Kijevą ir Podolę. Valstybė tapo viena didžiausių Europoje.' },
+    { y: 1356, k: 'g1356', t: 'Algirdo plėtra į rytus', d: 'Algirdas prijungė Brianską ir Mogiliovo–Gomelio žemes; Lubartas valdė Voluinę. Kęstutis gynė vakarus.' },
+    { y: 1362, k: 'g1362', t: 'Mėlynųjų Vandenų mūšis', d: 'Algirdas sumušė totorius – LDK prisijungė Kijevą ir Podolę. Valstybė tapo viena didžiausių Europoje.' },
     { y: 1385, k: 'g1377', t: 'Krėvos sutartis', d: 'Jogaila tapo Lenkijos karaliumi – prasidėjo Lietuvos ir Lenkijos unija (bendras valdovas, dvi valstybės).' },
     { y: 1387, k: 'g1377', t: 'Lietuvos krikštas', d: 'Aukštaitija pakrikštyta (Žemaitija – 1413 m.). Vilnius gavo Magdeburgo teises.' },
     { y: 1392, k: 'g1430', t: 'Vytauto valdymas', d: 'Astravo sutartimi Vytautas tapo LDK valdovu. LDK siekė Juodąją jūrą.' },
@@ -115,11 +116,22 @@ window.History = (map) => {
     ['Prezidentas', 'Kazys Grinius', 1926, 1926], ['Prezidentas', 'Antanas Smetona', 1926, 1940],
     ['Aukščiausiosios Tarybos pirmininkas', 'Vytautas Landsbergis', 1990, 1992], ['Prezidentas', 'Algirdas Brazauskas', 1993, 1998], ['Prezidentas', 'Valdas Adamkus', 1998, 2003],
     ['Prezidentas', 'Rolandas Paksas', 2003, 2004], ['Prezidentas', 'Valdas Adamkus', 2004, 2009], ['Prezidentė', 'Dalia Grybauskaitė', 2009, 2019], ['Prezidentas', 'Gitanas Nausėda', 2019, 2100]];
+  // Vikipedijos straipsnių pavadinimai, kur skiriasi nuo vardo
+  const WT = { 'Jadvyga': 'Jadvyga Andegavietė', 'Liudvikas Vengras': 'Liudvikas I Didysis', 'Augustas II': 'Augustas II Stiprusis' };
+  const pcache = {};
+  function portrait(img) {
+    const t = img.dataset.w;
+    const set = u => { if (u) { img.src = u; img.hidden = false; } };
+    if (t in pcache) return set(pcache[t]);
+    fetch('https://lt.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(t.replace(/ /g, '_')))
+      .then(r => r.ok ? r.json() : null).then(j => { pcache[t] = j?.thumbnail?.source || null; set(pcache[t]); }).catch(() => {});
+  }
   const wiki = n => 'https://lt.wikipedia.org/wiki/' + encodeURIComponent(n.replace(/ /g, '_'));
   function rulersHtml(y) {
     const r = RULERS.filter(([, , a, b]) => a <= y && (y < b || (a === b && a === y)));
     if (!r.length) return '';
-    return `<p class="hp-sub">Valdovai</p>` + r.map(([t, n, a, b]) => `<div class="hp-ruler"><span>${esc(t)}</span><a href="${wiki(n)}" target="_blank" rel="noopener">${esc(n)}</a><small>${a}–${b >= 2100 ? 'dabar' : b}</small></div>`).join('') + '<p class="hint">Paspaudus vardą – Vikipedijos straipsnis su portretu.</p>';
+    setTimeout(() => $$('#histModern img[data-w]').forEach(portrait), 0);
+    return `<p class="hp-sub">Valdovai</p>` + r.map(([t, n, a, b]) => `<div class="hp-ruler">${b <= 1800 ? `<img data-w="${esc(WT[n] || n)}" alt="" hidden>` : ''}<div><span>${esc(t)}</span><a href="${wiki(WT[n] || n)}" target="_blank" rel="noopener">${esc(n)}</a></div><small>${a}–${b >= 2100 ? 'dabar' : b}</small></div>`).join('') + '<p class="hint">Portretai – tapyti, dažnai vėlesnių laikų dailininkų įsivaizdavimas (Vikipedija). Paspaudus vardą – straipsnis.</p>';
   }
   const TERMS = [[1995, 1997], [1997, 2000], [2000, 2002], [2003, 2007], [2007, 2011], [2011, 2015], [2015, 2019], [2019, 2023], [2023, 2027]];
   const SEIMAS = [[1990, 1992, 'Aukščiausioji Taryba – Atkuriamasis Seimas'], [1992, 1996], [1996, 2000], [2000, 2004], [2004, 2008], [2008, 2012], [2012, 2016], [2016, 2020], [2020, 2024], [2024, 2028]];
@@ -132,7 +144,7 @@ window.History = (map) => {
 
   async function ensure() {
     if (data) return;
-    [data, pois] = await Promise.all([fetch('data/istorija.json').then(r => r.json()), fetch('data/istorija-vietos.json').then(r => r.json()).catch(() => [])]);
+    [data, pois] = await Promise.all([fetch('data/istorija.json?v=' + (window.APP_V || '')).then(r => r.json()), fetch('data/istorija-vietos.json?v=' + (window.APP_V || '')).then(r => r.json()).catch(() => [])]);
     const fc = { type: 'FeatureCollection', features: [] };
     map.addSource('hist', { type: 'geojson', data: fc });
     map.addSource('hist-nb', { type: 'geojson', data: fc });

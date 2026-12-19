@@ -104,6 +104,8 @@ BY_W = ['Grodno', 'Brest', 'Minsk', 'City of Minsk']; BY_E = ['Vitebsk', 'Mogile
 RUTH = ['Volyn', 'Rivne', 'Zhytomyr', 'Kiev', 'Kiev City', 'Cherkasy', 'Vinnytsya']
 GDL = {
   'g1341': ['LTU'] + BY_W + ['Vitebsk', 'Podlachian', 'Volyn'],
+  'g1356': ['LTU'] + BY_W + BY_E + ['Podlachian', 'Volyn', 'Rivne', 'Bryansk'],
+  'g1362': ['LTU'] + BY_W + BY_E + ['Podlachian', 'Volyn', 'Rivne', 'Bryansk', 'Zhytomyr', 'Kiev', 'Kiev City', 'Chernihiv', 'Cherkasy'],
   'g1377': ['LTU'] + BY_W + BY_E + RUTH + ['Chernihiv', 'Bryansk', "Khmel'nyts'kyy", 'Podlachian'],
   'g1430': ['LTU'] + BY_W + BY_E + RUTH + ['Chernihiv', 'Bryansk', 'Smolensk', 'Sumy', 'Poltava', 'Kirovohrad', 'Mykolayiv', 'Odessa', 'Podlachian'],
   'g1492': ['LTU'] + BY_W + BY_E + RUTH + ['Chernihiv', 'Bryansk', 'Smolensk', 'Sumy', 'Poltava', 'Kirovohrad', 'Podlachian'],
@@ -118,6 +120,8 @@ PL_CORE = ['Greater Poland', 'Kuyavian-Pomeranian', 'Łódź', 'Masovian', 'Lubl
 RED = ["L'viv", "Ternopil'", "Ivano-Frankivs'k"]
 POL = {
   'g1341': PL_CORE,
+  'g1356': PL_CORE + RED,
+  'g1362': PL_CORE + RED,
   'g1377': PL_CORE + RED,
   'g1430': PL_CORE + RED + ["Khmel'nyts'kyy"],
   'g1492': PL_CORE + RED + ["Khmel'nyts'kyy", 'Pomeranian'],
@@ -128,7 +132,7 @@ POL = {
   'g1667': PL_CORE + RED + ["Khmel'nyts'kyy", 'Pomeranian', 'Podlachian'] + [r for r in RUTH if r != 'Kiev City'],
   'g1772': [r for r in PL_CORE if r != 'Subcarpathian'] + ["Khmel'nyts'kyy", 'Podlachian'] + [r for r in RUTH if r != 'Kiev City'],
   'g1793': ['Masovian', 'Lublin', 'Świętokrzyskie', 'Lesser Poland', 'Podlachian', 'Volyn']}
-NB_YEAR = {'g1341': '1300', 'g1377': '1400', 'g1430': '1400', 'g1492': '1492', 'g1503': '1500', 'g1522': '1530', 'g1569': '1600', 'g1618': '1650', 'g1667': '1700', 'g1772': '1783', 'g1793': '1783'}
+NB_YEAR = {'g1341': '1300', 'g1356': '1300', 'g1362': '1400', 'g1377': '1400', 'g1430': '1400', 'g1492': '1492', 'g1503': '1500', 'g1522': '1530', 'g1569': '1600', 'g1618': '1650', 'g1667': '1700', 'g1772': '1783', 'g1793': '1783'}
 for k in GDL:
     gdl = U(GDL[k]); pol = U(POL[k]).difference(gdl)
     nb = [f for f in out[NB_YEAR[k]] if not f['properties']['lt'] and f['properties']['n'] != 'Poland']
