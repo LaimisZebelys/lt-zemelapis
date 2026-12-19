@@ -97,7 +97,7 @@
       const defaults = () => ColorScale.defaults(Array.from(vals), 'seq', { pal: 'sunset', opacity: 0.92 });
       ctx = { vals: Array.from(vals), defaults, key: 'bld', settings: { ...defaults(), ...(store.get('bld') || {}) } };
       for (const r of meta.regions) {
-        const url = new URL(base + r.file, location.href).href;
+        const url = new URL(base + r.file, document.baseURI).href;
         files.set(r.id, new pmtiles.PMTiles(url));
         map.addSource('bld-' + r.id, { type: 'vector', url: 'pmtiles://' + url, attribution: 'Pastatai: GRPK (SSVA, CC BY 4.0); aukščiai: DBSM R2025 (JRC)' });
         map.addLayer({ id: 'bld-' + r.id, type: 'fill-extrusion', source: 'bld-' + r.id, 'source-layer': 'b', minzoom: 13, layout: { visibility: 'none' },

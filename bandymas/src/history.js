@@ -1,0 +1,283 @@
+// Istorinis režimas: Lietuvos ribos nuo XIII a. iki dabar, laikotarpių mygtukai ir metų slankiklis,
+// vidiniai vienetai (vaivadijos, gubernijos – užrašais), sostinės, pilys, mūšiai ir svarbūs įvykiai.
+// Ribos: data/istorija.json (scripts/istorija-ribos.py) – iki 1918 m. A. Ourednik historical-basemaps (GPL-3.0),
+// 1918–1940 m. – iš dabartinės sienos, CShapes 2.0 (GPL) ir seniūnijų (Klaipėdos kraštas). Vietos: data/istorija-vietos.json.
+window.History = (map) => {
+  // k – ribų rinkinys; w – kokių metų mūšiai ir įvykiai rodomi šiame kadre
+  // Kadrai – svarbiausi valstybės momentai (sienų pokyčiai, karai, unijos); k – ribų rinkinys (artimiausias turimas žemėlapis)
+  const EP = [
+    { y: 1236, k: 'g1263', t: 'Saulės mūšis', d: 'Žemaičiai ir žiemgaliai sumušė Kalavijuočių ordiną. Lietuvių žemės jungiasi į vieną valstybę. Ribos – XIII a. pabaigos (apytiksliai).' },
+    { y: 1253, k: 'g1263', t: 'Mindaugas – Lietuvos karalius', d: 'Mindaugas apsikrikštijo (1251) ir buvo karūnuotas – vienintelis Lietuvos karalius. Valstybė pripažinta Europoje.' },
+    { y: 1260, k: 'g1263', t: 'Durbės mūšis', d: 'Žemaičiai sutriuškino Livonijos ordiną. Netrukus kuršiai ir prūsai sukilo prieš ordinus.' },
+    { y: 1263, k: 'g1263', t: 'Mindaugo nužudymas', d: 'Mindaugas nužudytas, Lietuva grįžo prie pagonybės. Prasidėjo vidaus kovos, vėliau – Traidenio valdymas.' },
+    { y: 1316, k: 'g1316', t: 'Gedimino valdymo pradžia', d: 'Gediminas tapo didžiuoju kunigaikščiu (apie 1316 m.) – prasidėjo Gediminaičių dinastija ir plėtra į rytus.' },
+    { y: 1323, k: 'g1316', t: 'Vilnius – sostinė', d: 'Gedimino laiškuose Europos miestams pirmą kartą paminėtas Vilnius. Kviečiami amatininkai ir pirkliai.' },
+    { y: 1345, k: 'g1341', t: 'Algirdas ir Kęstutis', d: 'Valdžią perėmė broliai: Algirdas valdė rytus ir plėtė LDK į Rusios žemes, Kęstutis gynė vakarus nuo kryžiuočių.' },
+    { y: 1356, k: 'g1356', t: 'Algirdo plėtra į rytus', d: 'Algirdas prijungė Brianską ir Mogiliovo–Gomelio žemes; Lubartas valdė Voluinę. Kęstutis gynė vakarus.' },
+    { y: 1362, k: 'g1362', t: 'Mėlynųjų Vandenų mūšis', d: 'Algirdas sumušė totorius – LDK prisijungė Kijevą ir Podolę. Valstybė tapo viena didžiausių Europoje.' },
+    { y: 1385, k: 'g1377', t: 'Krėvos sutartis', d: 'Jogaila tapo Lenkijos karaliumi – prasidėjo Lietuvos ir Lenkijos unija (bendras valdovas, dvi valstybės).' },
+    { y: 1387, k: 'g1377', t: 'Lietuvos krikštas', d: 'Aukštaitija pakrikštyta (Žemaitija – 1413 m.). Vilnius gavo Magdeburgo teises.' },
+    { y: 1392, k: 'g1392', t: 'Vytauto valdymas', d: 'Astravo sutartimi Vytautas tapo LDK valdovu. LDK siekė Juodąją jūrą.' },
+    { y: 1410, k: 'g1392', t: 'Žalgirio mūšis', d: 'Lietuvos ir Lenkijos kariuomenė sumušė Kryžiuočių ordiną – baigėsi beveik 200 metų karai.' },
+    { y: 1422, k: 'g1392', t: 'Melno taika', d: 'Žemaitija galutinai liko Lietuvai. Nustatyta siena su Ordinu, išsilaikiusi beveik 500 metų (iki 1919 m.).' },
+    { y: 1430, k: 'g1430', t: 'Vytauto mirtis', d: 'Vytauto karūnacija neįvyko. LDK – didžiausio išplitimo metas; po jo – vidaus kovos.' },
+    { y: 1492, k: 'g1492', t: 'Karai su Maskva', d: 'Mirus Kazimierui, LDK valdovu tapo Aleksandras. Prasidėjo ilgi karai su Maskva dėl rytinių žemių.' },
+    { y: 1503, k: 'g1503', t: 'Rytinių žemių netektis', d: 'Po karo su Maskva LDK neteko maždaug trečdalio teritorijos (Černigovo, Severskio žemės).' },
+    { y: 1514, k: 'g1522', t: 'Oršos mūšis ir Smolensko netektis', d: 'LDK kariuomenė laimėjo prie Oršos, bet Smolenskas atiteko Maskvai.' },
+    { y: 1529, k: 'g1522', t: 'Pirmasis Lietuvos Statutas', d: 'Pirmasis bendras LDK įstatymų rinkinys. Antrasis – 1566 m., kartu su administracine reforma (vaivadijos, pavietai).' },
+    { y: 1569, k: 'g1569', t: 'Liublino unija – Abiejų Tautų Respublika', d: 'LDK ir Lenkija tapo bendra valstybe su bendru seimu ir valdovu. Prieš uniją Lenkijai atiteko Palenkė, Voluinė ir Kijevo žemės.' },
+    { y: 1579, k: 'g1569', t: 'Vilniaus universitetas', d: 'Įkurtas Vilniaus universitetas – seniausias Rytų Vidurio Europoje.' },
+    { y: 1588, k: 'g1569', t: 'Trečiasis Lietuvos Statutas', d: 'LDK teisės rinkinys, galiojęs iki 1840 m. Išlaikė LDK savarankiškumą ATR.' },
+    { y: 1618, k: 'g1618', t: 'Deulino paliaubos', d: 'Po karo su Maskva ATR susigrąžino Smolenską – valstybė pasiekė didžiausią plotą.' },
+    { y: 1655, k: 'g1618', t: '„Tvanas“', d: 'Maskva užėmė ir nusiaubė Vilnių, Švedija – Lenkiją. Karas ir maras sunaikino didelę gyventojų dalį.' },
+    { y: 1667, k: 'g1667', t: 'Andrusovo paliaubos', d: 'ATR galutinai prarado Smolenską ir kairiakrantę Ukrainą.' },
+    { y: 1700, k: 'g1667', t: 'Šiaurės karas', d: '1700–1721 m. per Lietuvą žygiavo Švedijos ir Rusijos kariuomenės; po karo – maro epidemija (1709–1711).' },
+    { y: 1772, k: 'g1772', t: 'Pirmasis padalijimas', d: 'Rusija, Prūsija ir Austrija atplėšė dalį ATR žemių (LDK neteko Polocko, Vitebsko ir Mstislavlio žemių dalies).' },
+    { y: 1791, k: 'g1772', t: 'Gegužės 3-iosios konstitucija', d: 'Pirmoji Europoje rašytinė konstitucija; tų pačių metų spalį – Abiejų Tautų tarpusavio įžadas.' },
+    { y: 1377, k: 'g1377', t: 'Jogaila – didysis kunigaikštis', d: 'Mirus Algirdui, valdžią paveldėjo Jogaila. 1381–1382 m. – kova su Kęstučiu, Kęstutis nužudytas Krėvos pilyje.' },
+    { y: 1440, k: 'g1430', t: 'Kazimieras Jogailaitis', d: 'LDK didysis kunigaikštis (nuo 1440), nuo 1447 m. ir Lenkijos karalius. Valdė daugiau kaip 50 metų.' },
+    { y: 1506, k: 'g1503', t: 'Žygimantas Senasis', d: 'LDK didysis kunigaikštis ir Lenkijos karalius. Renesanso epocha, karai su Maskva.' },
+    { y: 1548, k: 'g1522', t: 'Žygimantas Augustas', d: 'Paskutinis Jogailaitis. Valakų reforma (1557). Jo laikais sudaryta Liublino unija.' },
+    { y: 1576, k: 'g1569', t: 'Steponas Batoras', d: 'Išrinktas ATR valdovu. Laimėjo karą su Maskva dėl Livonijos; 1579 m. suteikė teises Vilniaus universitetui.' },
+    { y: 1587, k: 'g1569', t: 'Vazų dinastija', d: 'Valdovu išrinktas Zigmantas Vaza (1587–1632). Karai su Švedija ir Maskva.' },
+    { y: 1648, k: 'g1618', t: 'Jonas Kazimieras', d: 'Valdymo pradžioje – Chmelnyckio sukilimas Ukrainoje, vėliau – „Tvanas“.' },
+    { y: 1674, k: 'g1667', t: 'Jonas Sobieskis', d: 'ATR valdovas, 1683 m. sumušęs turkus prie Vienos.' },
+    { y: 1697, k: 'g1667', t: 'Saksų Vetinai', d: 'Valdovu išrinktas Saksonijos kurfiurstas Augustas II. Netrukus – Šiaurės karas.' },
+    { y: 1764, k: 'g1667', t: 'Stanislovas Augustas Poniatovskis', d: 'Paskutinis ATR valdovas. Edukacinė komisija (1773), reformos, bet ir trys padalijimai.' },
+    { y: 1793, k: 'g1793', t: 'Antrasis padalijimas', d: 'Rusija ir Prūsija atplėšė didžiules ATR teritorijas. 1794 m. – Kosciuškos sukilimas.' },
+    { y: 1795, k: '1800', t: 'Trečiasis padalijimas', d: 'ATR išnyko. Didžioji Lietuvos dalis atiteko Rusijos imperijai, Užnemunė – Prūsijai. Punktyru – dabartinė siena.', none: true },
+    { y: 1812, k: '1815', t: 'Napoleono žygis', d: 'Napoleono kariuomenė per Lietuvą žygiavo į Maskvą; Vilniuje sudaryta laikinoji vyriausybė. Užnemunė – Lenkijos Karalystėje (nuo 1815).', none: true },
+    { y: 1831, k: '1815', t: '1831 m. sukilimas', d: 'Sukilimas prieš Rusijos imperiją. Po jo uždarytas Vilniaus universitetas (1832), 1840 m. panaikintas Lietuvos Statutas.', none: true },
+    { y: 1843, k: '1880', t: 'Kauno gubernija', d: 'Iš Vilniaus gubernijos išskirta Kauno gubernija – lietuviškiausia imperijos dalis.', none: true },
+    { y: 1863, k: '1880', t: '1863 m. sukilimas', d: 'Sukilimas numalšintas; prasidėjo rusinimas ir 1864 m. spaudos lotyniškais rašmenimis draudimas.', none: true },
+    { y: 1883, k: '1880', t: '„Aušra“ ir knygnešiai', d: 'Pirmasis lietuviškas laikraštis „Aušra“ leidžiamas Mažojoje Lietuvoje; knygnešiai gabena spaudą per sieną.', none: true },
+    { y: 1904, k: '1900', t: 'Spaudos draudimo panaikinimas', d: 'Po 40 metų vėl leista lietuviška spauda lotyniškais rašmenimis.', none: true },
+    { y: 1905, k: '1914', t: 'Didysis Vilniaus Seimas', d: 'Pirmasis lietuvių tautinis suvažiavimas pareikalavo autonomijos.', none: true },
+    { y: 1915, k: '1914', t: 'Vokietijos okupacija', d: 'Per Pirmąjį pasaulinį karą Lietuvą užėmė Vokietija (Ober Ost).', none: true },
+    { y: 1918, k: '1918', t: 'Atkurta Lietuvos valstybė', d: '1918 m. vasario 16 d. paskelbta nepriklausomybė. Ribos – pagal 1920 m. liepos 12 d. Maskvos taikos sutartį (su Vilniumi, Gardinu ir Lyda).' },
+    { y: 1920, k: '1920', t: 'Lietuva be Vilniaus krašto', d: '1920 m. spalį Lenkija užėmė Vilniaus kraštą. Sostinė – Kaunas (laikinoji). Klaipėdos kraštas – Antantės valdomas.' },
+    { y: 1923, k: '1923', t: 'Tarpukario Lietuva', d: '1923 m. sausį prijungtas Klaipėdos kraštas. Vilniaus kraštas – Lenkijos užimtas. 1926 m. – perversmas, A. Smetonos valdymas.' },
+    { y: 1939, k: '1939b', t: 'Klaipėda prarasta, Vilnius grąžintas', d: '1939 m. kovą Vokietija užėmė Klaipėdos kraštą, spalį grąžinta dalis Vilniaus krašto su Vilniumi. Ribos apytikslės.' },
+    { y: 1940, k: '1940', t: 'Sovietų okupacija', d: '1940 m. birželio 15 d. SSRS okupavo Lietuvą; 1941 m. birželį – pirmieji masiniai trėmimai.', occ: true },
+    { y: 1941, k: '1940', t: 'Nacių okupacija', d: 'Birželio sukilimas; 1941–1944 m. nacių okupacija, Holokaustas – nužudyta dauguma Lietuvos žydų.', occ: true },
+    { y: 1944, k: 'now', t: 'Sovietų reokupacija', d: 'Vėl sovietų okupacija. Partizaninis karas (1944–1953), masiniai trėmimai į Sibirą. Klaipėdos kraštas grąžintas Lietuvos TSR.', occ: true },
+    { y: 1953, k: 'now', t: 'Lietuvos TSR', d: 'Partizaninis pasipriešinimas numalšintas. Sovietinė pramonė, kolūkiai, miestų augimas.', occ: true },
+    { y: 1988, k: 'now', t: 'Sąjūdis', d: 'Įkurtas Lietuvos Persitvarkymo Sąjūdis. 1989 m. rugpjūčio 23 d. – Baltijos kelias.', occ: true },
+    { y: 1990, k: 'now', t: 'Atkurta nepriklausomybė', d: '1990 m. kovo 11 d. atkurta nepriklausoma Lietuvos valstybė. 1991 m. sausio 13 d. – sovietų agresija, rugsėjį – pripažinimas.' },
+    { y: 1993, k: 'now', t: 'Sovietų kariuomenė išvesta', d: '1993 m. rugpjūčio 31 d. išvesta Rusijos kariuomenė. Įvestas litas.' },
+    { y: 2004, k: 'now', t: 'Lietuva – NATO ir ES narė', d: '2004 m. kovą – NATO, gegužės 1 d. – Europos Sąjunga.' },
+    { y: 2015, k: 'now', t: 'Euras', d: 'Lietuva įsivedė eurą. Merai pirmą kartą renkami tiesiogiai.' }];
+  EP.sort((a, b) => a.y - b.y);
+  const ERAS = [
+    { n: 'Senoji Lietuva', from: 1236, to: 1795 },
+    { n: 'Imperijų laikai', from: 1795, to: 1918 },
+    { n: 'Tarpukaris', from: 1918, to: 1940, yearly: true },
+    { n: 'Okupacija', from: 1940, to: 1990, yearly: true },
+    { n: 'Nepriklausoma Lietuva', from: 1990, to: 2026, yearly: true }];
+  ERAS.forEach(e => { if (!e.yearly) e.keys = EP.map((x, i) => i).filter(i => EP[i].y >= e.from && EP[i].y < e.to); });
+  EP.forEach((e, i) => { e.w = [e.y, i + 1 < EP.length ? EP[i + 1].y : 2100]; });
+  const NAMES = { 'Teutonic Knights': 'Vokiečių ordinas', 'Poland': 'Lenkija', 'Novgorod': 'Naugardas', 'Holy Roman Empire': 'Šventoji Romos imperija', 'Sweden': 'Švedija',
+    'Denmark': 'Danija', 'Kalmar Union': 'Kalmaro unija', 'Grand Duchy of Moscow': 'Maskvos kunigaikštystė', 'Tsardom of Muscovy': 'Maskvos carystė', 'Prussia': 'Prūsija',
+    'Russian Empire': 'Rusijos imperija', 'German Empire': 'Vokietijos imperija', 'Germany': 'Vokietija', 'East Prussia': 'Rytų Prūsija', 'Latvia': 'Latvija', 'Estonia': 'Estija',
+    'USSR': 'SSRS', 'White Russia': 'Baltarusija', 'Ukraine': 'Ukraina', 'Austrian Empire': 'Austrija', 'Danzig': 'Dancigas', 'Pskov': 'Pskovas', 'Blue Horde': 'Aukso Orda',
+    'Golden Horde': 'Aukso Orda', 'Lithuania': 'Lietuva', 'Poland-Lithuania': 'Lenkija ir Lietuva', 'Polish–Lithuanian Commonwealth': 'Abiejų Tautų Respublika', 'Denmark-Norway': 'Danija-Norvegija',
+    'Sweden–Norway': 'Švedija-Norvegija', 'Novgorod-Seversky': 'Naugardas Severskis', 'Ryazan': 'Riazanė', 'Ottoman Empire': 'Osmanų imperija', 'Crimean Khanate': 'Krymo chanatas',
+    'Hungary': 'Vengrija', 'Moldavia': 'Moldavija', 'Livonian Order': 'Livonijos ordinas', 'Courland': 'Kuršas' };
+  // vidiniai vienetai (užrašai apytikslėse vietose; LDK vaivadijų ribų atvirų duomenų nėra)
+  const UNITS = {
+    '1236': [['Žemaitija', 22.6, 55.7], ['Aukštaitija', 25.0, 55.3], ['Juodoji Rusia', 25.3, 53.5], ['Jotva', 23.2, 54.0]],
+    '1362': [['Žemaitija', 22.5, 55.6], ['Vilniaus kunigaikštystė', 25.6, 54.8], ['Trakų kunigaikštystė', 23.9, 54.3], ['Kijevo kunigaikštystė', 30.5, 50.4], ['Podolė', 27.5, 48.9], ['Voluinė', 25.3, 50.8]],
+    '1400': [['Žemaitija (kryžiuočių iki 1411)', 22.5, 55.6], ['Vilniaus kunigaikštystė', 25.6, 54.8], ['Trakų kunigaikštystė', 23.9, 54.3], ['Kijevo kunigaikštystė', 30.5, 50.4], ['Smolenskas', 32.0, 54.8], ['Voluinė', 25.3, 50.8], ['Podolė', 27.5, 48.9]],
+    '1492': [['Žemaitijos seniūnija', 22.5, 55.6], ['Vilniaus vaivadija', 26.0, 54.9], ['Trakų vaivadija', 23.9, 54.3], ['Kijevo vaivadija', 30.5, 50.4], ['Polocko žemė', 28.6, 55.6], ['Vitebsko žemė', 30.2, 55.0], ['Smolensko žemė', 32.0, 54.8], ['Voluinė', 25.3, 50.8], ['Palenkė', 22.9, 52.7]],
+    '1566': [['Žemaitijos seniūnija', 22.5, 55.6], ['Vilniaus vaivadija', 26.3, 54.9], ['Trakų vaivadija', 23.9, 54.3], ['Naugarduko vaivadija', 25.8, 53.3], ['Brastos vaivadija', 25.0, 52.2], ['Minsko vaivadija', 27.8, 53.6], ['Polocko vaivadija', 28.6, 55.6], ['Vitebsko vaivadija', 30.2, 55.0], ['Mstislavlio vaivadija', 31.4, 53.9], ['Kijevo vaivadija', 30.5, 50.4], ['Palenkės vaivadija', 22.9, 52.7]],
+    '1600': [['Žemaitijos seniūnija', 22.5, 55.6], ['Vilniaus vaivadija', 26.3, 54.9], ['Trakų vaivadija', 23.9, 54.3], ['Naugarduko vaivadija', 25.8, 53.3], ['Brastos vaivadija', 25.0, 52.2], ['Minsko vaivadija', 27.8, 53.6], ['Polocko vaivadija', 28.6, 55.6], ['Vitebsko vaivadija', 30.2, 55.0], ['Mstislavlio vaivadija', 31.4, 53.9], ['Smolensko vaivadija', 32.3, 54.8], ['Lenkijos Karalystė', 19.5, 51.8]],
+    '1700': [['Žemaitijos seniūnija', 22.5, 55.6], ['Vilniaus vaivadija', 26.3, 54.9], ['Trakų vaivadija', 23.9, 54.3], ['Naugarduko vaivadija', 25.8, 53.3], ['Brastos vaivadija', 25.0, 52.2], ['Minsko vaivadija', 27.8, 53.6], ['Polocko vaivadija', 28.6, 55.6], ['Vitebsko vaivadija', 30.2, 55.0], ['Mstislavlio vaivadija', 31.4, 53.9], ['Lenkijos Karalystė', 19.5, 51.8]],
+    '1772': [['Žemaitijos seniūnija', 22.5, 55.6], ['Vilniaus vaivadija', 26.3, 54.9], ['Trakų vaivadija', 23.9, 54.3], ['Naugarduko vaivadija', 25.8, 53.3], ['Brastos vaivadija', 25.0, 52.2], ['Minsko vaivadija', 27.8, 53.6], ['Lenkijos Karalystė', 19.5, 51.8]],
+    '1795': [['Vilniaus gubernija', 25.9, 54.6], ['Gardino gubernija', 24.6, 53.2], ['Užnemunė (Lenkijos Karalystė)', 23.1, 54.4], ['Klaipėdos kraštas (Prūsija)', 21.4, 55.4]],
+    '1843': [['Kauno gubernija', 23.9, 55.5], ['Vilniaus gubernija', 25.9, 54.6], ['Suvalkų gubernija', 23.1, 54.4], ['Klaipėdos kraštas (Vokietija)', 21.4, 55.4]] };
+  const POI_ICON = { cap: '★', castle: '♜', battle: '⚔', event: '●' };
+  const POI_NAME = { cap: 'Sostinė', castle: 'Pilis', battle: 'Mūšis', event: 'Įvykis' };
+  // Valdovai (LDK, Lenkija iki 1569, ATR, Rusijos imperija, Lietuvos valstybės vadovai); portretai – Vikipedijoje
+  const RULERS = [
+    ['LDK', 'Mindaugas', 1236, 1263], ['LDK', 'Treniota', 1263, 1264], ['LDK', 'Vaišvilkas', 1264, 1267], ['LDK', 'Švarnas', 1267, 1269], ['LDK', 'Traidenis', 1269, 1282],
+    ['LDK', 'Butigeidis', 1285, 1290], ['LDK', 'Butvydas', 1290, 1295], ['LDK', 'Vytenis', 1295, 1316], ['LDK', 'Gediminas', 1316, 1341], ['LDK', 'Jaunutis', 1341, 1345],
+    ['LDK', 'Algirdas', 1345, 1377], ['LDK', 'Jogaila', 1377, 1381], ['LDK', 'Kęstutis', 1381, 1382], ['LDK', 'Jogaila', 1382, 1392], ['LDK', 'Vytautas', 1392, 1430],
+    ['LDK', 'Švitrigaila', 1430, 1432], ['LDK', 'Žygimantas Kęstutaitis', 1432, 1440], ['LDK', 'Kazimieras Jogailaitis', 1440, 1492], ['LDK', 'Aleksandras Jogailaitis', 1492, 1506],
+    ['LDK', 'Žygimantas Senasis', 1506, 1548], ['LDK', 'Žygimantas Augustas', 1548, 1569],
+    ['Lenkija', 'Vladislovas Lokietkas', 1320, 1333], ['Lenkija', 'Kazimieras Didysis', 1333, 1370], ['Lenkija', 'Liudvikas Vengras', 1370, 1382], ['Lenkija', 'Jadvyga', 1384, 1386],
+    ['Lenkija', 'Jogaila', 1386, 1434], ['Lenkija', 'Vladislovas Varnietis', 1434, 1444], ['Lenkija', 'Kazimieras Jogailaitis', 1447, 1492], ['Lenkija', 'Jonas Albrechtas', 1492, 1501],
+    ['Lenkija', 'Aleksandras Jogailaitis', 1501, 1506], ['Lenkija', 'Žygimantas Senasis', 1506, 1548], ['Lenkija', 'Žygimantas Augustas', 1548, 1569],
+    ['ATR', 'Žygimantas Augustas', 1569, 1572], ['ATR', 'Henrikas Valua', 1573, 1574], ['ATR', 'Steponas Batoras', 1576, 1586], ['ATR', 'Zigmantas Vaza', 1587, 1632],
+    ['ATR', 'Vladislovas Vaza', 1632, 1648], ['ATR', 'Jonas Kazimieras Vaza', 1648, 1668], ['ATR', 'Mykolas Kaributas Višnioveckis', 1669, 1673], ['ATR', 'Jonas Sobieskis', 1674, 1696],
+    ['ATR', 'Augustas II', 1697, 1706], ['ATR', 'Stanislovas Leščinskis', 1706, 1709], ['ATR', 'Augustas II', 1709, 1733], ['ATR', 'Augustas III', 1733, 1763], ['ATR', 'Stanislovas Augustas Poniatovskis', 1764, 1795],
+    ['Rusijos imperatorius', 'Kotryna II', 1795, 1796], ['Rusijos imperatorius', 'Paulius I', 1796, 1801], ['Rusijos imperatorius', 'Aleksandras I', 1801, 1825],
+    ['Rusijos imperatorius', 'Nikolajus I', 1825, 1855], ['Rusijos imperatorius', 'Aleksandras II', 1855, 1881], ['Rusijos imperatorius', 'Aleksandras III', 1881, 1894], ['Rusijos imperatorius', 'Nikolajus II', 1894, 1918],
+    ['Lietuvos Tarybos pirmininkas', 'Antanas Smetona', 1918, 1919], ['Prezidentas', 'Antanas Smetona', 1919, 1920], ['Prezidentas', 'Aleksandras Stulginskis', 1920, 1926],
+    ['Prezidentas', 'Kazys Grinius', 1926, 1926], ['Prezidentas', 'Antanas Smetona', 1926, 1940],
+    ['Aukščiausiosios Tarybos pirmininkas', 'Vytautas Landsbergis', 1990, 1992], ['Prezidentas', 'Algirdas Brazauskas', 1993, 1998], ['Prezidentas', 'Valdas Adamkus', 1998, 2003],
+    ['Prezidentas', 'Rolandas Paksas', 2003, 2004], ['Prezidentas', 'Valdas Adamkus', 2004, 2009], ['Prezidentė', 'Dalia Grybauskaitė', 2009, 2019], ['Prezidentas', 'Gitanas Nausėda', 2019, 2100]];
+  // Vikipedijos straipsnių pavadinimai, kur skiriasi nuo vardo
+  const WT = { 'Jadvyga': 'Jadvyga Andegavietė', 'Liudvikas Vengras': 'Liudvikas I Didysis', 'Augustas II': 'Augustas II Stiprusis' };
+  const pcache = {};
+  function portrait(img) {
+    const t = img.dataset.w;
+    const set = u => { if (u) { img.src = u; img.hidden = false; } };
+    if (t in pcache) return set(pcache[t]);
+    fetch('https://lt.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(t.replace(/ /g, '_')))
+      .then(r => r.ok ? r.json() : null).then(j => { pcache[t] = j?.thumbnail?.source || null; set(pcache[t]); }).catch(() => {});
+  }
+  const wiki = n => 'https://lt.wikipedia.org/wiki/' + encodeURIComponent(n.replace(/ /g, '_'));
+  function rulersHtml(y) {
+    const r = RULERS.filter(([, , a, b]) => a <= y && (y < b || (a === b && a === y)));
+    if (!r.length) return '';
+    setTimeout(() => $$('#histModern img[data-w]').forEach(portrait), 0);
+    return `<p class="hp-sub">Valdovai</p>` + r.map(([t, n, a, b]) => `<div class="hp-ruler">${b <= 1800 ? `<img data-w="${esc(WT[n] || n)}" alt="" hidden>` : ''}<div><span>${esc(t)}</span><a href="${wiki(WT[n] || n)}" target="_blank" rel="noopener">${esc(n)}</a></div><small>${a}–${b >= 2100 ? 'dabar' : b}</small></div>`).join('') + '<p class="hint">Portretai – tapyti, dažnai vėlesnių laikų dailininkų įsivaizdavimas (Vikipedija). Paspaudus vardą – straipsnis.</p>';
+  }
+  const TERMS = [[1995, 1997], [1997, 2000], [2000, 2002], [2003, 2007], [2007, 2011], [2011, 2015], [2015, 2019], [2019, 2023], [2023, 2027]];
+  const SEIMAS = [[1990, 1992, 'Aukščiausioji Taryba – Atkuriamasis Seimas'], [1992, 1996], [1996, 2000], [2000, 2004], [2004, 2008], [2008, 2012], [2012, 2016], [2016, 2020], [2020, 2024], [2024, 2028]];
+
+  let data = null, pois = [], on = false, idx = EP.length - 1, era = 4, year = 2026, markers = [];
+  window.__histMarkers = () => markers;
+  const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const showNb = () => $('#histNb')?.checked, showPoi = () => $('#histPoi')?.checked !== false;
+
+  async function ensure() {
+    if (data) return;
+    [data, pois] = await Promise.all([fetch('data/istorija.json?v=' + (window.APP_V || ''), { cache: 'no-cache' }).then(r => r.json()), fetch('data/istorija-vietos.json?v=' + (window.APP_V || ''), { cache: 'no-cache' }).then(r => r.json()).catch(() => [])]);
+    const fc = { type: 'FeatureCollection', features: [] };
+    map.addSource('hist', { type: 'geojson', data: fc });
+    map.addSource('hist-nb', { type: 'geojson', data: fc });
+    map.addSource('hist-occ', { type: 'geojson', data: fc });
+    map.addLayer({ id: 'hist-nb-fill', type: 'fill', source: 'hist-nb', filter: ['!', ['has', 'edge']], paint: { 'fill-color': '#8a8f99', 'fill-opacity': 0.07 } });
+    map.addLayer({ id: 'hist-nb-case', type: 'line', source: 'hist-nb', filter: ['has', 'edge'], paint: { 'line-color': '#ffffff', 'line-width': 3.5, 'line-opacity': 0.6 } });
+    map.addLayer({ id: 'hist-nb-line', type: 'line', source: 'hist-nb', filter: ['has', 'edge'], paint: { 'line-color': '#3d4252', 'line-width': 1.4 } });
+    map.addLayer({ id: 'hist-case', type: 'line', source: 'hist', paint: { 'line-color': '#ffffff', 'line-width': 5, 'line-opacity': 0.55 } });
+    map.addLayer({ id: 'hist-fill', type: 'fill', source: 'hist', paint: { 'fill-color': ['case', ['==', ['get', 'lt'], 2], '#b5524f', '#f2b705'], 'fill-opacity': ['case', ['==', ['get', 'lt'], 2], 0.18, 0.3] } });
+    map.addLayer({ id: 'hist-line', type: 'line', source: 'hist', paint: { 'line-color': ['case', ['==', ['get', 'lt'], 2], '#8e3431', '#b8860b'], 'line-width': ['case', ['==', ['get', 'lt'], 2], 2, 2.6] } });
+    map.addSource('hist-units', { type: 'geojson', data: fc });
+    map.addLayer({ id: 'hist-units-case', type: 'line', source: 'hist-units', paint: { 'line-color': '#fffbe8', 'line-width': 4, 'line-opacity': 0.75 } });
+    map.addLayer({ id: 'hist-units-line', type: 'line', source: 'hist-units', paint: { 'line-color': '#6b3f00', 'line-width': 1.8, 'line-dasharray': [3, 2] } });
+    map.addLayer({ id: 'hist-occ-fill', type: 'fill', source: 'hist-occ', paint: { 'fill-color': '#c1121f', 'fill-opacity': 0.08 } });
+    map.addLayer({ id: 'hist-occ-line', type: 'line', source: 'hist-occ', paint: { 'line-color': '#c1121f', 'line-width': 1.6, 'line-dasharray': [2, 1.5] } });
+  }
+  const setData = (id, feats) => map.getSource(id)?.setData({ type: 'FeatureCollection', features: feats });
+  const label = () => ERAS[era].yearly ? (year === 2026 ? 'Dabar' : year + ' m.') : EP[idx].y + ' m.';
+  function addMarker(html, ll, cls, popup) {
+    const el = document.createElement('div'); el.className = cls; el.innerHTML = html;
+    const m = new maplibregl.Marker({ element: el }).setLngLat(ll);
+    if (popup) m.setPopup(new maplibregl.Popup({ offset: 10, maxWidth: '280px' }).setHTML(popup));
+    markers.push(m.addTo(map));
+  }
+  function draw() {
+    const e = EP[idx];
+    $('#histYear').textContent = label(); $('#histTitle').textContent = e.t; $('#histDesc').textContent = e.d;
+    markers.forEach(m => m.remove()); markers = [];
+    if (!on) return;
+    const feats = e.k === 'now' ? [] : (data[e.k] || []);
+    setData('hist', feats.filter(f => f.properties.lt));
+    setData('hist-nb', showNb() ? feats.filter(f => !f.properties.lt) : []);
+    // okupuoti / atskirti kraštai tarpukariu
+    const occ = [];
+    if (['1920', '1923'].includes(e.k)) occ.push({ ...data._vilnius_reg[0], properties: { n: 'Lenkijos okupuotas Vilniaus kraštas (pripažintas Lietuvai 1920 m. Maskvos sutartimi)' } });
+    if (['1920', '1939b', '1940'].includes(e.k)) occ.push({ ...data._memel[0], properties: { n: e.k === '1920' ? 'Klaipėdos kraštas – Antantės valdomas' : 'Klaipėdos kraštas – Vokietijos užimtas (1939–1945)' } });
+    setData('hist-occ', occ);
+    // istoriniais metais dabartinės ribos netrukdo: administracinės ribos paslepiamos, dabartinė siena – plona pilka punktyrinė
+    const past = e.k !== 'now';
+    for (const l of ['seniunijos', 'savivaldybes', 'apskritys']) for (const s of ['-line', '-fill']) if (past && map.getLayer(l + s)) map.setLayoutProperty(l + s, 'visibility', 'none');
+    if (!past) window.syncAdminVisibility?.();
+    if (map.getLayer('valstybe-line')) {
+      map.setLayoutProperty('valstybe-line', 'visibility', past || $('#lyr-valstybe').checked ? 'visible' : 'none');
+      map.setPaintProperty('valstybe-line', 'line-dasharray', past ? [2, 3] : [1, 0]);
+      map.setPaintProperty('valstybe-line', 'line-opacity', past ? 0.55 : 0.95);
+      map.setPaintProperty('valstybe-line', 'line-width', past ? 1.2 : ['interpolate', ['linear'], ['zoom'], 6, 2.6, 12, 5]);
+      if (past) map.setPaintProperty('valstybe-line', 'line-color', '#4a4a4a'); else window.themeLines?.(window.currentBase?.());
+    }
+    // valstybių pavadinimai
+    for (const f of feats) {
+      if (f.properties.edge || (!f.properties.lt && (!showNb() || turf.area(f) < 4e10))) continue;
+      const n = f.properties.n === 'LDK' ? (e.y < 1251 ? 'Lietuva' : e.y < 1263 ? 'Lietuvos karalystė' : e.y >= 1569 ? 'LDK (Abiejų Tautų Respublikoje)' : 'Lietuvos Didžioji Kunigaikštystė') : f.properties.n === 'Lenkijos Karalystė' ? (e.y < 1320 ? 'Lenkijos kunigaikštystės (susiskaldžiusi Lenkija)' : e.y >= 1569 ? 'Lenkijos Karūna (ATR)' : 'Lenkijos Karalystė') : f.properties.n === 'Poland-Lithuania' && e.y >= 1569 ? 'Abiejų Tautų Respublika' : f.properties.n === 'Poland-Lithuania' && e.y >= 1385 ? 'Lietuva ir Lenkija (unija)' : (NAMES[f.properties.n] || f.properties.n);
+      const c = turf.pointOnFeature(f).geometry.coordinates;
+      addMarker(esc(n), c, 'hist-label' + (f.properties.lt === 1 ? ' lt' : f.properties.lt === 2 ? ' pl' : ''));
+    }
+    for (const f of occ) addMarker(esc(f.properties.n), turf.pointOnFeature(f).geometry.coordinates, 'hist-label occ');
+    // vidiniai vienetai
+    const uOn = $('#histUnits')?.checked !== false;
+    const unitF = !uOn ? [] : (e.y >= 1795 && e.y < 1918) ? (e.y >= 1867 ? data._gub1867 : e.y >= 1843 ? data._gub1843 : data._gub1795) || [] : (data['u_' + e.k] || []);
+    const gub = unitF.length > 0;
+    setData('hist-units', unitF);
+    if (gub) for (const f of unitF) addMarker(esc(f.properties.n === 'Užnemunė' ? (e.y < 1807 ? 'Užnemunė (Prūsija)' : e.y < 1815 ? 'Užnemunė (Varšuvos kunigaikštystė)' : 'Užnemunė (Lenkijos Karalystė)') : f.properties.n), turf.pointOnFeature(f).geometry.coordinates, 'hist-label unit');
+    const uk = Object.keys(UNITS).map(Number).filter(k => k <= e.y).pop();
+    if ($('#histUnits')?.checked !== false && e.y < 1918 && !gub) for (const [n, lon, lat] of UNITS[uk] || []) addMarker(esc(n), [lon, lat], 'hist-label unit');
+    // sostinės, pilys, mūšiai, įvykiai
+    if (showPoi()) {
+      const y = ERAS[era].yearly ? year : null;
+      for (const p of pois) {
+        const once = p.from === p.to;
+        const vis = y != null ? (once ? (p.from <= y && p.from >= y - 2) : (p.from <= y && p.to >= y))
+                              : (once ? (p.from >= e.w[0] && p.from < e.w[1]) : (p.from < e.w[1] && p.to >= e.w[0]));
+        if (!vis) continue;
+        const yrs = once ? `${p.from} m.` : `${p.from}–${p.to >= 2100 ? 'dabar' : p.to} m.`;
+        addMarker(POI_ICON[p.t], p.ll, 'hist-poi ' + p.t, `<p class="eyebrow">${POI_NAME[p.t]} · ${yrs}</p><h4>${esc(p.n)}</h4><p>${esc(p.d)}</p>`);
+      }
+    }
+    $('#histPanel').hidden = false; document.body.classList.add('hist-on');
+    $('#histEraName').innerHTML = esc(ERAS[era].n) + (e.occ && (!ERAS[era].yearly || year < 1990) ? ' <small>okupacija</small>' : '');
+    // šio laikotarpio mūšiai ir įvykiai – sąrašas, paspaudus – parodo vietoje
+    const ev = pois.filter(p => (p.t === 'battle' || p.t === 'event') && (ERAS[era].yearly ? (p.from <= year && p.to >= year - 2 && p.from >= year - 2) || (p.from !== p.to && p.from <= year && p.to >= year) : (p.from >= e.w[0] && p.from < e.w[1])));
+    $('#histEvents').innerHTML = ev.length ? `<p class="hp-sub">Šiuo laikotarpiu</p>` + ev.map((p, i) => `<button class="hp-ev" data-i="${pois.indexOf(p)}"><span>${POI_ICON[p.t]}</span>${esc(p.n)} <small>${p.from}${p.to !== p.from ? '–' + p.to : ''}</small></button>`).join('') : '';
+    $$('#histEvents .hp-ev').forEach(b => b.onclick = () => { const p = pois[+b.dataset.i]; map.flyTo({ center: p.ll, zoom: Math.max(map.getZoom(), 6) }); const m = markers.find(m => m._lngLat.lng === p.ll[0] && m._lngLat.lat === p.ll[1] && m.getPopup()); if (m && !m.getPopup().isOpen()) m.togglePopup(); });
+  }
+  async function toggle(v) {
+    on = v; if (on) await ensure();
+    for (const l of ['hist-units-case', 'hist-units-line', 'hist-case', 'hist-fill', 'hist-line', 'hist-nb-fill', 'hist-nb-case', 'hist-nb-line', 'hist-occ-line', 'hist-occ-fill']) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none');
+    if (!on) {
+      $('#histPanel').hidden = true; document.body.classList.remove('hist-on');
+      if (map.getLayer('valstybe-line')) { map.setPaintProperty('valstybe-line', 'line-dasharray', [1, 0]); map.setPaintProperty('valstybe-line', 'line-opacity', 0.95); map.setPaintProperty('valstybe-line', 'line-width', ['interpolate', ['linear'], ['zoom'], 6, 2.6, 12, 5]); window.themeLines?.(window.currentBase?.()); }
+      window.syncAdminVisibility?.();
+    }
+    draw(); fit();
+  }
+  function fit() {
+    if (!on) return;
+    const k = EP[idx].k;
+    if (k.startsWith('g')) map.easeTo({ zoom: Math.min(map.getZoom(), 4.4), center: [27, 52] });
+    else if (['1918', '1279', '1300', '1800', '1815', '1880', '1900', '1914'].includes(k)) map.easeTo({ zoom: 5.8, center: [24.5, 54.6] });
+    else map.easeTo({ zoom: 6.5, center: [23.9, 55.2] });
+  }
+  const epFor = y => { let i = 0; EP.forEach((e, j) => { if (e.y <= y) i = j; }); return i; };
+  function modernInfo(y) {
+    if (y < 1990 || !ERAS[era].yearly) return '';
+    const t = TERMS.find(([a, b]) => y >= a && y < b), s = SEIMAS.find(([a, b]) => y >= a && y < b);
+    const parts = [];
+    if (s) parts.push(`<b>Seimas:</b> ${s[2] || `${s[0]}–${s[1]} m. kadencija`}`);
+    if (t) parts.push(`<b>Savivaldybių tarybos ir merai:</b> ${t[0]}–${t[1]} m. kadencija${t[0] >= 2015 ? ' (merai renkami tiesiogiai)' : ' (merus rinko tarybos)'}`);
+    parts.push(y >= 1996 ? 'Paspausk savivaldybę – to meto gyventojų skaičius' + (y >= 2019 ? ', meras ir tarybos sudėtis.' : ' (merai ir tarybos iki 2019 m. – ruošiama).') : 'Savivaldybių duomenys – nuo 1996 m.');
+    return parts.map(p => `<p class="hint">${p}</p>`).join('');
+  }
+  const sl = $('#histSlider');
+  function renderEra() {
+    const e = ERAS[era];
+    if (!$('#histEras button')) {
+      $('#histEras').innerHTML = ERAS.map((x, i) => `<button type="button" data-i="${i}">${x.n}<small>${x.from}–${x.to === 2026 ? 'dabar' : x.to}</small></button>`).join('');
+      $$('#histEras button').forEach(b => b.onclick = ev => { ev.stopPropagation(); era = +b.dataset.i; const x = ERAS[era]; year = x.yearly ? (x.to === 2026 ? 2026 : x.from + 1) : EP[x.keys[0]].y; renderEra(); go(true);
+        $$('.menu-item.open').forEach(it => { it.classList.remove('open'); it.querySelector('.menu-btn').setAttribute('aria-expanded', 'false'); }); });
+    }
+    $$('#histEras button').forEach(b => b.classList.toggle('on', +b.dataset.i === era));
+    if (e.yearly) { sl.min = e.from; sl.max = e.to; sl.value = year; $('#histTicks').innerHTML = [e.from, Math.round((e.from + e.to) / 2), e.to].map(v => `<span>${v}</span>`).join(''); }
+    else { sl.min = 0; sl.max = e.keys.length - 1; const k = e.keys.indexOf(epFor(year)); sl.value = k < 0 ? 0 : k; const ks = e.keys; $('#histTicks').innerHTML = [ks[0], ks[Math.floor(ks.length / 2)], ks[ks.length - 1]].map(k => `<span>${EP[k].y}</span>`).join(''); }
+  }
+  function go(refit) {
+    const prev = EP[idx].k; idx = epFor(year);
+    if (!on) { $('#lyr-hist').checked = true; toggle(true); } else { draw(); if (refit || prev !== EP[idx].k) fit(); }
+    $('#histModern').innerHTML = rulersHtml(ERAS[era].yearly ? year : EP[idx].y) + modernInfo(year);
+  }
+  const step = d => { const e = ERAS[era]; sl.value = Math.max(+sl.min, Math.min(+sl.max, +sl.value + d)); sl.oninput(); };
+  $('#histPrev').onclick = () => step(-1); $('#histNext').onclick = () => step(1);
+  $('#histClose').onclick = () => { $('#lyr-hist').checked = false; toggle(false); };
+  sl.oninput = () => { const e = ERAS[era]; year = e.yearly ? +sl.value : EP[e.keys[+sl.value]].y; go(); };
+  $('#lyr-hist').onchange = e => toggle(e.target.checked);
+  for (const id of ['#histNb', '#histPoi', '#histUnits']) if ($(id)) $(id).onchange = () => draw();
+  renderEra(); draw(); $('#histModern').innerHTML = rulersHtml(year) + modernInfo(year);
+  return { toggle, active: () => on, redraw: () => on && draw(), year: () => ERAS[era].yearly ? year : null };
+};

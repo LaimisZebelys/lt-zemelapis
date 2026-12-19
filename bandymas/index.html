@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="lt">
+<head>
+<!-- BANDYMAS -->
+<base href="../">
+<meta name="robots" content="noindex">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BANDYMAS – Lietuvos žemėlapis</title>
+<meta name="description" content="Nemokamas Lietuvos žemėlapis: sklypai, 3D pastatai, gamta, inžineriniai tinklai, teritorijų planai, statistika, valdžia, rinkimai ir istorija – iš viešų valstybės duomenų.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Lietuvos žemėlapis">
+<meta property="og:description" content="Sklypai, 3D pastatai, gamta, tinklai, planai, statistika, valdžia ir istorija – viename žemėlapyje. Nemokama, iš viešų valstybės duomenų.">
+<meta property="og:image" content="https://laimiszebelys.github.io/lt-zemelapis/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://laimiszebelys.github.io/lt-zemelapis/">
+<meta property="og:locale" content="lt_LT">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f1e1c'/%3E%3Cpath d='M7 12l5-4 6 1 5-3 3 4-1 5 2 4-4 3-3 5-6-1-3-4-5-2z' fill='%23f2b705'/%3E%3C/svg%3E">
+<!-- Lankytojų skaičiavimas be slapukų (GoatCounter): įrašykite savo kodą vietoje KODAS ir nuimkite komentarą -->
+<!-- <script data-goatcounter="https://KODAS.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script> -->
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Spectral:wght@600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="bandymas/src/style.css?v=202612200030">
+</head>
+<body>
+<div id="stagingBadge" style="position:fixed;left:8px;bottom:44px;z-index:60;background:#c1121f;color:#fff;font:600 12px sans-serif;padding:4px 9px;border-radius:6px">BANDYMAS – ne vieša versija</div>
+<header id="topbar">
+  <h1>Lietuvos žemėlapis</h1>
+  <nav id="menu" aria-label="Meniu">
+    <div class="menu-item">
+      <button class="menu-btn" aria-expanded="false">Pagrindas</button>
+      <div class="drop">
+        <h2>Pagrindo žemėlapis</h2>
+        <div class="seg" id="baseSeg">
+          <button data-base="sat">Ortofoto</button>
+          <button data-base="osm">Žemėlapis</button>
+          <button data-base="topo">Topografinis</button>
+          <button data-base="light">Šviesus</button>
+          <button data-base="dark">Tamsus</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="menu-item">
+      <button class="menu-btn" aria-expanded="false">Reljefas</button>
+      <div class="drop">
+        <h2>Reljefas</h2>
+        <label class="row"><input type="checkbox" id="reliefColor"> Aukščiai spalvomis</label>
+        <label class="row"><input type="checkbox" id="hillshade"> Šešėliavimas</label>
+        <label class="row"><input type="checkbox" id="terrain3d"> 3D reljefas</label>
+        <label class="row"><input type="checkbox" id="bld3d"> 3D pastatai <small>visa Lietuva, priartinus</small></label>
+        <p class="hint">3D režime žemėlapį pakreipsi laikydamas dešinį pelės mygtuką.</p>
+      </div>
+    </div>
+
+    <div class="menu-item">
+      <button class="menu-btn" aria-expanded="false">Ribos</button>
+      <div class="drop">
+        <h2>Administracinės ribos</h2>
+        <label class="row"><input type="checkbox" id="lyr-valstybe" checked> Valstybės siena</label>
+        <label class="row"><input type="checkbox" id="lyr-apskritys"> Apskritys <small>10</small></label>
+        <label class="row"><input type="checkbox" id="lyr-savivaldybes" checked> Savivaldybės <small>60</small></label>
+        <label class="row"><input type="checkbox" id="lyr-seniunijos"> Seniūnijos <small>544</small></label>
+        <h2 class="sub">Oficialūs registrai</h2>
+        <label class="row"><input type="checkbox" id="lyr-official"> Registrų centro ribos <small>kasdien atnaujinamos</small></label>
+        <label class="row"><input type="checkbox" id="lyr-parcels"> Žemės sklypai <small>nuo 12 mastelio</small></label>
+        <p class="note" id="parcelsNote" hidden></p>
+      </div>
+    </div>
+
+    <div class="menu-item" id="geoMenu">
+      <button class="menu-btn" aria-expanded="false">Gamta</button>
+      <div class="drop" id="geoPanel"></div>
+    </div>
+
+    <div class="menu-item" id="netMenu">
+      <button class="menu-btn" aria-expanded="false">Tinklai</button>
+      <div class="drop" id="netPanel"></div>
+    </div>
+
+    <div class="menu-item" id="planMenu">
+      <button class="menu-btn" aria-expanded="false">Planai</button>
+      <div class="drop" id="planPanel"></div>
+    </div>
+
+    <div class="menu-item soon" id="lifeMenu">
+      <button class="menu-btn" aria-expanded="false">Gyvenimas<small>netrukus</small></button>
+      <div class="drop wide" data-soon="Gyvenimas"></div>
+    </div>
+    <div class="menu-item" id="statMenu">
+      <button class="menu-btn" aria-expanded="false">Statistika</button>
+      <div class="drop wide">
+        <h2>Statistika žemėlapyje</h2>
+        <!-- lygis keičiamas prie pasirinkto rodiklio; šis laukas – tik būsenai -->
+        <div class="field" style="display:none">
+          <label for="statLevel">Lygis</label>
+          <select id="statLevel">
+            <option value="savivaldybes">Savivaldybės</option>
+            <option value="apskritys">Apskritys</option>
+            <option value="seniunijos">Seniūnijos</option>
+          </select>
+        </div>
+        <div id="statPresets" class="pcs"></div>
+        <ol id="statTop" class="toplist" hidden></ol>
+        <div class="btnrow stat-actions">
+          <button id="openCatalog" class="primary" type="button">Visi rodikliai (<span class="statCatN">1 219</span>)</button>
+          <button id="statClear" type="button">Išvalyti</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="menu-item" id="elMenu">
+      <button class="menu-btn" aria-expanded="false">Valdžia</button>
+      <div class="drop wide">
+        <button id="govNowBtn" class="primary gov-now">Dabartinė valdžia: Seimas ir valstybės biudžetas</button>
+        <h2>Rinkimų rezultatai</h2>
+        <div id="elPanel"></div>
+      </div>
+    </div>
+
+    <div class="menu-item" id="histMenu">
+      <button class="menu-btn" aria-expanded="false">Istorija</button>
+      <div class="drop wide">
+        <h2>Istorinės Lietuvos ribos</h2>
+        <label class="row"><input type="checkbox" id="lyr-hist"> Rodyti istorines sienas</label>
+        <div class="hist-opts">
+          <label><input type="checkbox" id="histPoi" checked> Sostinės, pilys, mūšiai</label>
+          <label><input type="checkbox" id="histUnits" checked> Vaivadijos, gubernijos</label>
+          <label><input type="checkbox" id="histNb"> Kaimyninės valstybės</label>
+        </div>
+        <p class="hint">Pasirink laikotarpį – dešinėje viršuje atsidarys laiko juosta ir aprašymas.</p>
+        <div id="histEras" class="hist-eras"></div>
+        <p class="hint">Ribos apytikslės. Iki 1918 m. – A. Ourednik „historical-basemaps“ (GPL-3.0); XV–XVIII a. šaltinis rodo bendrą Lenkijos ir Lietuvos teritoriją. 1918–1940 m. – sudaryta iš dabartinės sienos, CShapes 2.0 (Vilniaus kraštas) ir seniūnijų (Klaipėdos kraštas). Vaivadijų ir gubernijų vietos – tik užrašai. Paspausk ★ ♜ ⚔ – matysi aprašymą.</p>
+      </div>
+    </div>
+
+    <div class="menu-item soon" id="servMenu">
+      <button class="menu-btn" aria-expanded="false">Paslaugos<small>netrukus</small></button>
+      <div class="drop wide" data-soon="Paslaugos"></div>
+    </div>
+    <div class="menu-item" id="roadMenu">
+      <button class="menu-btn" aria-expanded="false">Ruošiama</button>
+      <div class="drop wide" id="roadPanel"></div>
+    </div>
+    <div class="menu-item" id="aboutMenu">
+      <button class="menu-btn" aria-expanded="false">Apie</button>
+      <div class="drop wide" id="aboutPanel"></div>
+    </div>
+  </nav>
+  <button id="drawBtn" aria-pressed="false" title="Braižyti, matuoti ir eksportuoti"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><rect x="10.5" y="10.5" width="10" height="10" rx="1"/></svg><span>Braižyti</span></button>
+</header>
+
+<main id="mapwrap">
+  <div id="map"></div>
+
+  <div id="editBar" hidden>
+    <span id="editTitle">Koreguojama riba</span>
+    <button id="editSave" class="primary">Išsaugoti</button>
+    <button id="editCancel">Atšaukti</button>
+  </div>
+
+  <div id="histBanner" hidden></div>
+  <aside id="histPanel" hidden>
+    <div class="hp-head"><span id="histEraName"></span><button id="histClose" class="iconbtn" aria-label="Uždaryti istoriją">×</button></div>
+    <p class="hp-year"><b id="histYear"></b></p>
+    <h3 id="histTitle"></h3>
+    <div class="hp-slide"><button id="histPrev" aria-label="Ankstesnis">‹</button><input type="range" id="histSlider" min="0" step="1" class="hist-slider" aria-label="Metai"><button id="histNext" aria-label="Kitas">›</button></div>
+    <div id="histTicks" class="hist-ticks"></div>
+    <p id="histDesc"></p>
+    <div id="histModern"></div>
+    <div id="histEvents"></div>
+  </aside>
+  <div id="card" hidden>
+    <button id="cardClose" class="iconbtn" aria-label="Uždaryti">×</button>
+    <div id="cardBody"></div>
+  </div>
+
+  <section id="drawPanel" hidden aria-label="Brėžiniai">
+    <header><b>Brėžiniai</b><button id="drawClose" class="iconbtn" aria-label="Uždaryti brėžinius">×</button></header>
+    <div id="toolbar" class="tools" role="toolbar" aria-label="Braižymo įrankiai">
+      <button data-tool="static" title="Rodyklė – pasirinkti brėžinį" aria-label="Rodyklė"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3l12 8-5 1.5L9.5 18z"/></svg><span>Rodyklė</span></button>
+      <button data-tool="polygon" title="Poligonas" aria-label="Poligonas"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7l7-4 7 5-2 11H7z"/><circle cx="5" cy="7" r="1.3" fill="currentColor"/><circle cx="12" cy="3" r="1.3" fill="currentColor"/><circle cx="19" cy="8" r="1.3" fill="currentColor"/></svg><span>Poligonas</span></button>
+      <button data-tool="linestring" title="Linija" aria-label="Linija"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19l6-9 4 5 6-11"/><circle cx="4" cy="19" r="1.3" fill="currentColor"/><circle cx="20" cy="4" r="1.3" fill="currentColor"/></svg><span>Linija</span></button>
+      <button data-tool="point" title="Taškas" aria-label="Taškas"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.6-6-11a6 6 0 0112 0c0 5.4-6 11-6 11z"/><circle cx="12" cy="10" r="2"/></svg><span>Taškas</span></button>
+      <button data-tool="rectangle" title="Stačiakampis" aria-label="Stačiakampis"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="6" width="16" height="12" rx="1"/></svg><span>Stačiakampis</span></button>
+      <button data-tool="circle" title="Apskritimas" aria-label="Apskritimas"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 12h8"/></svg><span>Apskritimas</span></button>
+      <button data-tool="freehand" title="Laisva ranka" aria-label="Laisva ranka"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16c2-6 5-9 7-7s-2 6 1 7 5-5 8-7"/></svg><span>Laisva ranka</span></button>
+    </div>
+    <p id="drawHint" class="hint"></p>
+    <div id="drawInfo"></div>
+    <div id="drEditor" hidden></div>
+    <div class="dr-listhead">
+      <b>Mano brėžiniai <span id="drawCount"></span></b>
+      <label class="row"><input type="checkbox" id="drLabels" checked> Pavadinimai</label>
+      <button id="drAllVis" class="linkbtn" hidden>Slėpti visus</button>
+    </div>
+    <ul id="drawList" class="drawlist"></ul>
+    <div class="btnrow dr-io">
+      <button data-export="kmz" class="primary" title="Google Earth formatas su paveikslėliais">Atsisiųsti KMZ</button>
+      <label class="filebtn">Įkelti failą<input type="file" id="drImport" accept=".kml,.kmz,.geojson,.json" multiple></label>
+    </div>
+    <details class="dr-more">
+      <summary>Kiti formatai</summary>
+      <div class="btnrow">
+        <button data-export="kml">KML (be paveikslėlių)</button>
+        <button data-export="geojson">GeoJSON</button>
+        <button id="drClearAll" class="danger">Ištrinti visus</button>
+      </div>
+    </details>
+    <p id="drSaveNote" class="hint">Brėžiniai saugomi šioje naršyklėje. Kad perkeltum į kitą kompiuterį ar Google Earth – atsisiųsk KMZ.</p>
+  </section>
+
+  <aside id="legendDock" hidden aria-label="Legenda"></aside>
+  <section id="pollPanel" hidden aria-label="Partijų reitingai"></section>
+
+  <section id="catPanel" hidden aria-label="Visi rodikliai">
+    <header><b>Visi rodikliai <small class="muted statCatN"></small></b><button id="catClose" class="iconbtn" aria-label="Uždaryti">×</button></header>
+    <div class="field">
+      <label for="catLevel">Lygis</label>
+      <select id="catLevel">
+        <option value="savivaldybes">Savivaldybės</option>
+        <option value="apskritys">Apskritys</option>
+        <option value="seniunijos">Seniūnijos</option>
+      </select>
+    </div>
+    <div id="statCatalog" class="sc"></div>
+    <p class="src">Šaltinis: Valstybės duomenų agentūra, Lietuvos duomenų portalas (CC BY 4.0).</p>
+  </section>
+
+  <div id="legends">
+    <div id="planLegend" class="legend" hidden></div>
+    <div id="bldLegend" class="legend" hidden></div>
+    <div id="statLegend" class="legend" hidden>
+      <div class="leg-head"><b id="statTitle"></b><button type="button" id="statScaleBtn" class="cs-btn" title="Spalvos, gradientas, klasės, kontrastas" aria-label="Spalvų skalės nustatymai">Spalvos</button></div>
+      <p class="src" id="statSub" hidden></p>
+      <div id="statScale" class="cs"></div>
+      <ul id="statClasses" class="classes"></ul>
+      <p class="src" id="statSrc"></p>
+    </div>
+    <div id="reliefLegend" class="legend" hidden>
+      <div class="leg-head"><b>Aukštis virš jūros lygio</b><button type="button" id="reliefCfgBtn" class="cs-btn" aria-expanded="false" aria-controls="reliefCfg">Spalvos</button></div>
+      <div class="ramp" id="reliefRamp"></div>
+      <div class="ticks" id="reliefTicks"></div>
+      <div id="reliefCfg" class="rel-cfg" hidden>
+        <div class="se-pals" id="reliefPals"></div>
+        <label class="row"><input type="checkbox" id="reliefRev"> Apversti</label>
+        <div class="se-mm"><label>Nuo <input type="number" id="reliefLo" step="5"> m</label><label>Iki <input type="number" id="reliefHi" step="5"> m</label></div>
+        <div class="seg rel-pre"><button type="button" data-r="0,300">Visa Lietuva</button><button type="button" data-r="0,120">Žemumos</button><button type="button" data-r="100,300">Aukštumos</button></div>
+        <label class="se-sl"><span>Kontrastas <b id="reliefGv"></b></span><input type="range" id="reliefGamma" min="-100" max="100" step="5"><small class="se-ticks"><span>daugiau žemų spalvų</span><span>daugiau aukštų</span></small></label>
+        <label class="se-sl"><span>Ryškumas (sluoksnio) <b id="reliefOv"></b></span><input type="range" id="reliefOp" min="0.15" max="1" step="0.05"></label>
+        <div class="btnrow"><button type="button" id="reliefReset">Numatytieji</button></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="hoverTip" hidden></div>
+  <div id="status"><span id="coords">Užvesk pelę ant žemėlapio</span></div>
+</main>
+
+<script src="vendor/maplibre-gl.js"></script>
+<script src="vendor/pmtiles.js"></script>
+<script src="vendor/turf.min.js"></script>
+<script src="vendor/terra-draw.umd.js"></script>
+<script src="vendor/terra-draw-maplibre-gl-adapter.umd.js"></script>
+<script>window.APP_V = "202612200030";</script>
+<script src="bandymas/src/config.js?v=202612200030"></script>
+<script src="data/apskritys.js"></script>
+<script src="data/savivaldybes.js"></script>
+<script src="data/seniunijos.js"></script>
+<script src="data/valstybe.js"></script>
+<script src="data/valdzia.js"></script>
+<script src="bandymas/src/lks94.js?v=202612200030"></script>
+<script src="bandymas/src/terrain-export.js?v=202612200030"></script>
+<script src="bandymas/src/model-export.js?v=202612200030"></script>
+<script src="bandymas/src/buildings.js?v=202612200030"></script>
+<script src="bandymas/src/color-scale.js?v=202612200030"></script>
+<script src="bandymas/src/stat-presets.js?v=202612200030"></script>
+<script src="bandymas/src/stat-catalog.js?v=202612200030"></script>
+<script src="bandymas/src/elections.js?v=202612200030"></script>
+<script src="bandymas/src/networks.js?v=202612200030"></script>
+<script src="bandymas/src/osm-networks.js?v=202612200030"></script>
+<script src="bandymas/src/legend-dock.js?v=202612200030"></script>
+<script src="bandymas/src/geo-lt.js?v=202612200030"></script>
+<script src="bandymas/src/geo-layers.js?v=202612200030"></script>
+<script src="bandymas/src/plans.js?v=202612200030"></script>
+<script src="bandymas/src/kml.js?v=202612200030"></script>
+<script src="bandymas/src/drawings.js?v=202612200030"></script>
+<script src="bandymas/src/government.js?v=202612200030"></script>
+<script src="bandymas/src/about.js?v=202612200030"></script>
+<script src="bandymas/src/roadmap.js?v=202612200030"></script>
+<script src="bandymas/src/history.js?v=202612200030"></script>
+<script src="bandymas/src/welcome.js?v=202612200030" defer></script>
+<script src="bandymas/src/app.js?v=202612200030"></script>
+</body>
+</html>

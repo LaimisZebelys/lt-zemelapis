@@ -362,14 +362,14 @@ async function toggleParcels(on) {
       $('#lyr-parcels').checked = false; return;
     }
     parcelParts.forEach((pt, i) => {
-      map.addSource('parcels-' + i, { type: 'vector', url: 'pmtiles://' + new URL(C.parcels + pt.file, location.href).href, attribution: '© Registrų centras (CC BY 4.0)' });
+      map.addSource('parcels-' + i, { type: 'vector', url: 'pmtiles://' + new URL(C.parcels + pt.file, document.baseURI).href, attribution: '© Registrų centras (CC BY 4.0)' });
       map.addLayer({ id: 'parcels-fill-' + i, type: 'fill', source: 'parcels-' + i, 'source-layer': 'parcels', minzoom: 14, paint: { 'fill-color': parcelColor(), 'fill-opacity': 0.04 } }, 'sel-line');
       map.addLayer({ id: 'parcels-line-' + i, type: 'line', source: 'parcels-' + i, 'source-layer': 'parcels', minzoom: 14, paint: { 'line-color': parcelColor(), 'line-width': ['interpolate', ['linear'], ['zoom'], 14, 0.7, 18, 1.8] } }, 'sel-line');
     });
     // apžvalgos plytelės (12–13 mastelis, supaprastinti kontūrai, be atributų; scripts/sklypai-apzvalga.py)
     parcelOverview = m.overview || [];
     parcelOverview.forEach((pt, i) => {
-      map.addSource('parcels-o-' + i, { type: 'vector', url: 'pmtiles://' + new URL(C.parcels + pt.file, location.href).href, attribution: '© Registrų centras (CC BY 4.0)' });
+      map.addSource('parcels-o-' + i, { type: 'vector', url: 'pmtiles://' + new URL(C.parcels + pt.file, document.baseURI).href, attribution: '© Registrų centras (CC BY 4.0)' });
       map.addLayer({ id: 'parcels-ofill-' + i, type: 'fill', source: 'parcels-o-' + i, 'source-layer': 'parcels', minzoom: 12, maxzoom: 14, paint: { 'fill-color': parcelColor(), 'fill-opacity': 0.02 } }, 'sel-line');
       map.addLayer({ id: 'parcels-oline-' + i, type: 'line', source: 'parcels-o-' + i, 'source-layer': 'parcels', minzoom: 12, maxzoom: 14,
         paint: { 'line-color': parcelColor(), 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 0.3, 14, 0.7], 'line-opacity': ['interpolate', ['linear'], ['zoom'], 12, 0.55, 13.5, 0.9] } }, 'sel-line');

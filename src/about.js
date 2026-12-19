@@ -43,6 +43,7 @@
     <p>Viena vieta visai viešai informacijai apie Lietuvą: ribos ir sklypai, gamta, tinklai, planai, statistika, valdžia ir rinkimai, istorija. Kuria KTU statybos inžinerijos studentas, nemokamai.</p>
     <div class="about-btns">
       <button type="button" id="aboutReport">Pranešti apie klaidą</button>
+      <button type="button" id="aboutWelcome">Nuo ko pradėti?</button>
       ${DONATE_URL ? `<a class="about-donate" href="${esc(DONATE_URL)}" target="_blank" rel="noopener">Paremti projektą</a>` : `<span class="about-donate off">Paremti – netrukus</span>`}
     </div>
     <details class="about-sec" open><summary>Kas naujo</summary><ul class="road-list">${NEWS.map(([d, t]) => `<li><small>${d}</small> ${esc(t)}</li>`).join('')}</ul></details>
@@ -63,4 +64,5 @@
         <li>Žemėlapio vaizdai ir kai kurie sluoksniai kraunami tiesiai iš jų teikėjų (Esri, OpenStreetMap, INSPIRE geoportalas, TPDR, Vikipedija) – jie mato įprastą užklausą (IP adresą).</li>
       </ul></details>`;
   document.getElementById('aboutReport').onclick = report;
+  document.getElementById('aboutWelcome').onclick = () => window.showWelcome?.();
 })();

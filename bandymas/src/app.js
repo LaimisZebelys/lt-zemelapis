@@ -1,0 +1,908 @@
+{
+const C = window.CONFIG;
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const fmt = (n, d = 0) => (n == null || isNaN(n)) ? '—' : Number(n).toLocaleString('lt-LT', { maximumFractionDigits: d });
+const ls = {
+  get(k, def) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch { return def; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+function download(name, content, type) {
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  const a = Object.assign(document.createElement('a'), { href: url, download: name });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+function fmtArea(m2) {
+  if (m2 >= 1e6) return fmt(m2 / 1e6, 2) + ' km²';
+  if (m2 >= 1e4) return fmt(m2 / 1e4, 2) + ' ha';
+  return fmt(m2, 0) + ' m²';
+}
+const fmtLen = m => m >= 1000 ? fmt(m / 1000, 2) + ' km' : fmt(m, 1) + ' m';
+
+const LEVELS = {
+  seniunijos:   { file: 'data/seniunijos.json',   label: 'Seniūnija',   line: '#6b6f80', width: 0.7 },
+  savivaldybes: { file: 'data/savivaldybes.json', label: 'Savivaldybė', line: '#14110f', width: 1.3 },
+  apskritys:    { file: 'data/apskritys.json',    label: 'Apskritis',   line: '#1d2bd8', width: 2.4 }
+};
+const ORDER = ['seniunijos', 'savivaldybes', 'apskritys']; // nuo smulkiausio
+const data = {}, originals = {};
+let overrides = ls.get('ltz-overrides', {});
+
+// ---------- žemėlapis ----------
+const pm = new pmtiles.Protocol();
+maplibregl.addProtocol('pmtiles', pm.tile);
+
+const map = new maplibregl.Map({
+  container: 'map',
+  style: { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#e9e6df' } }] },
+  center: C.center, zoom: C.zoom, maxPitch: 80, hash: true,
+  attributionControl: { compact: true }
+});
+window.ltMap = map; // derinimui naršyklės konsolėje
+map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
+map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
+
+map.on('load', () => init().catch(e => { $('#coords').textContent = 'Klaida: ' + e.message; console.error(e); }));
+// aukščių spalvos – bendros reljefo sluoksniui ir topografiniam pagrindui
+const RELIEF_STOPS = [-5, '#4f8fc0', 0, '#2f7d4f', 40, '#6aa84f', 80, '#b8cf6b', 120, '#ecdf8c', 160, '#e0b264', 200, '#c47c43', 250, '#8f4f34', 300, '#6b3b2e'];
+async function init() {
+  // pagrindai
+  for (const [id, b] of Object.entries(C.basemaps)) {
+    map.addSource('base-' + id, { type: 'raster', tiles: b.tiles, tileSize: 256, maxzoom: b.maxzoom, attribution: b.attribution });
+    map.addLayer({ id: 'base-' + id, type: 'raster', source: 'base-' + id, layout: { visibility: id === (C.defaultBase || 'sat') ? 'visible' : 'none' } });
+  }
+  // reljefas
+  const dem = { type: 'raster-dem', tiles: C.dem.tiles, tileSize: 256, maxzoom: C.dem.maxzoom, encoding: C.dem.encoding, attribution: C.dem.attribution };
+  map.addSource('dem', dem);
+  map.addSource('dem-terrain', { ...dem });
+  // topografinis pagrindas: tie patys aukščiai spalvomis, nepermatomi, su ryškesniu šešėliavimu
+  map.addLayer({ id: 'topo-relief', type: 'color-relief', source: 'dem', layout: { visibility: C.defaultBase === 'topo' ? 'visible' : 'none' },
+    paint: { 'color-relief-opacity': 1, 'color-relief-color': ['interpolate', ['linear'], ['elevation'], -60, '#3d78ab', ...RELIEF_STOPS] } });
+  map.addLayer({ id: 'topo-hill', type: 'hillshade', source: 'dem', layout: { visibility: C.defaultBase === 'topo' ? 'visible' : 'none' },
+    paint: { 'hillshade-exaggeration': 0.75, 'hillshade-shadow-color': '#3b3430', 'hillshade-highlight-color': '#fffaf0' } });
+  map.addLayer({
+    id: 'relief', type: 'color-relief', source: 'dem', layout: { visibility: 'none' },
+    paint: {
+      'color-relief-opacity': 0.72,
+      'color-relief-color': ['interpolate', ['linear'], ['elevation'],
+        ...RELIEF_STOPS]
+    }
+  });
+  map.addLayer({ id: 'hillshade', type: 'hillshade', source: 'dem', layout: { visibility: 'none' },
+    paint: { 'hillshade-exaggeration': 0.6, 'hillshade-shadow-color': '#3b3430' } });
+
+  // administracinės ribos
+  await Promise.all(ORDER.map(async lvl => {
+    const fc = window.LT_DATA?.[lvl] || await (await fetch(LEVELS[lvl].file)).json();
+    fc.features.forEach((f, i) => { f.id = i; originals[lvl + '|' + f.properties.name] = f.geometry; });
+    for (const [name, g] of Object.entries(overrides[lvl] || {})) {
+      const f = fc.features.find(x => x.properties.name === name);
+      if (f) f.geometry = g;
+    }
+    data[lvl] = fc;
+  }));
+  computeProps();
+
+  for (const lvl of ORDER) {
+    map.addSource(lvl, { type: 'geojson', data: data[lvl] });
+    map.addLayer({ id: lvl + '-fill', type: 'fill', source: lvl, layout: { visibility: 'none' },
+      paint: { 'fill-color': 'rgba(0,0,0,0)', 'fill-opacity': ['case', ['boolean', ['feature-state', 'hover'], false], 0.9, 0.72] } });
+  }
+  // teritorijos be duomenų – pilkos įstrižainės
+  map.addImage('hatch', hatchImage());
+  for (const lvl of ORDER) map.addLayer({ id: lvl + '-nodata', type: 'fill', source: lvl, layout: { visibility: 'none' },
+    filter: ['!=', ['typeof', ['get', '_sc']], 'number'], paint: { 'fill-pattern': 'hatch', 'fill-opacity': 0.9 } });
+  for (const lvl of ORDER) {
+    const L = LEVELS[lvl];
+    map.addLayer({ id: lvl + '-line', type: 'line', source: lvl, layout: { visibility: 'none', 'line-join': 'round' },
+      paint: { 'line-color': L.line, 'line-width': ['interpolate', ['linear'], ['zoom'], 6, L.width, 12, L.width * 2], 'line-opacity': 0.85 } });
+  }
+  // valstybės siena (sujungtos apskritys, scripts/ – žr. README)
+  const border = window.LT_DATA?.valstybe || await (await fetch('data/valstybe.json')).json();
+  map.addSource('valstybe', { type: 'geojson', data: border });
+  map.addLayer({ id: 'valstybe-line', type: 'line', source: 'valstybe', layout: { 'line-join': 'round' },
+    paint: { 'line-color': '#c1121f', 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 2.6, 12, 5], 'line-opacity': 0.95 } });
+  // oficialios RC ribos (vektorinės plytelės)
+  // pažymėtas objektas
+  map.addSource('sel', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+  map.addLayer({ id: 'sel-line', type: 'line', source: 'sel', paint: { 'line-color': '#ff6a00', 'line-width': 3.5 } });
+
+  initDraw();
+  geo = GeoLayers({ map, root: $('#geoPanel'), beforeLayer: 'seniunijos-fill', esc, pointRows, showCard: html => { cardFeature = null; setSel(null); showCard(html); } });
+  buildings = Buildings({ map, base: C.buildings, legendBox: $('#bldLegend'), esc, fmt, pointRows, showCard: html => { cardFeature = null; setSel(null); showCard(html); },
+    before: () => map.getLayer('sel-line') ? 'sel-line' : undefined });
+  $('#bld3d').onchange = async e => { if (!(await buildings.setOn(e.target.checked))) e.target.checked = false; };
+  plans = Plans({ map, root: $('#planPanel'), legendBox: $('#planLegend'), esc, pointRows, showCard: html => { cardFeature = null; setSel(null); showCard(html); } });
+  try { window.hist = History(map); } catch (e) { console.warn('istorija', e); }
+  $('#govNowBtn').onclick = () => { $$('.menu-item.open').forEach(it => { it.classList.remove('open'); it.querySelector('.menu-btn').setAttribute('aria-expanded', 'false'); }); stateCard(map.getCenter()); };
+  nets = Networks({ map, root: $('#netPanel'), esc, fmt, pointRows, beforeLayer: 'dr-hit', showCard: html => { cardFeature = null; setSel(null); showCard(html); } });
+  nets.init();
+  { const box = document.createElement('div'); box.className = 'osm-box'; $('#netPanel').append(box);
+    osmNets = OsmNetworks({ map, root: box, esc, fmt, pointRows, beforeLayer: 'dr-hit', showCard: html => { cardFeature = null; setSel(null); showCard(html); } }); }
+  bindUI();
+  const b0 = C.defaultBase || 'sat';
+  $$('#baseSeg button').forEach(x => x.classList.toggle('on', x.dataset.base === b0));
+  themeLines(b0);
+  syncAdminVisibility();
+  initStats();
+  applyStats();
+  initElections();
+}
+
+function hatchImage() {
+  const n = 12, c = document.createElement('canvas'); c.width = c.height = n;
+  const g = c.getContext('2d');
+  g.fillStyle = 'rgba(70,70,70,0.35)'; g.fillRect(0, 0, n, n);
+  g.strokeStyle = 'rgba(225,225,225,0.85)'; g.lineWidth = 1.6;
+  g.beginPath(); g.moveTo(0, n); g.lineTo(n, 0); g.moveTo(-n / 2, n / 2); g.lineTo(n / 2, -n / 2); g.moveTo(n / 2, n * 1.5); g.lineTo(n * 1.5, n / 2); g.stroke();
+  return g.getImageData(0, 0, n, n);
+}
+
+function computeProps() {
+  const K = StatCatalog.keys;
+  for (const lvl of ORDER) for (const f of data[lvl].features) {
+    const p = f.properties;
+    p.plotas_km2 = +(turf.area(f) / 1e6).toFixed(2);
+    if (lvl === 'savivaldybes') { p.gyventojai = p.gyventojai_2024; p.tankis = p.gyventojai ? +(p.gyventojai / p.plotas_km2).toFixed(1) : null; }
+    // raktas statistikos katalogo reikšmėms susieti
+    if (lvl === 'apskritys') p._k = K.norm(p.name);
+    if (lvl === 'savivaldybes') p._k = K.savKey(p.name);
+  }
+  // seniūnijų pavadinimai kartojasi (pvz. Senamiesčio), todėl raktas – savivaldybė + seniūnija
+  for (const f of data.seniunijos.features) {
+    if (f.properties._k) continue;
+    const m = parentOf(f, 'savivaldybes');
+    f.properties._k = (m ? K.savKey(m.properties.name) : '') + '|' + K.senKey(f.properties.name);
+  }
+  // apskričių gyventojai = savivaldybių suma
+  for (const a of data.apskritys.features) {
+    let sum = 0;
+    for (const m of data.savivaldybes.features) {
+      if (turf.booleanPointInPolygon(turf.pointOnFeature(m), a)) sum += m.properties.gyventojai || 0;
+    }
+    a.properties.gyventojai = sum || null;
+    a.properties.tankis = sum ? +(sum / a.properties.plotas_km2).toFixed(1) : null;
+  }
+}
+
+// ---------- statistika ----------
+// Rodiklį pasirenka arba kategorijų meniu (StatPresets), arba visų rodiklių naršyklė (StatCatalog).
+let statInd = null, presets = null, catalog = null, elections = null, geo = null, nets = null, osmNets = null, plans = null, buildings = null;
+const activeInd = () => statInd;
+// vienetas po skaičiaus: „55,6 / 1000 gyv.“, „2 411 €/mėn.“
+const withUnit = (v, u) => fmt(v, 1) + (u ? (/^\d/.test(u) ? ' / ' : ' ') + u : '');
+function setInd(ind) { statInd = ind ? { ...ind, prop: '_sc' } : null; if (ind) elections?.off(); applyStats(); scheduleDots(); }
+// rinkimai – atskiras meniu; įjungus rinkimus statistika išvaloma (ir atvirkščiai)
+function initElections() {
+  elections = Elections({
+    map, root: $('#elPanel'), pollRoot: $('#pollPanel'), savFeatures: () => data.savivaldybes.features,
+    showCard: html => { cardFeature = null; setSel(null); showCard(html); },
+    beforeLayer: 'seniunijos-line', onActivate: () => { if (statInd) clearStats(); }
+  });
+}
+function setLevel(l) { $('#statLevel').value = l; $('#catLevel').value = l; }
+
+function initStats() {
+  const getLevel = () => $('#statLevel').value;
+  catalog = StatCatalog({
+    root: $('#statCatalog'), base: C.statBase || 'data/stat/', getLevel, setLevel,
+    onChange: ind => { if (ind) presets.reset(); setInd(ind); }
+  });
+  presets = StatPresets({
+    root: $('#statPresets'), getLevel,
+    setLevel: l => { setLevel(l); catalog.levelChanged(); },
+    onChange: ind => { if (ind) catalog.reset(); setInd(ind); }
+  });
+  catalog.ready.then(c => { if (c) $$('.statCatN').forEach(x => x.textContent = c.n.toLocaleString('lt-LT')); });
+}
+function levelChanged(l) {
+  setLevel(l);
+  presets.levelChanged(); catalog.levelChanged(); // aktyvus rodiklis perskaičiuojamas ir iškviečia applyStats
+  if (!presets.active() && !catalog.active()) applyStats();
+}
+function clearStats() { presets.reset(); catalog.reset(); setInd(null); }
+function openCatalog(on) {
+  $('#catPanel').hidden = !on;
+  if (on) { if (drawOpen) openDraw(false); $$('.menu-item.open').forEach(it => { it.classList.remove('open'); it.querySelector('.menu-btn').setAttribute('aria-expanded', 'false'); }); $('#catPanel .sc-q')?.focus(); }
+}
+
+// rodiklio reikšmes surašo į pasirinkto lygio objektų savybę _sc
+function writeStatValues(lvl) {
+  for (const l of ORDER) for (const f of data[l].features) { delete f.properties._sc; delete f.properties._col; }
+  if (statInd) for (const f of data[lvl].features) {
+    const p = f.properties;
+    const key = statInd.regMode ? (p.name === 'Vilniaus apskritis' ? 'LT01' : 'LT02') : p._k;
+    const v = statInd.values.get(key);
+    if (v != null) p._sc = v;
+  }
+  map.getSource(lvl)?.setData(data[lvl]);
+}
+
+// Spalvos – ColorScale (src/color-scale.js): tolydus gradientas arba klasės, nustatymai įsimenami kiekvienam rodikliui.
+let statCtx = null, statScale = null;
+const fmtL = v => fmt(v, Math.abs(v) < 1 ? 3 : Math.abs(v) < 10 ? 2 : Math.abs(v) < 1000 ? 1 : 0);
+
+function applyStats() {
+  const lvl = $('#statLevel').value, ind = activeInd();
+  writeStatValues(lvl);
+  for (const l of ORDER) { map.setPaintProperty(l + '-fill', 'fill-color', 'rgba(0,0,0,0)'); setVis(l + '-nodata', false); }
+  const leg = $('#statLegend'), top = $('#statTop');
+  statCtx = null; statScale = null;
+  if (!ind) { leg.hidden = top.hidden = true; ColorScale.close(); return; }
+  $('#lyr-' + lvl).checked = true; syncAdminVisibility();
+  setVis(lvl + '-nodata', true); // be duomenų – pilkas brūkšniavimas
+  const vals = data[lvl].features.map(f => f.properties[ind.prop]).filter(v => v != null).sort((a, b) => a - b);
+  const div = !!(ind.diverging && vals.length && vals[0] < 0 && vals[vals.length - 1] > 0);
+  leg.hidden = false;
+  $('#statTitle').textContent = ind.label;
+  $('#statSub').textContent = [ind.sub, ind.period].filter(Boolean).join(' · ');
+  $('#statSub').hidden = !$('#statSub').textContent;
+  if (!vals.length) {
+    $('#statScale').innerHTML = ''; $('#statScaleBtn').hidden = true;
+    $('#statClasses').innerHTML = '<li><i class="nodata"></i><span>Nėra duomenų</span></li>';
+    $('#statSrc').textContent = 'Šiam lygiui ir pasirinkimui duomenų nėra.';
+    top.hidden = true; ColorScale.close(); return;
+  }
+  $('#statScaleBtn').hidden = false;
+  const kind = div ? 'div' : 'seq';
+  const key = 'stat:' + (ind.id || ind.label) + (div ? ':d' : '');
+  const defaults = () => ColorScale.defaults(vals, kind);
+  statCtx = { lvl, ind, vals, kind, key, defaults, settings: { ...defaults(), ...(ColorScale.store.get(key) || {}) } };
+  paintStats();
+  $('#statSrc').textContent = (ind.lt != null ? `Lietuva: ${withUnit(ind.lt, ind.unit)}. `.replace('.. ', '. ') : '') + 'Šaltinis: ' + ind.source + '.' + (div ? ' Raudona – mažėjimas, mėlyna – augimas.' : '');
+  const best = [...data[lvl].features].filter(f => f.properties[ind.prop] != null)
+    .sort((a, b) => b.properties[ind.prop] - a.properties[ind.prop]).slice(0, 5);
+  const mx = Math.max(...best.map(f => Math.abs(f.properties[ind.prop]))) || 1;
+  top.innerHTML = '<li class="th"><span>Didžiausios reikšmės</span></li>' + best.map(f => `<li><span>${esc(f.properties.name)}</span><b>${fmt(f.properties[ind.prop], 1)}</b><i style="width:${(Math.abs(f.properties[ind.prop]) / mx * 100).toFixed(1)}%"></i></li>`).join('');
+  top.hidden = false;
+  ColorScale.retarget(statTarget());
+}
+
+// nuspalvina pagal statCtx.settings ir perpiešia legendą
+function paintStats() {
+  const c = statCtx; if (!c) return;
+  const { lvl, ind, vals, kind, settings: s } = c;
+  const sc = statScale = ColorScale.build(vals, s, kind, { lt: ind.lt });
+  for (const f of data[lvl].features) { const v = f.properties[ind.prop]; if (v != null) f.properties._col = sc.colorOf(v); else delete f.properties._col; }
+  map.getSource(lvl)?.setData(data[lvl]);
+  map.setPaintProperty(lvl + '-fill', 'fill-color', ['coalesce', ['get', '_col'], 'rgba(0,0,0,0)']);
+  map.setPaintProperty(lvl + '-fill', 'fill-opacity', ['case', ['boolean', ['feature-state', 'hover'], false], Math.min(1, s.opacity + 0.18), s.opacity]);
+  const items = data[lvl].features.filter(f => f.properties[ind.prop] != null).map(f => ({ v: f.properties[ind.prop], name: f.properties.name }));
+  ColorScale.legend($('#statScale'), sc, { fmt: fmtL, unit: ind.unit && !/^\d/.test(ind.unit) ? ind.unit : '', items,
+    onBreaks: br => { c.settings = { ...c.settings, method: 'custom', breaks: br, n: br.length + 1 }; ColorScale.store.set(c.key, c.settings); paintStats(); ColorScale.retarget(statTarget()); } });
+  const missing = data[lvl].features.length - vals.length;
+  const rng = q => q.min === q.max ? withUnit(q.min, ind.unit) : `${fmt(q.min, 1)} – ${withUnit(q.max, ind.unit)}`;
+  $('#statClasses').innerHTML = (s.mode === 'class' ? [...sc.classes].filter(q => q.n).reverse().map(q => `<li><i style="background:${q.color}"></i><span>${esc(rng(q))}</span><small>${q.n}</small></li>`).join('') : '')
+    + (missing ? `<li><i class="nodata"></i><span>Nėra duomenų</span><small>${missing}</small></li>` : '');
+  $('#statClasses').hidden = !$('#statClasses').innerHTML;
+}
+
+function statTarget() {
+  const c = statCtx; if (!c) return null;
+  return {
+    key: c.key, title: c.ind.label, kind: c.kind, lt: c.ind.lt, minVal: c.vals[0], settings: c.settings, defaults: c.defaults,
+    fmt: fmtL, autoLo: () => c.vals[0], autoHi: () => c.vals[c.vals.length - 1], currentBreaks: () => statScale?.breaks || [],
+    onChange: s => { c.settings = s; paintStats(); },
+    exportPNG: () => ColorScale.exportPNG(map, { title: c.ind.label, sub: [c.ind.sub, c.ind.period, LEVELS[c.lvl].label === 'Seniūnija' ? 'seniūnijos' : LEVELS[c.lvl].label === 'Savivaldybė' ? 'savivaldybės' : 'apskritys'].filter(Boolean).join(' · '),
+      source: 'Šaltinis: ' + c.ind.source, sc: statScale, fmt: fmtL, unit: c.ind.unit, name: (c.ind.label || 'zemelapis').replace(/[^\p{L}\p{N} _-]/gu, '').slice(0, 60) })
+      .catch(() => alert('Nepavyko išsaugoti paveikslėlio. Pabandyk kitą pagrindą (pvz. „Šviesus“) – kai kurios plytelės neleidžia eksportuoti.'))
+  };
+}
+
+// ---------- matomumas ----------
+function setVis(id, on) { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); }
+// ribų spalvos: ant tamsių pagrindų (ortofoto, tamsus) – šviesios linijos
+function themeLines(base) {
+  const darkBg = base === 'sat' || base === 'dark';
+  const colors = darkBg ? { seniunijos: '#d9dbe4', savivaldybes: '#ffffff', apskritys: '#ffd23f' } : { seniunijos: '#6b6f80', savivaldybes: '#14110f', apskritys: '#1d2bd8' };
+  for (const l of ORDER) if (map.getLayer(l + '-line')) map.setPaintProperty(l + '-line', 'line-color', colors[l]);
+  if (map.getLayer('valstybe-line')) map.setPaintProperty('valstybe-line', 'line-color', darkBg ? '#ff5a4f' : '#c1121f');
+  const pc = parcelColor(base);
+  (parcelParts || []).forEach((_, i) => {
+    if (map.getLayer('parcels-line-' + i)) map.setPaintProperty('parcels-line-' + i, 'line-color', pc);
+    if (map.getLayer('parcels-fill-' + i)) map.setPaintProperty('parcels-fill-' + i, 'fill-color', pc);
+  });
+  (parcelOverview || []).forEach((_, i) => {
+    if (map.getLayer('parcels-oline-' + i)) map.setPaintProperty('parcels-oline-' + i, 'line-color', pc);
+    if (map.getLayer('parcels-ofill-' + i)) map.setPaintProperty('parcels-ofill-' + i, 'fill-color', pc);
+  });
+}
+// sklypų ribos: ant tamsių pagrindų balta, ant šviesių – elektrinė violetinė
+function parcelColor(base = $('#baseSeg button.on')?.dataset.base) { return base === 'sat' || base === 'dark' ? '#ffffff' : '#7a1cff'; }
+// Mėlynas taškelis ant meniu mygtuko, kai tame meniu kas nors įjungta (valstybės siena – ne sluoksnis, neskaičiuojama).
+function updateMenuDots() {
+  document.querySelectorAll('.menu-item').forEach(mi => {
+    const drop = mi.querySelector('.drop'), btn = mi.querySelector('.menu-btn'); if (!drop || !btn) return;
+    let on = [...drop.querySelectorAll('input[type=checkbox]:checked')].some(i => i.id !== 'lyr-valstybe' && !i.closest('.no-dot'));
+    if (mi.id === 'statMenu' && statInd) on = true;
+    btn.classList.toggle('has-on', on);
+    btn.title = on ? 'Šiame meniu yra įjungtų sluoksnių' : '';
+  });
+}
+let dotRaf = 0;
+const scheduleDots = () => { cancelAnimationFrame(dotRaf); dotRaf = requestAnimationFrame(updateMenuDots); };
+document.addEventListener('change', scheduleDots, true);
+document.addEventListener('click', () => setTimeout(scheduleDots, 50), true);
+setInterval(updateMenuDots, 2000); // programiškai pakeistiems jungikliams
+window.syncAdminVisibility = () => syncAdminVisibility();
+window.themeLines = b => themeLines(b);
+window.currentBase = () => document.querySelector('#baseSeg button.on')?.dataset.base;
+function syncAdminVisibility() {
+  setVis('valstybe-line', $('#lyr-valstybe').checked);
+  for (const l of ORDER) { const on = $('#lyr-' + l).checked; setVis(l + '-line', on); setVis(l + '-fill', on); }
+  const off = $('#lyr-official').checked;
+  for (const [key, url] of Object.entries(C.official)) {
+    if (off && !map.getSource('off-' + key)) { // įkeliama tik įjungus
+      map.addSource('off-' + key, { type: 'vector', url: 'pmtiles://' + url, attribution: '© Registrų centras (CC BY 4.0)' });
+      map.addLayer({ id: 'off-' + key, type: 'line', source: 'off-' + key, 'source-layer': key,
+        paint: { 'line-color': '#c1121f', 'line-width': key === 'counties' ? 2 : key === 'municipalities' ? 1.3 : 0.6, 'line-dasharray': [3, 2] } }, 'sel-line');
+    }
+    setVis('off-' + key, off);
+  }
+}
+const visibleLevels = () => ORDER.filter(l => $('#lyr-' + l).checked);
+
+// ---------- sklypai ----------
+// Sklypai: RC (govlt/national-boundaries, CC BY 4.0), padalinti į kelias PMTiles dalis (data/sklypai/, žr. scripts/sklypai-dalinti.py),
+// kad tilptų GitHub Pages. MapLibre krauna tik tas dalis, kurių ribose yra matomas plotas.
+let parcelParts = null, parcelOverview = null;
+const parcelFillIds = () => (parcelParts || []).map((_, i) => 'parcels-fill-' + i);
+async function toggleParcels(on) {
+  const note = $('#parcelsNote');
+  if (on && !parcelParts) {
+    let m;
+    try {
+      m = await fetch(C.parcels + 'meta.json').then(r => { if (!r.ok) throw 0; return r.json(); });
+      parcelParts = m.parts;
+    } catch {
+      note.hidden = false;
+      note.textContent = 'Sklypų duomenų nerasta (data/sklypai/). Žr. README – „Sklypų įjungimas“.';
+      $('#lyr-parcels').checked = false; return;
+    }
+    parcelParts.forEach((pt, i) => {
+      map.addSource('parcels-' + i, { type: 'vector', url: 'pmtiles://' + new URL(C.parcels + pt.file, document.baseURI).href, attribution: '© Registrų centras (CC BY 4.0)' });
+      map.addLayer({ id: 'parcels-fill-' + i, type: 'fill', source: 'parcels-' + i, 'source-layer': 'parcels', minzoom: 14, paint: { 'fill-color': parcelColor(), 'fill-opacity': 0.04 } }, 'sel-line');
+      map.addLayer({ id: 'parcels-line-' + i, type: 'line', source: 'parcels-' + i, 'source-layer': 'parcels', minzoom: 14, paint: { 'line-color': parcelColor(), 'line-width': ['interpolate', ['linear'], ['zoom'], 14, 0.7, 18, 1.8] } }, 'sel-line');
+    });
+    // apžvalgos plytelės (12–13 mastelis, supaprastinti kontūrai, be atributų; scripts/sklypai-apzvalga.py)
+    parcelOverview = m.overview || [];
+    parcelOverview.forEach((pt, i) => {
+      map.addSource('parcels-o-' + i, { type: 'vector', url: 'pmtiles://' + new URL(C.parcels + pt.file, document.baseURI).href, attribution: '© Registrų centras (CC BY 4.0)' });
+      map.addLayer({ id: 'parcels-ofill-' + i, type: 'fill', source: 'parcels-o-' + i, 'source-layer': 'parcels', minzoom: 12, maxzoom: 14, paint: { 'fill-color': parcelColor(), 'fill-opacity': 0.02 } }, 'sel-line');
+      map.addLayer({ id: 'parcels-oline-' + i, type: 'line', source: 'parcels-o-' + i, 'source-layer': 'parcels', minzoom: 12, maxzoom: 14,
+        paint: { 'line-color': parcelColor(), 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 0.3, 14, 0.7], 'line-opacity': ['interpolate', ['linear'], ['zoom'], 12, 0.55, 13.5, 0.9] } }, 'sel-line');
+    });
+  }
+  const minZ = parcelOverview?.length ? 12 : 14;
+  note.hidden = !on || map.getZoom() >= minZ;
+  if (on && map.getZoom() < minZ) note.textContent = minZ === 12 ? 'Priartink iki 12 lygio (miesto mastelio), kad matytum sklypus.' : 'Priartink iki 14 lygio (kelių gatvių mastelio), kad matytum sklypus.';
+  (parcelParts || []).forEach((_, i) => { setVis('parcels-fill-' + i, on); setVis('parcels-line-' + i, on); });
+  (parcelOverview || []).forEach((_, i) => { setVis('parcels-ofill-' + i, on); setVis('parcels-oline-' + i, on); });
+}
+
+// ---------- gyventojų įvertis poligonui ----------
+function populationIn(poly) {
+  const bb = turf.bbox(poly); let sum = 0; const parts = [];
+  for (const m of data.savivaldybes.features) {
+    const p = m.properties; if (!p.gyventojai) continue;
+    const mb = turf.bbox(m);
+    if (mb[0] > bb[2] || mb[2] < bb[0] || mb[1] > bb[3] || mb[3] < bb[1]) continue;
+    try {
+      const inter = turf.intersect(turf.featureCollection([poly, m]));
+      if (!inter) continue;
+      const share = turf.area(inter) / turf.area(m);
+      sum += share * p.gyventojai; parts.push({ name: p.name, share });
+    } catch {}
+  }
+  return { sum, parts: parts.sort((a, b) => b.share - a.share) };
+}
+const parentOf = (f, lvl) => data[lvl].features.find(x => turf.booleanPointInPolygon(turf.pointOnFeature(f), x));
+
+// ---------- kortelė ----------
+// Vieno paspaudimo metu kortelės kaupiamos (cardStack), kad būtų matoma visų įjungtų sluoksnių informacija kartu
+let cardStack = null;
+function showCard(html) {
+  if (cardStack) { // dalys dedamos iškart (moduliai po to ieško savo laukelių kortelėje)
+    if (!cardStack.n++) $('#cardBody').innerHTML = '';
+    const sec = document.createElement('section'); sec.className = 'card-part'; sec.innerHTML = html;
+    $('#cardBody').append(sec); $('#card').hidden = false; return;
+  }
+  $('#cardBody').innerHTML = html; $('#card').hidden = false;
+}
+function hideCard() { $('#card').hidden = true; $('#cardBody').innerHTML = ''; setSel(null); }
+function setSel(f) { map.getSource('sel')?.setData({ type: 'FeatureCollection', features: f ? [f] : [] }); }
+const row = (k, v) => `<div class="kv"><span>${esc(k)}</span><b>${v}</b></div>`;
+
+function pointRows(lngLat) {
+  const [E, N] = toLKS94(lngLat.lng, lngLat.lat);
+  let h = '';
+  if (map.getTerrain()) { const el = map.queryTerrainElevation(lngLat); if (el != null) h = row('Aukštis ≈', fmt(el / (map.getTerrain().exaggeration || 1), 0) + ' m'); }
+  return row('WGS84', `${lngLat.lat.toFixed(5)}, ${lngLat.lng.toFixed(5)}`) + row('LKS94 (E, N)', `${fmt(E, 1)}; ${fmt(N, 1)}`) + h;
+}
+
+let cardFeature = null;
+// Herbas: Wikidata savybė P94 (herbo paveikslas) → Wikimedia Commons. Jei savivaldybės įraše herbo nėra,
+// imamas jos centro (P36) herbas. Įkeliama naršyklėje, rezultatas įsimenamas.
+const coaCache = new Map();
+const wdClaims = qid => fetch(`https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${encodeURIComponent(qid)}&props=claims&format=json&origin=*`)
+  .then(r => r.ok ? r.json() : null).then(j => j?.entities?.[qid]?.claims || {});
+const wdFirst = (claims, prop) => {
+  const cs = (claims[prop] || []).filter(c => c.rank !== 'deprecated');
+  return (cs.find(c => c.rank === 'preferred') || cs[0])?.mainsnak?.datavalue?.value;
+};
+function coatOfArms(qid) {
+  if (!qid) return Promise.resolve(null);
+  if (!coaCache.has(qid)) coaCache.set(qid, (async () => {
+    const cl = await wdClaims(qid);
+    let file = wdFirst(cl, 'P94');
+    const center = wdFirst(cl, 'P36')?.id;
+    if (!file && center) file = wdFirst(await wdClaims(center), 'P94');
+    return file ? `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file.replace(/ /g, '_'))}?width=160` : null;
+  })().catch(() => null));
+  return coaCache.get(qid);
+}
+
+// Kas vadovauja: savivaldybėms – meras (data/valdzia.json). Seniūnai skiriami administracijos direktoriaus
+// ir vieno atviro jų sąrašo nėra, apskritys nuo 2010 m. vadovų neturi.
+let valdzia = window.LT_DATA?.valdzia || null;
+if (!valdzia) fetch('data/valdzia.json').then(r => r.json()).then(j => { valdzia = j; }).catch(() => {});
+function leaderRows(lvl, p) {
+  if (lvl !== 'savivaldybes') return '';
+  const m = valdzia?.mayors?.[p.name];
+  if (!m) return '';
+  const role = m.acting ? 'Laikinai eina mero pareigas' : 'Meras';
+  // partija – ta, kuri iškėlė rinkimuose (narystė vėliau galėjo pasikeisti ar būti sustabdyta)
+  const when = m.prev || m.acting ? '' : ' · iškėlė 2023 m.';
+  const party = m.party ? `<small>${esc(m.party)}${when}</small>` : '<small>partija nenurodyta</small>';
+  const tip = [m.note, m.acting || m.prev ? '' : 'Išrinktas 2023 m. savivaldos rinkimuose.', `Patikrinta ${valdzia.checked}.`].filter(Boolean).join(' ');
+  return `<div class="leader" title="${esc(tip)}"><span>${role}</span><b>${esc(m.name)}</b>${party}${m.note ? `<p class="hint">${esc(m.note)}</p>` : ''}</div>`;
+}
+
+// Valstybės kortelė: Seimas ir viešieji finansai (src/government.js)
+function stateCard(lngLat) {
+  setSel(null); cardFeature = null;
+  const pop = (data.savivaldybes?.features || []).reduce((s, f) => s + (f.properties.gyventojai || 0), 0);
+  showCard(`<p class="eyebrow">Valstybė</p><h3>Lietuvos Respublika</h3>
+    ${pop ? row('Gyventojai (2024)', fmt(pop)) : ''}
+    <div id="govState"><p class="hint">Įkeliama…</p></div>
+    <details class="more"><summary>Paspaustas taškas</summary>${pointRows(lngLat)}</details>`);
+  Government.load().then(() => { const b = $('#govState'); if (b) b.innerHTML = Government.seimasHtml() + Government.stateFinanceHtml(); });
+}
+
+function adminCard(lvl, f, lngLat) {
+  cardFeature = { lvl, f };
+  setSel(f);
+  const p = f.properties;
+  let parent = '';
+  if (lvl === 'seniunijos') { const m = parentOf(f, 'savivaldybes'); if (m) parent = m.properties.name; }
+  if (lvl === 'savivaldybes') { const a = parentOf(f, 'apskritys'); if (a) parent = a.properties.name; }
+  const ind = activeInd();
+  const statRow = ind && $('#statLevel').value === lvl && p[ind.prop] != null
+    ? row(ind.label + (ind.period ? ` (${ind.period})` : ''), esc(withUnit(p[ind.prop], ind.unit))) : '';
+  let pop = '';
+  if (p.gyventojai) pop = row('Gyventojai (2024)', fmt(p.gyventojai)) + row('Tankis', fmt(p.tankis, 1) + ' gyv./km²');
+  else { const est = populationIn(f); if (est.sum) pop = row('Gyventojai ≈', fmt(Math.round(est.sum / 10) * 10) + ' <small>(pagal savivaldybės tankį)</small>'); }
+  const edited = overrides[lvl]?.[p.name];
+  // bendrasis planas: savivaldybei – jos, seniūnijai – jos savivaldybės
+  const bpMuni = lvl === 'savivaldybes' ? f : lvl === 'seniunijos' ? parentOf(f, 'savivaldybes') : null;
+  showCard(`
+    <p class="eyebrow">${esc(LEVELS[lvl].label)}${parent ? ' · ' + esc(parent) : ''}</p>
+    <div class="card-head"><h3>${esc(p.name)}</h3><img class="coa" alt="${esc(p.name)} herbas" hidden></div>
+    ${leaderRows(lvl, p)}
+    ${row('Plotas', fmt(p.plotas_km2, 2) + ' km²')}${pop}${statRow}
+    ${lvl === 'savivaldybes' ? '<div id="govBox"></div>' : ''}
+    <details class="more" id="moreInfo"><summary>Daugiau informacijos</summary>${pointRows(lngLat)}${p.wikidata ? row('Wikidata', `<a href="https://www.wikidata.org/wiki/${esc(p.wikidata)}" target="_blank" rel="noopener">${esc(p.wikidata)}</a>`) : ''}
+      ${bpMuni ? `<p class="el-h">Bendrasis planas${lvl === 'seniunijos' ? ` <small>(${esc(bpMuni.properties.name)})</small>` : ''}</p><div id="bpDocs"></div>` : ''}</details>
+    ${edited ? '<p class="note">Šios ribos geometrija pakeista tavo naršyklėje.</p>' : ''}
+    <div class="btnrow">
+      ${bpMuni ? `<button data-act="bp" class="primary">Rodyti bendrąjį planą</button>` : ''}
+      <button data-act="edit">Koreguoti ribą</button>
+      <button data-act="ifc" title="Revit, ArchiCAD – reljefas ir pastatai su LKS94">3D modelis IFC</button>
+      <button data-act="dxf" title="AutoCAD, Civil 3D – LKS94 koordinatės">3D modelis DXF</button>
+      <button data-act="obj" title="Blender, žaidimų varikliai">3D reljefas (.obj)</button>
+      <button data-act="r16">Aukščių žemėlapis (.r16)</button>
+      ${edited ? '<button data-act="reset">Grąžinti originalą</button>' : ''}
+      <a class="btn" href="https://lt.wikipedia.org/wiki/${encodeURIComponent(p.name.replace(/ /g, '_'))}" target="_blank" rel="noopener">Vikipedija</a>
+    </div>
+    <p class="prog" id="prog"></p>`);
+  if (lvl === 'savivaldybes' && window.Government) Government.load().then(() => {
+    const box = $('#govBox'); if (!box || cardFeature?.f !== f) return;
+    const hy = window.hist?.active() && window.hist.year?.();
+    if (hy && hy < 2026) { Government.loadHist().then(() => { if ($('#govBox') === box) box.innerHTML = Government.histSavHtml(p.name, hy); }); return; }
+    box.innerHTML = Government.councilHtml(p.name) + Government.budgetHtml(p.name, p.gyventojai);
+  });
+  if (bpMuni && plans) {
+    const pt = turf.pointOnFeature(bpMuni).geometry.coordinates;
+    let filled = false; // užklausa siunčiama tik atidarius „Daugiau informacijos“
+    $('#moreInfo').addEventListener('toggle', e => { if (e.target.open && !filled) { filled = true; plans.fillMunicipalityCard($('#bpDocs'), { lng: pt[0], lat: pt[1] }); } });
+  }
+  coatOfArms(p.wikidata).then(url => {
+    const img = $('#cardBody .coa');
+    if (!url || !img || cardFeature?.f !== f) return;
+    img.onload = () => { img.hidden = false; };
+    img.src = url;
+  });
+}
+
+// Žemės sklypų paskirtys: RC NTR paskirčių tipų klasifikatorius (data.gov.lt, rinkinys 1897, CC BY 4.0), sklypams – kodai 610–999
+const LAND_PURPOSE = {
+  610: 'Žemės ūkio', 611: 'Žemės ūkio (sodų, senas kodas)', 612: 'Žemės ūkio (sodų)', 710: 'Miškų ūkio', 810: 'Konservacinė', 820: 'Vandens ūkio',
+  910: 'Valstybinio vandenų fondo', 920: 'Laisvos valstybinės žemės fondo', 940: 'Kita (gyvenamosios teritorijos)', 950: 'Kita (individualiems namams)',
+  952: 'Kita (mažaaukščių statinių teritorija)', 953: 'Kita (daugiaaukščių statinių teritorija)', 954: 'Kita (daugiabučiams namams)',
+  956: 'Kita (socialiniams objektams)', 957: 'Kita (nuotekų valymo teritorija)', 958: 'Kita (susisiekimo ir komunikacijų)',
+  959: 'Kita (inžinerinės infrastruktūros teritorija)', 960: 'Kita (naudingųjų iškasenų)', 966: 'Kita (krašto apsaugos tikslams)',
+  967: 'Kita (valstybės sienos apsaugai)', 968: 'Kita (rekreaciniams statiniams)', 970: 'Kita (pramonės ir sandėliavimo statiniams)',
+  972: 'Kita (komercinei veiklai)', 978: 'Kita (atliekų saugojimui ir utilizavimui)', 980: 'Kita (specialiajai paskirčiai)',
+  982: 'Kita (savivaldybių poreikiams)', 990: 'Kita (ne žemės ir ne miškų ūkio)', 992: 'Kita (vandens telkinys)', 993: 'Kita (infrastruktūros teritorija)',
+  994: 'Kita (visuomeninės paskirties teritorija)', 995: 'Kitos paskirties žemė', 996: 'Kita (bendrojo naudojimo teritorija)', 997: 'Kita (atskirųjų želdynų teritorija)', 999: 'Tarpinė'
+};
+const landGroup = c => c === 999 ? 'Tarpinė' : c >= 900 && c !== 910 ? 'Kitos paskirties žemė' : c >= 910 ? 'Vandens ūkio' : c >= 820 ? 'Vandens ūkio' : c >= 810 ? 'Konservacinė' : c >= 710 ? 'Miškų ūkio' : c >= 610 ? 'Žemės ūkio' : '';
+function parcelCard(f, lngLat) {
+  cardFeature = null; setSel(null);
+  const p = f.properties;
+  showCard(`<p class="eyebrow">Žemės sklypas</p><h3>${esc(p.cadastral_number || 'Sklypas')}</h3>
+    ${row('Plotas', esc(p.area_ha) + ' ha')}${row('Unikalus Nr.', esc(p.unique_number))}
+    ${p.purpose_id != null ? row('Pagrindinė paskirtis', esc(LAND_PURPOSE[p.purpose_id] ? `${landGroup(+p.purpose_id)}${LAND_PURPOSE[p.purpose_id] !== landGroup(+p.purpose_id) ? ' – ' + LAND_PURPOSE[p.purpose_id] : ''}` : 'kodas ' + p.purpose_id)) : ''}
+    ${p.status_id != null ? row('Statuso kodas', esc(p.status_id)) : ''}
+    <details class="more"><summary>Daugiau informacijos</summary>${pointRows(lngLat)}</details>
+    <div class="btnrow">
+      <button data-act="ifc" title="Revit, ArchiCAD – sklypo reljefas ir pastatai su LKS94">3D modelis IFC</button>
+      <button data-act="dxf" title="AutoCAD, Civil 3D – LKS94 koordinatės">3D modelis DXF</button>
+      <button data-act="obj" title="Blender, žaidimų varikliai">3D reljefas (.obj)</button>
+    </div><p class="prog" id="prog"></p>
+    <p class="src">Šaltinis: Registrų centras, atviri duomenys (CC BY 4.0).</p>`);
+  return parcelFeature(f);
+}
+// visas sklypo kontūras: matomos plytelės jį gali būti apkarpiusios – sujungiamos visos to sklypo dalys
+function parcelFeature(f) {
+  const id = f.properties.unique_number ?? f.properties.cadastral_number;
+  const parts = map.queryRenderedFeatures({ layers: [f.layer.id] }).filter(x => (x.properties.unique_number ?? x.properties.cadastral_number) === id);
+  let g = f;
+  if (parts.length > 1) { try { g = turf.union(turf.featureCollection(parts.map(x => turf.feature(x.geometry)))) || f; } catch {} }
+  return { type: 'Feature', geometry: g.geometry, properties: { name: 'sklypas ' + String(f.properties.cadastral_number || id || '').replace(/[:/]/g, '-') } };
+}
+
+const HINTS = {
+  polygon: 'Spausk žemėlapyje kampų taškus. Užbaik paspaudęs pirmąjį tašką.',
+  linestring: 'Spausk taškus. Užbaik paspaudęs paskutinį tašką dar kartą.',
+  point: 'Spausk žemėlapyje, kur padėti tašką.',
+  rectangle: 'Spausk vieną kampą, tada priešingą.',
+  circle: 'Spausk centrą, tada spindulio galą.',
+  freehand: 'Spausk, vesk pelę ir spausk dar kartą, kad užbaigtum.',
+  select: 'Tempk taškus arba visą figūrą; tarpiniai taškai prideda naujų. Delete – ištrinti tašką.',
+  static: 'Spausk brėžinį žemėlapyje ar sąraše – pakeisi pavadinimą, spalvas, aprašymą. Naujam brėžiniui pasirink įrankį.'
+};
+function measureRows(f, withPop) {
+  const g = f.geometry;
+  if (g.type === 'Polygon') {
+    let html = row('Plotas', fmtArea(turf.area(f))) + row('Perimetras', fmtLen(turf.length(turf.polygonToLine(f)) * 1000));
+    if (withPop) {
+      const est = populationIn(f);
+      html += row('Gyventojai ≈', fmt(Math.round(est.sum / 10) * 10))
+        + (est.parts.length ? `<p class="src">Apima: ${est.parts.slice(0, 4).map(x => esc(x.name.replace(' savivaldybė', '')) + ' ' + fmt(x.share * 100, 1) + '%').join(', ')}${est.parts.length > 4 ? '…' : ''}. Įvertis pagal savivaldybių gyventojų tankį.</p>` : '');
+    }
+    return html;
+  }
+  if (g.type === 'LineString') return row('Ilgis', fmtLen(turf.length(f) * 1000)) + row('Taškų', g.coordinates.length);
+  return pointRows({ lng: g.coordinates[0], lat: g.coordinates[1] });
+}
+const KIND = { Polygon: 'Poligonas', LineString: 'Linija', Point: 'Taškas' };
+let liveRaf = 0;
+function liveMeasure(ids) {
+  if (!drawOpen || tool === 'select' || tool === 'static') return;
+  cancelAnimationFrame(liveRaf);
+  liveRaf = requestAnimationFrame(() => {
+    for (const id of ids) {
+      const f = draw.hasFeature(id) && draw.getSnapshotFeature(id);
+      if (!f || f.properties.adminEdit || f.geometry.type === 'Point' || f.properties.mode !== tool) continue;
+      if (f.geometry.type === 'Polygon' && f.geometry.coordinates[0].length < 4) continue;
+      $('#drawInfo').innerHTML = `<h4>${KIND[f.geometry.type]} <small class="muted">braižoma…</small></h4>${measureRows(f, false)}`;
+      return;
+    }
+  });
+}
+
+async function exportCurrent(kind, f = cardFeature?.f, prog = $('#prog')) {
+  if (!f || !prog) return;
+  prog.textContent = 'Renkami aukščių duomenys…';
+  try {
+    const res = await exportTerrain(f, { tiles: C.dem.tiles, onProgress: x => prog.textContent = `Renkami aukščių duomenys… ${Math.round(x * 100)}%` });
+    const base = (f.properties?.name || 'reljefas').replace(/[^\p{L}\p{N} _-]/gu, '').trim().replace(/\s+/g, '_') || 'reljefas';
+    const i = res.info;
+    let extra = '', blist = [];
+    const model = kind === 'obj' || kind === 'ifc' || kind === 'dxf';
+    if (model && buildings?.isOn()) {
+      prog.textContent = 'Renkami pastatai…';
+      const b = await buildings.within(f);
+      blist = b.list;
+      if (kind === 'obj' && b.list.length) extra = '\n' + buildingsOBJ(b.list, { ground: res.ground, toLocal: res.toLocal, vOffset: res.vCount }).text;
+      res.info.bld = b.list.length; res.info.bldNote = b.note;
+    }
+    if (kind === 'obj') download(base + '.obj', res.obj + extra, 'text/plain');
+    else if (kind === 'ifc') { prog.textContent = 'Kuriamas IFC…'; download(base + '.ifc', modelExport.ifc({ mesh: res.mesh, buildings: blist, ground: res.ground, name: base, useName: u => buildings?.useName(u), srcName: x => buildings?.srcName(x) }), 'application/x-step'); }
+    else if (kind === 'dxf') { prog.textContent = 'Kuriamas DXF…'; download(base + '.dxf', modelExport.dxf({ mesh: res.mesh, buildings: blist, ground: res.ground }), 'application/dxf'); }
+    else download(`${base}_${i.cols}x${i.rows}.r16`, res.r16, 'application/octet-stream');
+    const coordNote = kind === 'ifc' ? ' Koordinatės: LKS94 (EPSG:3346) per IfcMapConversion, aukščiai LAS07.' : kind === 'dxf' ? ' Koordinatės: LKS94 (EPSG:3346), metrai.' : '';
+    prog.textContent = `Paruošta: ${i.cols}×${i.rows} taškų, žingsnis ${fmt(i.step, 1)} m, aukščiai ${fmt(i.rawMin, 0)}–${fmt(i.rawMax, 0)} m.` + (i.bld != null ? ` Pastatų: ${fmt(i.bld)}${i.bldNote ? ' (' + i.bldNote + ')' : ''}.` : (model ? ' Įjunk „3D pastatai“, kad pastatai būtų įtraukti.' : '')) + coordNote;
+  } catch (e) { prog.textContent = 'Nepavyko: ' + e.message; }
+}
+
+// ---------- braižymas ----------
+let draw, drawings, tool = 'static', editing = null, drawOpen = false;
+function initDraw() {
+  const T = window.terraDraw;
+  const editable = { feature: { draggable: true, coordinates: { draggable: true, midpoints: true, deletable: true } } };
+  draw = new T.TerraDraw({
+    adapter: new window.terraDrawMaplibreGlAdapter.TerraDrawMapLibreGLAdapter({ map }),
+    modes: [
+      new T.TerraDrawPointMode(), new T.TerraDrawLineStringMode(), new T.TerraDrawPolygonMode(),
+      new T.TerraDrawRectangleMode(), new T.TerraDrawCircleMode(), new T.TerraDrawFreehandMode(),
+      new T.TerraDrawSelectMode({ flags: { point: { feature: { draggable: true } }, linestring: editable, polygon: editable,
+        rectangle: { feature: { draggable: true } }, circle: { feature: { draggable: true } }, freehand: { feature: { draggable: true } } } })
+    ]
+  });
+  draw.start();
+  drawings = Drawings({
+    map, draw, esc, fmt, fmtArea, fmtLen, download, measureRows, showCard, hideCard,
+    setTool, panelOpen: () => drawOpen, openPanel: () => { if (!drawOpen) openDraw(true, true); },
+    clearInfo: () => { $('#drawInfo').innerHTML = ''; },
+    exportTerrain: (kind, f, prog) => exportCurrent(kind, f, prog)
+  });
+  const DRAW_MODES = ['point', 'linestring', 'polygon', 'rectangle', 'circle', 'freehand'];
+  draw.on('change', ids => { liveMeasure(ids); drawings.liveGeom(ids); });
+  draw.on('finish', id => { if (!editing && !drawings.isGeom() && DRAW_MODES.includes(tool)) drawings.onFinish(id); });
+}
+function openDraw(on, keepTool) {
+  if (editing || drawings?.isGeom()) return;
+  drawOpen = on;
+  if (on) $('#catPanel').hidden = true;
+  $('#drawPanel').hidden = !on;
+  $('#drawBtn').setAttribute('aria-pressed', String(on));
+  if (on) { hideCard(); if (!keepTool) $('#drawInfo').innerHTML = ''; setTool('static'); }
+  else { setTool('static'); drawings?.deselect(); }
+}
+function setTool(t) {
+  if ((editing || drawings?.isGeom()) && t !== 'select' && t !== 'static') return;
+  tool = t; draw.setMode(t);
+  $$('#toolbar button').forEach(b => b.classList.toggle('on', b.dataset.tool === t));
+  $('#drawHint').textContent = HINTS[t] || '';
+  $('#hoverTip').hidden = true;
+}
+
+// ribos koregavimas
+function startEdit() {
+  const { lvl, f } = cardFeature;
+  const polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
+  const res = draw.addFeatures(polys.map(rings => ({ type: 'Feature', geometry: { type: 'Polygon', coordinates: rings }, properties: { mode: 'polygon', adminEdit: true } })));
+  const ids = res.filter(r => r.valid).map(r => r.id);
+  if (!ids.length) { $('#prog').textContent = 'Šios ribos geometrija netinkama redaguoti (persikerta).'; return; }
+  if (drawOpen) openDraw(false);
+  editing = { lvl, name: f.properties.name, ids };
+  $('#card').hidden = true; setSel(null);
+  const bb = turf.bbox(f); map.fitBounds([[bb[0], bb[1]], [bb[2], bb[3]]], { padding: 90 });
+  $('#editTitle').textContent = 'Koreguojama: ' + f.properties.name + ' – tempk taškus';
+  $('#editBar').hidden = false;
+  setTool('select');
+  draw.selectFeature?.(ids[0]);
+}
+function endEdit(save) {
+  if (!editing) return;
+  const { lvl, name, ids } = editing;
+  if (save) {
+    const polys = ids.map(id => draw.getSnapshotFeature(id)).filter(Boolean).map(f => f.geometry.coordinates);
+    const geom = polys.length === 1 ? { type: 'Polygon', coordinates: polys[0] } : { type: 'MultiPolygon', coordinates: polys };
+    applyGeometry(lvl, name, geom);
+  }
+  draw.removeFeatures(ids.filter(id => draw.hasFeature(id)));
+  editing = null; $('#editBar').hidden = true; setTool('static');
+}
+function applyGeometry(lvl, name, geom) {
+  const f = data[lvl].features.find(x => x.properties.name === name);
+  f.geometry = geom;
+  overrides[lvl] = overrides[lvl] || {};
+  if (geom === originals[lvl + '|' + name]) delete overrides[lvl][name]; else overrides[lvl][name] = geom;
+  ls.set('ltz-overrides', overrides);
+  computeProps();
+  for (const l of ORDER) map.getSource(l).setData(data[l]);
+  applyStats();
+}
+
+// ---------- reljefo spalvos (aukščių skalė, paletė, kontrastas) ----------
+const RELIEF_PALS = {
+  topo: { n: 'Topografinė', c: ['#2f7d4f', '#6aa84f', '#b8cf6b', '#ecdf8c', '#e0b264', '#c47c43', '#8f4f34', '#6b3b2e'] },
+  hypso: { n: 'Hipsometrinė', c: ['#4c8c4a', '#9cc27a', '#e9e2a0', '#d6ad7b', '#a87452', '#7a5240', '#f2efe9'] },
+  ylgnbu: { n: 'Geltona–mėlyna', c: [...ColorScale.PAL.ylgnbu.c].reverse() },
+  magma: { n: 'Magma', c: [...ColorScale.PAL.magma.c].reverse() },
+  viridis: { n: 'Viridis', c: [...ColorScale.PAL.viridis.c].reverse() },
+  greys: { n: 'Pilka', c: [...ColorScale.PAL.greys.c].reverse() }
+};
+const RELIEF_DEF = { pal: 'topo', rev: false, lo: 0, hi: 300, gamma: 0, opacity: 0.72 };
+let relief = { ...RELIEF_DEF, ...ls.get('ltz-relief', {}) };
+function reliefStops() {
+  const st = RELIEF_PALS[relief.pal]?.c || RELIEF_PALS.topo.c, pal = ColorScale.ramp(relief.rev ? [...st].reverse() : st);
+  const g = 2 ** (-(relief.gamma || 0) / 50), lo = Math.max(-50, +relief.lo || 0), hi = Math.max(lo + 1, +relief.hi || 300), K = 12;
+  const out = [];
+  for (let i = 0; i <= K; i++) out.push(lo + (hi - lo) * i / K, pal((i / K) ** g));
+  return { out, pal, g, lo, hi };
+}
+function applyRelief() {
+  const { out, pal, g, lo, hi } = reliefStops();
+  const water = '#3d78ab', first = out[1];
+  const pre = lo > 0 ? [-60, water, -0.5, water, 0, first] : [-60, water, Math.min(-0.5, lo - 0.5), water];
+  const expr = ['interpolate', ['linear'], ['elevation'], ...pre, ...out];
+  for (const id of ['relief', 'topo-relief']) if (map.getLayer(id)) map.setPaintProperty(id, 'color-relief-color', expr);
+  if (map.getLayer('relief')) map.setPaintProperty('relief', 'color-relief-opacity', relief.opacity);
+  $('#reliefRamp').style.background = `linear-gradient(90deg,${Array.from({ length: 13 }, (_, i) => pal((i / 12) ** g)).join(',')})`;
+  $('#reliefTicks').innerHTML = [0, 1, 2, 3].map(i => `<span>${fmt(lo + (hi - lo) * i / 3)}${i === 3 ? ' m' : ''}</span>`).join('');
+  $('#reliefPals').innerHTML = Object.entries(RELIEF_PALS).map(([k, p]) => `<button type="button" data-rp="${k}" class="${k === relief.pal ? 'on' : ''}" title="${p.n}" aria-label="${p.n}" style="background:linear-gradient(90deg,${(relief.rev ? [...p.c].reverse() : p.c).join(',')})"></button>`).join('');
+  $('#reliefRev').checked = relief.rev; $('#reliefGamma').value = relief.gamma; $('#reliefOp').value = relief.opacity;
+  $('#reliefGv').textContent = relief.gamma > 0 ? '+' + relief.gamma : relief.gamma; $('#reliefOv').textContent = Math.round(relief.opacity * 100) + ' %';
+  if (document.activeElement !== $('#reliefLo')) $('#reliefLo').value = lo;
+  if (document.activeElement !== $('#reliefHi')) $('#reliefHi').value = hi;
+  $$('.rel-pre button').forEach(b => b.classList.toggle('on', b.dataset.r === `${lo},${hi}`));
+}
+function setRelief(p) { relief = { ...relief, ...p }; ls.set('ltz-relief', relief); applyRelief(); }
+function syncReliefLegend() {
+  const topo = $('#baseSeg button.on')?.dataset.base === 'topo';
+  $('#reliefLegend').hidden = !($('#reliefColor').checked || topo);
+}
+function initReliefScale() {
+  applyRelief(); syncReliefLegend();
+  $('#reliefCfgBtn').onclick = () => { const c = $('#reliefCfg'); c.hidden = !c.hidden; $('#reliefCfgBtn').setAttribute('aria-expanded', String(!c.hidden)); };
+  $('#reliefPals').onclick = e => { const b = e.target.closest('[data-rp]'); if (b) setRelief({ pal: b.dataset.rp }); };
+  $('#reliefRev').onchange = e => setRelief({ rev: e.target.checked });
+  $('#reliefGamma').oninput = e => setRelief({ gamma: +e.target.value });
+  $('#reliefOp').oninput = e => setRelief({ opacity: +e.target.value });
+  $('#reliefLo').oninput = e => { if (e.target.value !== '') setRelief({ lo: +e.target.value }); };
+  $('#reliefHi').oninput = e => { if (e.target.value !== '') setRelief({ hi: +e.target.value }); };
+  $$('.rel-pre button').forEach(b => b.onclick = () => { const [lo, hi] = b.dataset.r.split(',').map(Number); setRelief({ lo, hi }); });
+  $('#reliefReset').onclick = () => setRelief({ ...RELIEF_DEF });
+}
+
+// ---------- sąsaja ----------
+function bindUI() {
+  $('#baseSeg').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    $$('#baseSeg button').forEach(x => x.classList.toggle('on', x === b));
+    for (const id of Object.keys(C.basemaps)) setVis('base-' + id, id === b.dataset.base);
+    setVis('topo-relief', b.dataset.base === 'topo'); setVis('topo-hill', b.dataset.base === 'topo');
+    themeLines(b.dataset.base);
+    if (window.hist?.active()) window.hist.redraw();
+    syncReliefLegend();
+  });
+  $('#reliefColor').onchange = e => { setVis('relief', e.target.checked); syncReliefLegend(); };
+  $('#statScaleBtn').onclick = () => { if (ColorScale.isOpen()) ColorScale.close(); else if (statCtx) ColorScale.open(statTarget()); };
+  initReliefScale();
+  $('#hillshade').onchange = e => setVis('hillshade', e.target.checked);
+  $('#terrain3d').onchange = e => {
+    if (e.target.checked) { map.setTerrain({ source: 'dem-terrain', exaggeration: 2 }); map.easeTo({ pitch: 60, duration: 900 }); }
+    else { map.setTerrain(null); map.easeTo({ pitch: 0, duration: 600 }); }
+  };
+  for (const l of ORDER) $('#lyr-' + l).onchange = () => { syncAdminVisibility(); if (!$('#lyr-' + l).checked && $('#statLevel').value === l) clearStats(); };
+  $('#lyr-official').onchange = syncAdminVisibility;
+  $('#lyr-valstybe').onchange = syncAdminVisibility; // anksčiau neturėjo veiksmo – suveikdavo tik palietus kitą ribą
+  $('#lyr-parcels').onchange = e => toggleParcels(e.target.checked);
+  map.on('zoomend', () => { if ($('#lyr-parcels').checked) toggleParcels(true); });
+  $('#statLevel').onchange = e => levelChanged(e.target.value);
+  $('#catLevel').onchange = e => levelChanged(e.target.value);
+  $('#openCatalog').onclick = e => { e.stopPropagation(); openCatalog(true); };
+  $('#catClose').onclick = () => openCatalog(false);
+  $('#statClear').onclick = clearStats;
+
+  $('#toolbar').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setTool(b.dataset.tool); });
+  $('#drawBtn').onclick = e => { e.stopPropagation(); openDraw(!drawOpen); };
+  $('#drawClose').onclick = () => openDraw(false);
+  $('#editSave').onclick = () => drawings.isGeom() ? drawings.endGeom(true) : endEdit(true);
+  $('#editCancel').onclick = () => drawings.isGeom() ? drawings.endGeom(false) : endEdit(false);
+  $('#cardClose').onclick = () => { hideCard(); if (!drawOpen) drawings.deselect(); };
+  $('#cardBody').addEventListener('click', e => {
+    const a = e.target.closest('[data-act]')?.dataset.act; if (!a) return;
+    if (a === 'edit') startEdit();
+    if (a === 'bp') {
+      const { lvl, f } = cardFeature, m = lvl === 'savivaldybes' ? f : parentOf(f, 'savivaldybes'); if (!m) return;
+      const pt = turf.pointOnFeature(m).geometry.coordinates;
+      plans.showMunicipality(m.properties.name, turf.bbox(m), { lng: pt[0], lat: pt[1] });
+      hideCard();
+    }
+    if (a === 'obj' || a === 'r16' || a === 'ifc' || a === 'dxf') exportCurrent(a);
+    if (a === 'reset') { const { lvl, f } = cardFeature; applyGeometry(lvl, f.properties.name, originals[lvl + '|' + f.properties.name]); hideCard(); }
+  });
+  // viršutinis meniu
+  const items = $$('.menu-item');
+  const closeMenus = except => items.forEach(it => { if (it !== except) { it.classList.remove('open'); it.querySelector('.menu-btn').setAttribute('aria-expanded', 'false'); } });
+  items.forEach(it => it.querySelector('.menu-btn').addEventListener('click', e => {
+    e.stopPropagation();
+    const open = !it.classList.contains('open');
+    closeMenus(it); it.classList.toggle('open', open);
+    e.currentTarget.setAttribute('aria-expanded', String(open));
+  }));
+  document.addEventListener('click', e => { if (!e.target.closest('.menu-item, #scaleEditor')) closeMenus(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('.menu-item.open')) closeMenus(); });
+  $('#drawList').addEventListener('click', () => closeMenus());
+
+  // pelė
+  let hovered = null;
+  const fillLayers = () => visibleLevels().map(l => l + '-fill');
+  // kai rodoma statistika, pirmiausia imamas jos lygis (pvz. apskritys, net jei matomos ir savivaldybės)
+  const rank = l => (activeInd() && l === $('#statLevel').value) ? -1 : ORDER.indexOf(l);
+  const pick = pt => map.queryRenderedFeatures(pt, { layers: fillLayers() }).sort((a, b) => rank(a.source) - rank(b.source))[0];
+  map.on('mousemove', e => {
+    const [E, N] = toLKS94(e.lngLat.lng, e.lngLat.lat);
+    $('#coords').textContent = `${e.lngLat.lat.toFixed(5)}, ${e.lngLat.lng.toFixed(5)}  ·  LKS94 ${Math.round(E)} ${Math.round(N)}`;
+    if (tool !== 'static' || editing) return;
+    if (osmNets?.hover(e, $('#hoverTip')) || nets?.hover(e, $('#hoverTip'))) { if (hovered) { map.setFeatureState(hovered, { hover: false }); hovered = null; } return; }
+    if (drawings.hover(e, $('#hoverTip'))) { if (hovered) { map.setFeatureState(hovered, { hover: false }); hovered = null; } return; }
+    if (elections?.hover(e, $('#hoverTip'))) return; // rodomi rinkimai – jų sluoksnis pirmiau
+    const hit = pick(e.point);
+    if (hovered && (!hit || hit.id !== hovered.id || hit.source !== hovered.source)) { map.setFeatureState(hovered, { hover: false }); hovered = null; }
+    const tip = $('#hoverTip');
+    if (!hit) { tip.hidden = true; map.getCanvas().style.cursor = ''; return; }
+    hovered = { source: hit.source, id: hit.id };
+    map.setFeatureState(hovered, { hover: true });
+    map.getCanvas().style.cursor = 'pointer';
+    const ind = activeInd();
+    const val = ind && $('#statLevel').value === hit.source ? ' · ' + (hit.properties[ind.prop] != null ? withUnit(hit.properties[ind.prop], ind.unit) : 'nėra duomenų') : '';
+    tip.textContent = hit.properties.name + val;
+    tip.style.transform = `translate(${e.point.x + 14}px, ${e.point.y + 14}px)`;
+    tip.hidden = false;
+  });
+  map.on('mouseout', () => { $('#hoverTip').hidden = true; });
+  map.on('click', e => {
+    // istoriniame režime: paspaudus ženkliuką ar užrašą – tik jo aprašymas, be kitų kortelių
+    if (e.originalEvent?.target?.closest?.('.maplibregl-marker, .maplibregl-popup')) return;
+    if (tool !== 'static' || editing) return;
+    if (drawings.justFinished()) return;
+    if (drawings.click(e)) return;
+    if (drawOpen) drawings.deselect();
+    // visi įjungti sluoksniai, kurie toje vietoje ką nors turi, prideda savo dalį į tą pačią kortelę
+    // nutolinus (12–13 mastelis) paspaudus sklypą – priartinama iki jo ir atidaroma įprasta kortelė
+    if (map.getZoom() < 14) {
+      const ol = (parcelOverview || []).map((_, i) => 'parcels-ofill-' + i).filter(id => map.getLayer(id) && map.getLayoutProperty(id, 'visibility') === 'visible');
+      if (ol.length && map.queryRenderedFeatures(e.point, { layers: ol }).length) {
+        const ll = e.lngLat;
+        map.easeTo({ center: ll, zoom: 16, duration: 700 });
+        // laukiama, kol įsikels tikslios sklypų plytelės (idle gali neateiti, jei kuris nors kitas šaltinis stringa)
+        map.once('moveend', () => {
+          let k = 0;
+          const tryClick = () => {
+            const pt = map.project(ll);
+            const pl = parcelFillIds().filter(id => map.getLayer(id));
+            if (map.queryRenderedFeatures(pt, { layers: pl }).length || ++k > 40) map.fire('click', { lngLat: ll, point: pt, originalEvent: {} });
+            else setTimeout(tryClick, 200);
+          };
+          tryClick();
+        });
+        return;
+      }
+    }
+    cardStack = { n: 0 };
+    let parcel = null;
+    try {
+      osmNets?.click(e); nets?.click(e);
+      const pl = parcelFillIds().filter(id => map.getLayer(id) && map.getLayoutProperty(id, 'visibility') === 'visible');
+      if (pl.length) { const p = map.queryRenderedFeatures(e.point, { layers: pl })[0]; if (p) parcel = parcelCard(p, e.lngLat); }
+      buildings?.click(e); elections?.click(e);
+      if (parcel && geo?.active()) geo.summary(parcel, e.lngLat, 'Žemės sklype'); else geo?.click(e);
+      plans?.click(e);
+    } finally {
+      const n = cardStack.n; cardStack = null;
+      if (n) {
+        setSel(null); cardFeature = parcel ? { lvl: 'parcel', f: parcel } : null;
+        if (parcel) setSel(parcel);
+        return;
+      }
+    }
+    const hit = pick(e.point);
+    if (!hit) {
+      const inLT = (data.savivaldybes?.features || []).some(f => turf.booleanPointInPolygon([e.lngLat.lng, e.lngLat.lat], f));
+      if (window.hist?.active()) { $('#card').hidden = true; setSel(null); cardFeature = null; return; }
+      if (inLT && window.Government) { stateCard(e.lngLat); return; }
+      showCard(`<p class="eyebrow">Taškas</p><h3>Koordinatės</h3>${pointRows(e.lngLat)}`); setSel(null); cardFeature = null; return;
+    }
+    const f = data[hit.source].features[hit.id];
+    adminCard(hit.source, f, e.lngLat);
+  });
+}
+}

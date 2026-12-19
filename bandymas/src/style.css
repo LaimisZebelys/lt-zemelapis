@@ -1,0 +1,611 @@
+[hidden]{display:none!important}
+:root{
+  color-scheme:dark;
+  --ink:#ecebe8;--muted:#a3a19c;--line:#3d3c39;--bg:#2b2a28;--soft:#363532;--field:#232220;
+  --bar:#1f1e1d;--bar-ink:#f2f1ee;--bar-muted:#a8a4ae;
+  --accent:#5b66f0;--accent-ink:#fff;--warn:#ff7b7b;
+  --font:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--display:'Spectral',Georgia,serif;
+  --barh:56px;
+}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{font:14px/1.45 var(--font);color:var(--ink);background:var(--bar);overflow:hidden;display:flex;flex-direction:column}
+button,select,input,.btn{font:inherit;color:inherit}
+select:focus-visible,button:focus-visible,input:focus-visible,.btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* viršutinė juosta */
+#topbar{height:var(--barh);flex:none;display:flex;align-items:center;gap:20px;padding:0 max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));background:var(--bar);color:var(--bar-ink);position:relative;z-index:10}
+#topbar h1{font:600 22px/1 var(--display);margin:0;white-space:nowrap;letter-spacing:-.01em}
+#menu{display:flex;gap:2px;height:100%;align-items:stretch}
+.menu-item{position:relative;display:flex}
+.menu-btn{border:0;background:transparent;color:var(--bar-ink);padding:0 14px;font-size:14px;font-weight:500;cursor:pointer;display:flex;align-items:center;gap:6px;border-bottom:3px solid transparent}
+.menu-btn::after{content:'';width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg) translateY(-2px);opacity:.6}
+.menu-btn:hover{background:rgba(255,255,255,.07)}
+.menu-btn[aria-expanded=true]{background:var(--bg);border-bottom-color:#7c87f2}
+.menu-btn.active-dot::before{content:'';width:7px;height:7px;border-radius:50%;background:#7c87f2}
+.drop{position:absolute;top:100%;left:0;width:340px;max-height:calc(100vh - var(--barh) - 16px);overflow-y:auto;background:var(--bg);color:var(--ink);border-radius:0 0 12px 12px;box-shadow:0 10px 30px rgba(0,0,0,.5);padding:16px 18px 18px;display:none}
+.menu-item.open .drop{display:block}
+.menu-item:nth-last-child(-n+2) .drop{left:auto;right:0}
+#drawBtn{margin-left:auto;display:flex;align-items:center;gap:8px;border:1px solid #4a4946;background:transparent;color:var(--bar-ink);border-radius:999px;padding:7px 14px 7px 10px;cursor:pointer;font-weight:500;white-space:nowrap}
+#drawBtn:hover{background:rgba(255,255,255,.07)}
+#drawBtn[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+
+h2{font:600 13px/1.2 var(--font);margin:0 0 10px}
+h2.sub{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.row{display:flex;align-items:center;gap:9px;padding:6px 0;cursor:pointer}
+.row input{width:17px;height:17px;accent-color:var(--accent);margin:0;flex:none}
+.row small{color:var(--muted);margin-left:auto;font-size:12px;text-align:right}
+.hint{font-size:12.5px;color:var(--muted);margin:6px 0 0}
+.field{display:grid;grid-template-columns:70px minmax(0,1fr);align-items:center;gap:8px;margin-bottom:8px}
+.field label{color:var(--muted);font-size:13px}
+select{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--ink);font-size:14px}
+
+.seg,.tools{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.seg button,.tools button,.btnrow button,.btn,.filebtn{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:9px 10px;cursor:pointer;text-decoration:none;text-align:center;font-size:13px}
+.seg button:hover,.tools button:hover{background:var(--soft)}
+.seg button.on,.tools button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btnrow{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.btnrow .primary,#editBar .primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.danger{color:var(--warn)!important}
+.filebtn{position:relative;overflow:hidden}
+.filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.iconbtn{border:0;background:transparent;font-size:20px;line-height:1;width:32px;height:32px;border-radius:8px;cursor:pointer}
+.iconbtn:hover{background:var(--soft)}
+
+.toplist{list-style:none;padding:0;margin:12px 0 0}
+.toplist li{position:relative;display:flex;justify-content:space-between;gap:8px;padding:5px 8px;font-size:13px;z-index:0}
+.toplist i{position:absolute;left:0;top:2px;bottom:2px;background:rgba(91,102,240,.28);border-radius:4px;z-index:-1}
+.toplist span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drawlist{list-style:none;padding:0;margin:0}
+.drawlist button{display:flex;justify-content:space-between;width:100%;border:0;background:transparent;padding:8px 4px;border-bottom:1px solid var(--line);cursor:pointer;text-align:left}
+.drawlist button:hover{background:var(--soft)}
+.drawlist span{color:var(--muted)}
+.drawlist .empty{color:var(--muted);font-size:13px}
+.soon{margin:0;padding-left:18px;color:var(--muted);font-size:13px}
+.soon li{padding:3px 0}
+.src{font-size:12px;color:var(--muted);margin:6px 0 0}
+.note{font-size:12.5px;color:#ffd59a;background:rgba(255,170,60,.12);border-radius:8px;padding:8px 10px;margin:8px 0 0}
+
+/* žemėlapis */
+#mapwrap{position:relative;flex:1;min-height:0;overflow:hidden;background:#e9e6df}
+#map{position:absolute;inset:0}
+#editBar{position:absolute;top:12px;left:12px;display:flex;align-items:center;gap:8px;background:var(--bg);color:var(--ink);padding:8px 10px;border-radius:10px;box-shadow:0 2px 12px rgba(0,0,0,.45);z-index:2;max-width:calc(100% - 70px);flex-wrap:wrap}
+#editBar button{border:1px solid var(--line);background:var(--soft);border-radius:8px;padding:7px 12px;cursor:pointer}
+#card{position:absolute;right:56px;top:12px;width:330px;max-width:calc(100% - 80px);max-height:calc(100% - 60px);overflow:auto;background:var(--bg);color:var(--ink);border-radius:12px;box-shadow:0 4px 24px rgba(0,0,0,.45);padding:16px 18px;z-index:2}
+#card .iconbtn{position:absolute;top:8px;right:8px}
+#card h3{font:600 24px/1.1 var(--display);margin:2px 30px 12px 0}
+.eyebrow{margin:0;color:var(--muted);font-size:12.5px}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.kv span{color:var(--muted)}
+.kv b{font-weight:600;text-align:right}
+.kv small{font-weight:400;color:var(--muted)}
+.prog{font-size:12.5px;color:var(--muted);margin:8px 0 0;min-height:1em}
+#legends{position:absolute;right:12px;bottom:40px;display:grid;gap:8px;z-index:2;width:260px;max-width:calc(100% - 24px)}
+.legend{background:rgba(43,42,40,.94);color:var(--ink);border-radius:10px;padding:10px 12px;box-shadow:0 1px 6px rgba(20,17,15,.2)}
+.legend b{font-size:12.5px;font-weight:600;display:block;margin-bottom:6px}
+.ramp{height:10px;border-radius:5px}
+.ramp.stat{background:linear-gradient(90deg,#eef0ff,#b9c0fb,#7c87f2,#3c48e0,#141c8f)}
+.ramp.relief{background:linear-gradient(90deg,#2f7d4f,#6aa84f 13%,#b8cf6b 27%,#ecdf8c 40%,#e0b264 53%,#c47c43 67%,#8f4f34 83%,#6b3b2e)}
+.ticks{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:4px}
+#hoverTip{position:absolute;left:0;top:0;background:var(--bar);color:var(--bar-ink);padding:5px 9px;border-radius:6px;font-size:12.5px;pointer-events:none;z-index:2;white-space:nowrap}
+#status{position:absolute;left:12px;bottom:10px;background:rgba(31,30,29,.88);padding:4px 10px;border-radius:6px;font-size:12px;color:var(--muted);z-index:2;font-variant-numeric:tabular-nums}
+
+@media (max-width:900px){
+  #topbar{gap:10px}
+  #topbar h1{font-size:18px}
+  #menu{overflow-x:auto;scrollbar-width:none;position:static}
+  .menu-item{position:static;flex:none}
+  .menu-btn::after{display:none}
+  .menu-btn{padding:0 10px;white-space:nowrap}
+  .drop{left:8px!important;right:8px!important;width:auto;top:var(--barh);border-radius:0 0 12px 12px;max-height:60vh}
+  #drawBtn span{display:none}
+  #drawBtn{padding:7px 9px}
+  #drawPanel{left:8px!important;right:8px;width:auto!important;bottom:8px!important;max-height:50%!important}
+  #legends{left:8px;right:8px;width:auto;max-width:none}
+  #legends .legend{padding:8px 10px}
+  #statSrc,#statSub{display:none}
+  #card{right:12px;left:12px;width:auto;max-width:none;top:auto;bottom:40px;max-height:55%}
+  #status{display:none}
+  #legends{bottom:12px}
+}
+@media (max-width:520px){ #topbar h1{display:none} }
+
+/* tamsūs MapLibre valdikliai */
+.maplibregl-ctrl-group{background:var(--bg)!important;box-shadow:0 1px 6px rgba(0,0,0,.4)!important}
+.maplibregl-ctrl-group button+button{border-top-color:var(--line)!important}
+.maplibregl-ctrl-group button .maplibregl-ctrl-icon{filter:invert(1)}
+.maplibregl-ctrl-attrib{background:rgba(31,30,29,.85)!important;color:var(--muted)}
+.maplibregl-ctrl-attrib a{color:var(--ink)!important}
+.maplibregl-ctrl-attrib-button{filter:invert(1)}
+.maplibregl-ctrl-scale{background:rgba(31,30,29,.8)!important;color:var(--ink)!important;border-color:var(--ink)!important}
+
+/* braižymo langelis */
+#drawPanel{position:absolute;left:12px;bottom:40px;width:330px;max-height:calc(100% - 64px);overflow-y:auto;background:var(--bg);color:var(--ink);border-radius:12px;box-shadow:0 6px 28px rgba(0,0,0,.5);padding:12px 14px 14px;z-index:3}
+#drawPanel header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+#drawPanel header b{font-size:14px}
+#drawPanel .tools{grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+#drawPanel .tools button{padding:8px 0;display:grid;place-items:center;height:40px}
+#drawPanel .tools button span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+#drawHint{min-height:2.6em;margin:8px 0 6px}
+#drawInfo:empty{display:none}
+#drawInfo{border-top:1px solid var(--line);padding-top:8px}
+#drawInfo h4{margin:2px 0 6px;font:600 18px/1.2 var(--display)}
+#drawMine{border-top:1px solid var(--line);margin-top:10px;padding-top:8px}
+#drawMine summary{cursor:pointer;font-weight:600;font-size:13px;padding:4px 0}
+#drawCount{color:var(--muted);font-weight:400}
+.muted{color:var(--muted);font:400 12px var(--font)}
+
+/* ---------- statistika: kategorijos ---------- */
+.drop.wide{width:380px}
+.drop .field{grid-template-columns:70px minmax(0,1fr)}
+.pcs{margin-top:6px;border-top:1px solid var(--line)}
+.pc{border-bottom:1px solid var(--line)}
+.pc summary{cursor:pointer;padding:9px 2px;font-size:13.5px;font-weight:500}
+.pc summary small{color:var(--muted);font-weight:400}
+.pc ul{list-style:none;margin:0 0 8px;padding:0}
+.pc li button{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;border:0;background:transparent;color:var(--ink);padding:6px 8px 6px 18px;border-radius:6px;cursor:pointer;font-size:13px}
+.pc li button:hover{background:var(--soft)}
+.pc li button.on{background:rgba(91,102,240,.28);color:#fff}
+.pc li button.off{color:var(--muted)}
+.pc li button small{color:var(--muted);font-size:11px;white-space:nowrap}
+.pc-sel{margin-top:10px}
+.stat-actions{margin-top:14px;display:flex;gap:8px}
+.stat-actions #openCatalog{flex:1}
+.toplist .th{font-size:12px;color:var(--muted);padding-bottom:2px}
+
+/* ---------- visų rodiklių skydelis (kairėje apačioje) ---------- */
+#catPanel{position:absolute;left:12px;bottom:40px;width:380px;max-height:calc(100% - 64px);display:flex;flex-direction:column;background:var(--bg);color:var(--ink);border-radius:12px;box-shadow:0 6px 28px rgba(0,0,0,.5);padding:12px 14px 12px;z-index:3}
+#catPanel[hidden]{display:none}
+#catPanel header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+#catPanel header b{font-size:14px}
+#catPanel .sc{display:flex;flex-direction:column;min-height:0;flex:1}
+#catPanel .sc-browse{display:flex;flex-direction:column;min-height:0;flex:1}
+#catPanel .sc-browse[hidden],#catPanel .sc-sel[hidden]{display:none}
+#catPanel .sc-list{max-height:none;flex:1;min-height:120px}
+#catPanel .sc-sel{overflow-y:auto}
+.sc input[type=search]{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--ink);font-size:14px}
+.sc-count{font-size:12px;color:var(--muted);margin:8px 0 4px}
+.sc-list{overflow-y:auto;margin:0 -6px;padding:0 6px}
+.sc details{border-bottom:1px solid var(--line)}
+.sc details.sub{border-bottom:0;margin-left:10px}
+.sc summary{cursor:pointer;padding:7px 2px;font-size:13px;font-weight:500}
+.sc details.sub summary{font-weight:400;padding:5px 2px}
+.sc summary small{color:var(--muted);font-weight:400;margin-left:4px}
+.sc ul{list-style:none;margin:0 0 6px 14px;padding:0}
+.sc li button{display:block;width:100%;text-align:left;border:0;background:transparent;color:var(--ink);padding:6px;border-radius:6px;cursor:pointer;font-size:13px;line-height:1.3}
+.sc li button:hover{background:var(--soft)}
+.sc li small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px}
+.sc-sel .sc-title{margin:8px 0 10px}
+.sc-sel .sc-title b{font-size:14px}
+.sc-sel select{font-size:13px}
+.sc-sel .field{grid-template-columns:110px minmax(0,1fr)}
+.linkbtn{border:0;background:transparent;color:#a9b0ff;padding:2px 0;cursor:pointer;font-size:13px}
+.linkbtn:hover{text-decoration:underline}
+#statSub{margin:-2px 0 6px}
+@media (max-width:900px){
+  .drop.wide{width:auto}
+  #catPanel{left:8px;right:8px;width:auto;bottom:8px;max-height:60%}
+}
+
+/* ---------- legenda: spalvų klasės ---------- */
+.classes{list-style:none;margin:4px 0 0;padding:0;display:grid;gap:3px}
+.classes li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;align-items:center;gap:8px;font-size:12.5px;font-variant-numeric:tabular-nums}
+.classes i{height:13px;border-radius:3px;border:1px solid rgba(255,255,255,.15);opacity:.85}
+.classes i.nodata{background:repeating-linear-gradient(135deg,rgba(225,225,225,.85) 0 2px,rgba(70,70,70,.5) 2px 6px)}
+.classes small{color:var(--muted);font-size:11px}
+.pc-lv{display:flex;gap:4px;margin:4px 0 8px}
+.pc-lv button{flex:1;padding:6px 4px;font-size:12.5px}
+.pc-lv:empty{display:none}
+.pc-sel{padding:4px 0 6px 18px}
+
+/* kortelė: herbas šalia pavadinimo */
+.card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-right:30px}
+.card-head h3{margin-right:0!important}
+.card-head .coa{width:56px;max-height:68px;object-fit:contain;flex:none;margin-top:2px}
+
+/* kortelė: vadovas ir papildoma informacija */
+.leader{display:grid;gap:1px;margin:2px 0 12px;padding:9px 11px;border-radius:9px;background:var(--soft)}
+.leader span{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.leader b{font-size:15px}
+.leader small{font-size:12.5px;color:var(--muted)}
+.leader .hint{margin:4px 0 0;font-size:11.5px}
+details.more{margin:8px 0 4px;border-top:1px solid var(--line)}
+details.more summary{cursor:pointer;padding:8px 0;font-size:13px;color:var(--muted)}
+details.more[open] summary{color:var(--ink)}
+
+/* ---------- rinkimai ---------- */
+.el-lv{margin:8px 0}
+.el-h{margin:10px 0 4px;font-size:13px;font-weight:600}
+.el-h small{font-weight:400;color:var(--muted);margin-left:6px}
+.el-bars{list-style:none;margin:0;padding:0;display:grid;gap:3px}
+.el-bars li{display:grid;grid-template-columns:62px minmax(0,1fr) 58px;align-items:center;gap:8px;font-size:12.5px;cursor:pointer;padding:2px 4px;border-radius:5px}
+.el-bars li:hover,.el-bars li.on{background:var(--soft)}
+.el-bars.card{margin-top:10px}
+.el-bars.card li{cursor:default}
+.el-bars i{height:10px;border-radius:3px;display:block}
+.el-bars b{text-align:right;font-variant-numeric:tabular-nums;font-weight:500}
+#pollPanel{position:absolute;top:64px;right:56px;width:min(440px,calc(100% - 24px));max-height:calc(100% - 140px);overflow:auto;background:var(--bg);color:var(--ink);border-radius:12px;box-shadow:0 6px 28px rgba(0,0,0,.5);padding:12px 14px;z-index:4}
+#pollPanel[hidden]{display:none}
+#pollPanel header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+table.polls{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
+table.polls th{text-align:right;font-weight:600;padding:4px 6px;vertical-align:bottom}
+table.polls th:first-child,table.polls td:first-child{text-align:left}
+table.polls th a{color:var(--ink)}
+table.polls th small{display:block;font-weight:400;color:var(--muted);font-size:11px}
+table.polls td{padding:4px 6px;text-align:right;border-top:1px solid var(--line)}
+table.polls td i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px}
+table.polls tr.muted td{color:var(--muted)}
+#pollBtn.on{background:rgba(91,102,240,.28)}
+@media (max-width:900px){ #pollPanel{right:8px;left:8px;width:auto;top:60px} }
+/* kai atidaryta kortelė, reitingai pasislenka kairiau, kad neuždengtų */
+#pollPanel{top:12px}
+@media (min-width:901px){ #card:not([hidden]) ~ #pollPanel{right:398px} }
+
+.el-cands{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.el-cands li{display:grid;grid-template-columns:8px minmax(0,1fr) auto;gap:8px;align-items:center;padding:5px 4px;border-radius:6px;font-size:12.5px}
+.el-cands li.won{background:var(--soft)}
+.el-cands i{width:8px;height:28px;border-radius:2px}
+.el-cands span small,.el-cands em small{display:block;color:var(--muted);font-size:11px;font-style:normal}
+.el-cands em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums;font-weight:500}
+.el-lv button:disabled{opacity:.4;cursor:not-allowed}
+
+/* ---------- kompaktiškas išdėstymas (meniu, kortelė, legenda) ---------- */
+.drop{width:300px;padding:12px 14px 14px;max-height:calc(100vh - var(--barh) - 24px)}
+.drop.wide{width:340px}
+h2{margin:0 0 8px}
+h2.sub{margin-top:10px;padding-top:10px}
+.row{padding:4px 0;gap:8px}
+.field{grid-template-columns:64px minmax(0,1fr);gap:6px;margin-bottom:6px}
+.field label{font-size:12.5px}
+select{padding:6px 8px;font-size:13px;border-radius:7px}
+.seg,.tools{gap:4px}
+.seg button,.tools button,.btnrow button,.btn,.filebtn{padding:7px 8px;border-radius:7px;font-size:12.5px}
+#baseSeg,.el-lv{grid-template-columns:repeat(3,1fr)}
+.el-lv{margin:6px 0}
+.btnrow{gap:4px;margin-top:8px}
+.hint{font-size:12px;margin-top:4px}
+.pc summary{padding:7px 2px;font-size:13px}
+.pc li button{padding:5px 8px 5px 16px}
+.pc-sel{padding:2px 0 4px 16px}
+.pc-lv{margin:2px 0 6px}
+.pc-lv button{padding:5px 4px}
+.stat-actions{margin-top:10px}
+.toplist{margin-top:8px}
+.toplist li{padding:3px 8px;font-size:12.5px}
+.el-h{margin:8px 0 3px}
+.el-bars{gap:1px}
+.el-bars li{padding:1px 4px}
+#card{padding:12px 14px;width:310px}
+#card h3{font-size:21px;margin-bottom:8px}
+.leader{padding:7px 10px;margin-bottom:8px}
+.legend{padding:10px 12px}
+#catPanel{padding:10px 12px}
+#pollPanel{padding:10px 12px}
+@media (min-width:901px){ #card:not([hidden]) ~ #pollPanel{right:378px} }
+.kv{padding:4px 0;font-size:13px}
+
+/* ---------- brėžiniai (sąrašas, savybės) ---------- */
+#drawPanel{top:12px;bottom:40px;max-height:none;width:340px}
+#drawPanel .tools.locked{opacity:.45;pointer-events:none}
+#drawHint{min-height:0;margin:6px 0 4px}
+#drEditor{border-top:1px solid var(--line);padding-top:8px;margin-top:4px}
+.dr-head{display:flex;align-items:center;justify-content:space-between}
+.dr-head .eyebrow{margin:0}
+.dr-name{width:100%;font:600 17px/1.25 var(--display);background:var(--field);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 9px;margin:4px 0 6px}
+.dr-meas .kv{padding:4px 0;font-size:12.5px}
+.dr-meas .src{font-size:11.5px;margin:4px 0 0}
+.dr-pal{display:flex;gap:6px;margin:10px 0 8px}
+.dr-pal button{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);cursor:pointer;padding:0}
+.dr-pal button:hover{transform:scale(1.12)}
+.dr-grid{display:grid;grid-template-columns:70px minmax(0,1fr);gap:6px 8px;align-items:center;font-size:12.5px}
+.dr-grid label{color:var(--muted)}
+.dr-row{display:flex;gap:6px;align-items:center}
+.dr-row select{padding:5px 6px;font-size:12.5px}
+.dr-grid input[type=color]{width:34px;height:28px;padding:0 2px;border:1px solid var(--line);border-radius:6px;background:var(--field);flex:none;cursor:pointer}
+.dr-rng{display:flex;gap:8px;align-items:center}
+.dr-rng input{flex:1;accent-color:var(--accent);min-width:0}
+.dr-rng output{width:44px;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+.dr-lab{display:block;font-size:12.5px;color:var(--muted);margin:10px 0 4px}
+#drEditor textarea{width:100%;resize:vertical;background:var(--field);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:13px/1.4 var(--font)}
+.dr-imgs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0}
+.dr-imgs:empty{display:none}
+.dr-imgs figure{margin:0;position:relative;aspect-ratio:1;border-radius:6px;overflow:hidden;background:var(--soft)}
+.dr-imgs img{width:100%;height:100%;object-fit:cover;cursor:zoom-in;display:block}
+.dr-imgs .iconbtn{position:absolute;top:2px;right:2px;width:22px;height:22px;background:rgba(0,0,0,.6);color:#fff;font-size:14px;line-height:1}
+.dr-imgs.card{grid-template-columns:repeat(2,1fr)}
+.dr-addimg{display:block;margin:4px 0 8px}
+.dr-new{margin-bottom:6px}
+.dr-desc{font-size:13.5px;white-space:normal;margin:4px 0 8px}
+.dr-listhead{display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);margin-top:10px;padding-top:8px;font-size:13px}
+.dr-listhead b{margin-right:auto}
+.dr-listhead .row{gap:5px;font-size:12px;color:var(--muted)}
+.dr-listhead .row input{width:14px;height:14px}
+.linkbtn{border:0;background:none;color:var(--muted);cursor:pointer;font-size:12px;padding:0;text-decoration:underline}
+#drawList{margin-top:4px}
+#drawList li{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line);padding:0 2px}
+#drawList li.on{background:rgba(91,102,240,.18)}
+#drawList li.off .dr-ic,#drawList li.off b{opacity:.45}
+#drawList li input{width:15px;height:15px;accent-color:var(--accent);flex:none;margin:0}
+#drawList .dr-ic{display:grid;place-items:center;flex:none}
+#drawList li button{display:flex;flex-direction:column;align-items:flex-start;border:0;padding:6px 2px;min-width:0;flex:1;background:transparent;color:inherit;cursor:pointer;text-align:left}
+#drawList li button b{font-weight:500;font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#drawList li button small{color:var(--muted);font-size:11.5px}
+#drawList li.empty{display:block;color:var(--muted);font-size:12.5px;padding:8px 2px;border:0}
+.dr-io{margin-top:10px}
+.dr-more{margin-top:6px;font-size:12.5px}
+.dr-more summary{cursor:pointer;color:var(--muted)}
+.dr-more .btnrow{margin-top:6px}
+#drSaveNote{font-size:11.5px}
+.dr-label{pointer-events:none;font:600 12px/1.2 var(--font);color:#fff;text-shadow:0 0 3px #000,0 0 2px #000,0 1px 2px #000;white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis}
+.dr-lightbox{position:fixed;inset:0;background:rgba(0,0,0,.85);display:grid;place-items:center;z-index:50;cursor:zoom-out}
+.dr-lightbox img{max-width:92vw;max-height:92vh;box-shadow:0 8px 40px rgba(0,0,0,.6)}
+#editBar{z-index:4}
+#mapwrap:has(#drawPanel:not([hidden])) #editBar{left:364px}
+#drawPanel:not([hidden]) ~ #catPanel{display:none}
+
+/* ---------- žemės sluoksniai ---------- */
+#geoPanel h3.geo-h{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:12px 0 2px;font-weight:600}
+#geoPanel .row{flex-wrap:wrap;row-gap:0}
+#geoPanel .row small{flex-basis:100%;margin-left:0!important;text-align:left;padding-left:27px;margin-top:-3px;color:var(--muted);font-size:11.5px}
+.geo-op{display:grid;grid-template-columns:70px 1fr 44px;gap:8px;align-items:center;margin-top:12px;font-size:12.5px;color:var(--muted)}
+.geo-op input{accent-color:var(--accent)}
+.geo-op output{text-align:right}
+.geo-leg{margin-top:8px;font-size:12.5px}
+.geo-leg summary{cursor:pointer;color:var(--muted)}
+.geo-leg img{display:block;max-width:100%;margin-top:4px;border-radius:4px}
+hr.geo-hr{border:0;border-top:1px dashed var(--line);margin:4px 0}
+.geo-grp{border-bottom:1px solid var(--line)}
+.geo-grp summary{cursor:pointer;padding:8px 2px;font-weight:600;font-size:13px;list-style:none;display:flex;align-items:center;gap:8px}
+.geo-grp summary::-webkit-details-marker{display:none}
+.geo-grp summary::before{content:'▸';color:var(--muted);transition:transform .15s}
+.geo-grp[open] summary::before{transform:rotate(90deg)}
+.geo-n{margin-left:auto;background:var(--accent);color:#fff;border-radius:999px;font-size:11px;min-width:18px;text-align:center;padding:0 5px}
+.geo-n:empty{display:none}
+.geo-grp .row{padding-left:14px}
+.geo-grp[open]{padding-bottom:6px}
+.geo-overlay{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:0}
+.geo-overlay img{position:absolute;max-width:none;pointer-events:none;image-rendering:auto}
+.geo-sw{list-style:none;margin:4px 0 0;padding:0;font-size:12px}
+.geo-sw li{display:flex;align-items:center;gap:7px;padding:1.5px 0}
+.geo-sw i{width:14px;height:12px;border-radius:2px;border:1px solid rgba(0,0,0,.35);flex:none}
+.net-sw i.ln{height:4px;border:0;border-radius:2px}
+.net-sw i.dash{background:repeating-linear-gradient(90deg,currentColor 0 5px,transparent 5px 8px)}
+#netPanel .row{flex-wrap:wrap;row-gap:0}
+#netPanel .row small{flex-basis:100%;margin-left:0!important;text-align:left;padding-left:27px;margin-top:-3px;color:var(--muted);font-size:11.5px}
+
+/* ---------- spalvų skalė: legenda, histograma, redaktorius ---------- */
+.leg-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:4px}
+.leg-head b{margin-bottom:0}
+.cs-btn{flex:none;border:1px solid var(--line);background:var(--soft);border-radius:999px;padding:3px 10px 3px 24px;font-size:12px;cursor:pointer;position:relative;line-height:1.4}
+.cs-btn::before{content:'';position:absolute;left:8px;top:50%;width:11px;height:11px;margin-top:-5.5px;border-radius:50%;background:conic-gradient(#fde725,#5ec962,#21918c,#3b528b,#e31a1c,#fde725)}
+.cs-btn:hover{background:#45443f}
+.cs{margin:6px 0 2px}
+.cs-wrap{position:relative;padding-bottom:22px}
+.cs-hist{display:block;width:100%;height:26px}
+.cs-bar{height:12px;border-radius:3px;margin-top:2px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.cs-marks{position:absolute;left:0;right:0;top:28px;height:14px;pointer-events:none}
+.cs-tick,.cs-brk{position:absolute;top:0;width:0;height:18px;border-left:1px solid rgba(255,255,255,.7)}
+.cs-tick em,.cs-brk em{position:absolute;top:18px;left:0;transform:translateX(-50%);font-style:normal;font-size:11px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.cs-tick.c{border-left-style:dashed}
+.cs-tick.c em{color:var(--ink)}
+.cs-brk{pointer-events:auto;cursor:ew-resize;top:-30px;height:46px;border-left:2px solid #fff;touch-action:none}
+.cs-brk::before{content:'';position:absolute;left:-7px;top:-3px;width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.35)}
+.cs-brk::after{content:'';position:absolute;left:-10px;right:-10px;top:-6px;bottom:0;width:20px}
+.cs-brk em{top:48px;color:var(--ink)}
+.cs-wrap.cls .cs-ends{visibility:hidden}
+.cs-ends{position:absolute;left:0;right:0;top:46px;display:flex;justify-content:space-between;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;pointer-events:none}
+.cs-ext{display:grid;gap:2px;margin-top:6px;font-size:12px}
+.cs-ext>span{display:grid;grid-template-columns:62px 10px minmax(0,1fr) auto;align-items:center;gap:6px}
+.cs-ext small{color:var(--muted);font-size:11px}
+.cs-ext i{width:10px;height:10px;border-radius:2px}
+.cs-ext em{font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cs-ext b{font-weight:600;font-variant-numeric:tabular-nums}
+.se{position:absolute;right:284px;bottom:40px;z-index:20;width:300px;max-height:calc(100vh - var(--barh) - 60px);overflow-y:auto;background:var(--bg);color:var(--ink);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.5);padding:12px 14px 14px}
+.se-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.se-head b{font-size:14px;display:block}
+.se-head small{color:var(--muted);font-size:12px;display:block;margin-top:1px}
+.se-x{border:0;background:transparent;font-size:22px;line-height:1;cursor:pointer;color:var(--muted);padding:0 4px}
+.se-sec{border-top:1px solid var(--line);margin-top:10px;padding-top:10px;display:grid;gap:8px}
+.se-lab{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.se-pals{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.se-pals button{height:22px;border-radius:5px;border:2px solid transparent;cursor:pointer;padding:0;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.se-pals button.on{border-color:#fff;box-shadow:0 0 0 2px var(--accent)}
+.se-row{display:flex;justify-content:space-between;align-items:center}
+.se-link{border:0;background:transparent;color:#a9b0ff;cursor:pointer;font-size:13px;padding:4px 0;text-decoration:underline}
+.se-custom{display:flex;flex-wrap:wrap;gap:10px;font-size:12.5px;color:var(--muted)}
+.se-custom label{display:flex;align-items:center;gap:5px}
+.se-custom input[type=color]{width:34px;height:26px;padding:0 2px;border:1px solid var(--line);border-radius:6px;background:var(--field);cursor:pointer}
+.se .seg{grid-template-columns:repeat(auto-fit,minmax(0,1fr))}
+.se .seg button{padding:7px 6px;font-size:12.5px}
+.se .seg button:disabled{opacity:.4;cursor:not-allowed}
+.se .field{grid-template-columns:1fr;gap:4px;margin:0}
+.se-sl{display:grid;gap:3px;font-size:13px}
+.se-sl>span{display:flex;justify-content:space-between;color:var(--muted)}
+.se-sl b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.se-sl input[type=range]{width:100%;accent-color:var(--accent);margin:0}
+.se-ticks{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}
+.se-mm{display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12.5px;color:var(--muted)}
+.se-mm label{display:flex;align-items:center;gap:6px}
+.se-mm input,.se-cv,.se-brks input{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--field);color:var(--ink);font-size:13px}
+.se-brks{display:grid;gap:4px;font-size:12.5px;color:var(--muted)}
+.se-div{display:grid;gap:6px}
+.se .btnrow button{flex:1}
+.rel-cfg{display:grid;gap:8px;border-top:1px solid var(--line);margin-top:8px;padding-top:8px}
+.rel-cfg .se-pals{grid-template-columns:repeat(3,1fr)}
+.rel-cfg .seg{grid-template-columns:repeat(3,1fr)}
+.rel-cfg .seg button{padding:5px 4px;font-size:12px}
+.rel-cfg .btnrow{margin-top:0}
+.el-scale{margin-top:8px}
+.el-scale .leg-head{align-items:center}
+.el-scale .leg-head span{font-size:12.5px;color:var(--muted)}
+@media (max-width:900px){
+  .se{left:8px;right:8px;width:auto;bottom:8px;max-height:62%;z-index:6}
+}
+
+/* ---------- planai ---------- */
+#planLegend{max-height:46vh;overflow-y:auto}
+#planLegend .leg-head .iconbtn{border:0;background:transparent;color:var(--muted);font-size:20px;line-height:1;cursor:pointer;padding:0 2px}
+.plan-opl{grid-template-columns:62px 1fr;margin-top:6px}
+.plan-opl output{display:none}
+.plan-sw{list-style:none;margin:4px 0 0;padding:0;font-size:12px;display:grid;gap:2px}
+.plan-sw li{display:flex;align-items:center;gap:7px}
+.plan-sw img{flex:none;width:16px;height:16px}
+.plan-docs{list-style:none;margin:4px 0 0;padding:0;display:grid;gap:6px;font-size:12.5px}
+.plan-docs a{color:#b9c0ff;text-decoration:underline;text-underline-offset:2px}
+.plan-docs small{display:block;color:var(--muted);font-size:11.5px;margin-top:1px}
+.plan-focus{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
+.plan-focus .se-link{color:#ffd59a}
+.btnrow .primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.geo-about{font-size:12.5px;line-height:1.45;margin:10px 0 4px;color:var(--ink)}
+.geo-about b{font-weight:600}
+.geo-ex{font-size:12px;line-height:1.4;color:var(--muted);margin:-2px 0 6px}
+/* mėlynas taškelis – meniu turi įjungtų sluoksnių */
+.menu-btn{position:relative}
+.menu-btn.has-on::after{content:"";position:absolute;top:10px;right:4px;width:8px;height:8px;border-radius:50%;background:#3b82f6;box-shadow:0 0 0 2px var(--bar)}
+.osm-box{border-top:1px solid var(--line);margin-top:10px;padding-top:2px}
+.osm-box .row{flex-wrap:wrap;row-gap:0}
+.osm-box .row small{flex-basis:100%;margin-left:0!important;text-align:left;padding-left:27px;margin-top:-3px;color:var(--muted);font-size:11.5px}
+
+/* ---------- legendų langelis (dešinėje viršuje) ---------- */
+#legendDock{position:absolute;top:12px;right:56px;width:270px;max-height:calc(100% - 90px);overflow:auto;background:var(--bg);color:var(--ink);border-radius:12px;box-shadow:0 4px 24px rgba(0,0,0,.45);padding:8px 12px 10px;z-index:2;font-size:12.5px}
+#legendDock[hidden]{display:none}
+#legendDock.collapsed{width:auto;padding:6px 10px}
+#legendDock header{display:flex;align-items:center;gap:6px}
+#legendDock header b{font-size:13px}
+#legendDock header .iconbtn{margin-left:auto;font-size:15px}
+#legendDock .ld-n{background:var(--accent);color:#fff;border-radius:999px;font-size:10.5px;min-width:16px;text-align:center;padding:0 5px}
+#legendDock .ld-n:empty{display:none}
+#legendDock .ld-sec{border-top:1px solid var(--line);margin-top:6px;padding-top:5px}
+#legendDock .ld-sec>summary{cursor:pointer;font-weight:600;font-size:12.5px}
+#legendDock .ld-about summary{cursor:pointer;color:var(--muted);font-size:12px;margin-top:4px}
+#legendDock .ld-about p{margin:4px 0 0;line-height:1.45;font-size:12px}
+#legendDock img{max-width:100%;display:block;margin-top:4px;border-radius:4px}
+@media (min-width:901px){ #card:not([hidden]) ~ #legendDock{right:398px} }
+@media (max-width:900px){ #legendDock{right:8px;width:220px;max-height:40%} }
+.geo-dot{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px;border:1px solid rgba(0,0,0,.3)}
+/* keli sluoksniai vienoje kortelėje */
+#cardBody .card-part + .card-part{border-top:2px solid var(--line);margin-top:12px;padding-top:10px}
+#cardBody .geo-share b small{color:var(--muted);font-weight:400;margin-left:4px}
+
+/* valdžia ir finansai (src/government.js) */
+.gov{margin:12px 0 4px}
+.gov .el-h small{font-weight:400;color:var(--muted)}
+.seats{display:flex;flex-wrap:wrap;gap:2px;margin:6px 0 8px}
+.seats i{width:9px;height:9px;border-radius:2px;display:block}
+.gov details.party{border-top:1px solid var(--line,#e5e2dc);padding:5px 0}
+.gov details.party summary{display:flex;align-items:center;gap:7px;cursor:pointer;font-size:13px;list-style:none}
+.gov details.party summary::-webkit-details-marker{display:none}
+.gov details.party summary::before{content:'▸';color:var(--muted);font-size:10px;width:8px}
+.gov details.party[open] summary::before{content:'▾'}
+.gov details.party summary i{width:10px;height:10px;border-radius:2px;flex:none}
+.gov details.party summary span{flex:1}
+.gov .members{font-size:12.5px;line-height:1.45;margin:5px 0 3px 15px;color:var(--ink,#222)}
+.fsum{display:flex;gap:8px;margin:4px 0 2px}
+.fsum div{flex:1;background:var(--soft);border-radius:8px;padding:6px 9px;display:grid}
+.fsum span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.fsum b{font-size:14.5px}
+.fbars{display:grid;gap:5px;margin:6px 0 4px 15px}
+.fbar{display:grid;grid-template-columns:1fr;gap:1px;font-size:12px}
+.fbar span{color:var(--ink,#222)}
+.fbar em{display:block;height:6px;border-radius:3px;background:var(--accent);min-width:2px}
+.fbar b{font-weight:600;font-size:11.5px}
+.fbar b small{font-weight:400;color:var(--muted)}
+.ftrend{display:flex;align-items:flex-end;gap:6px;height:70px;margin:8px 0 2px 15px}
+.ftrend div{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}
+.ftrend em{display:block;width:100%;background:var(--accent);border-radius:3px 3px 0 0}
+.ftrend small{font-size:10.5px;color:var(--muted)}
+
+/* istorinis režimas (src/history.js) ir dabartinė valdžia */
+.gov-now{width:100%;margin:0 0 12px;padding:9px 10px;border-radius:9px;border:0;background:var(--accent);color:var(--accent-ink);font:600 13.5px var(--font);cursor:pointer}
+.hist-now{margin:10px 0 4px;font-size:15px}
+.hist-now b{font:600 20px var(--display);margin-right:6px}
+.hist-slider{width:100%;accent-color:#f2b705}
+.hist-ticks{display:flex;justify-content:space-between;font-size:9.5px;color:var(--muted);margin:-2px 0 8px}
+.hist-label{font:600 11.5px var(--font);color:#333;text-shadow:0 0 3px #fff,0 0 3px #fff;pointer-events:none;white-space:nowrap}
+.hist-label.lt{font-size:14px;color:#7a5200}
+#histBanner{position:absolute;left:50%;transform:translateX(-50%);top:12px;z-index:2;background:rgba(43,42,40,.92);color:#f2f1ee;padding:7px 14px;border-radius:20px;font-size:13.5px;box-shadow:0 3px 14px rgba(0,0,0,.35)}
+#histBanner small{background:#c1121f;color:#fff;border-radius:6px;padding:1px 6px;margin-left:4px;font-size:11px}
+.hist-eras{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0 10px}
+.hist-eras button{flex:1 1 30%;display:grid;padding:5px 6px;border-radius:8px;border:1px solid var(--line);background:var(--soft);color:var(--ink);font:600 12px var(--font);cursor:pointer;text-align:left}
+.hist-eras button small{font-weight:400;color:var(--muted);font-size:10.5px}
+.hist-eras button.on{border-color:#f2b705;background:rgba(242,183,5,.18)}
+.hist-opts{display:flex;flex-wrap:wrap;gap:4px 12px;margin:4px 0 2px;font-size:12.5px}
+.hist-opts label{display:flex;gap:5px;align-items:center;cursor:pointer}
+.hist-label.unit{font:italic 600 12px var(--font);color:#4a3200;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff}
+.hist-label.occ{color:#a00f1a;font-size:11.5px}
+.hist-poi{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:13px;cursor:pointer;background:#fffdf6;border:1.5px solid #7a5200;color:#7a5200;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+.hist-poi.battle{color:#a00f1a;border-color:#a00f1a}
+.hist-poi.cap{background:#f2b705;color:#3a2a00;border-color:#7a5200;font-size:14px}
+.hist-poi.event{color:#1f3a93;border-color:#1f3a93;font-size:9px}
+.maplibregl-popup-content h4{margin:2px 0 4px;font-size:14px}
+.maplibregl-popup-content p{margin:0 0 4px;font-size:12.5px;line-height:1.4}
+
+#histPanel{position:absolute;top:12px;right:56px;z-index:3;width:330px;max-height:calc(100% - 90px);overflow:auto;background:var(--panel,#2b2a28);color:var(--ink,#f2f1ee);border-radius:14px;padding:12px 14px 10px;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+#histPanel .hp-head{display:flex;justify-content:space-between;align-items:center;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+#histPanel .hp-head small{background:#c1121f;color:#fff;border-radius:6px;padding:1px 6px;margin-left:4px;font-size:10.5px;text-transform:none;letter-spacing:0}
+#histPanel .hp-year{margin:2px 0 0}
+#histPanel .hp-year b{font:600 30px var(--display)}
+#histPanel h3{margin:0 0 8px;font-size:16px}
+#histPanel .hp-slide{display:flex;align-items:center;gap:6px}
+#histPanel .hp-slide button{width:28px;height:28px;border-radius:50%;border:1px solid var(--line);background:var(--soft);color:inherit;font-size:18px;line-height:1;cursor:pointer}
+#histPanel #histDesc{font-size:13px;line-height:1.45;margin:6px 0}
+#histPanel .hp-sub{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:10px 0 4px}
+#histPanel .hp-ev{display:flex;gap:7px;align-items:baseline;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);color:inherit;padding:5px 0;font:13px var(--font);cursor:pointer}
+#histPanel .hp-ev span{color:#f2b705;width:14px}
+#histPanel .hp-ev small{color:var(--muted);margin-left:auto}
+body.hist-on #legendDock{display:none}
+@media (max-width:700px){#histPanel{left:8px;right:8px;width:auto;top:auto;bottom:8px;max-height:45%}}
+.hist-label.pl{font:600 13px var(--font);color:#7d2a27;text-shadow:0 0 3px #fff,0 0 3px #fff}
+#histPanel .hp-ruler{display:flex;gap:9px;align-items:center;font-size:13px;padding:4px 0}
+#histPanel .hp-ruler img{width:44px;height:56px;object-fit:cover;object-position:top;border-radius:6px;flex:none}
+#histPanel .hp-ruler div{display:grid}
+#histPanel .hp-ruler span{color:var(--muted);font-size:11px}
+#histPanel .hp-ruler a{color:#f2b705;font-weight:600}
+#histPanel .hp-ruler small{margin-left:auto;color:var(--muted)}
+.plan-load{position:relative;padding-left:22px}
+.plan-load::before{content:'';position:absolute;left:4px;top:50%;width:11px;height:11px;margin-top:-6px;border:2px solid var(--accent);border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* Ruošiama */
+.road-sec{border-top:1px solid var(--line);padding:6px 0}
+.road-sec summary{cursor:pointer;font-weight:600;font-size:13.5px;display:flex;justify-content:space-between}
+.road-sec summary b{font-weight:500;color:var(--muted);font-size:12px}
+.road-list{margin:6px 0 4px 16px;padding:0;font-size:13px;line-height:1.45}
+.road-list small{color:var(--muted)}
+.road-soon{margin-top:10px;border-top:1px dashed var(--line);padding-top:6px;font-size:12.5px;color:var(--muted)}
+.road-soon summary{cursor:pointer}
+.road-soon .road-list{color:var(--ink)}
+.menu-item.soon .menu-btn{color:var(--muted);opacity:.7;white-space:nowrap}
+.menu-item.soon .menu-btn small{font-size:9px;letter-spacing:.03em;text-transform:uppercase;margin-left:4px;vertical-align:super;opacity:.9}
+.soon-note{color:var(--muted);font-size:13px;margin:2px 0 6px}
+.beta{font:600 10px var(--font);background:#f2b705;color:#2b2a28;border-radius:6px;padding:2px 6px;vertical-align:middle;margin-left:4px}
+.about-btns{display:flex;gap:8px;margin:8px 0 10px}
+.about-btns button,.about-donate{flex:1;padding:8px 10px;border-radius:9px;border:1px solid var(--line);background:var(--soft);color:var(--ink);font:600 13px var(--font);cursor:pointer;text-align:center;text-decoration:none}
+.about-donate{background:var(--accent);color:var(--accent-ink);border:0}
+.about-donate.off{opacity:.5;cursor:default;background:var(--soft);color:var(--muted)}
+.about-sec{border-top:1px solid var(--line);padding:6px 0}
+.about-sec summary{cursor:pointer;font-weight:600;font-size:13.5px}
+#menu{margin-left:10px}
+
+/* pirmo apsilankymo langelis */
+#welcome{position:fixed;inset:0;z-index:50;background:rgba(20,20,18,.55);display:grid;place-items:center;padding:16px}
+#welcome .wl-box{position:relative;max-width:520px;width:100%;max-height:calc(100vh - 32px);overflow:auto;background:var(--panel,#2b2a28);color:var(--ink,#f2f1ee);border-radius:16px;padding:20px 22px 14px;box-shadow:0 12px 40px rgba(0,0,0,.4)}
+#welcome h2{margin:0 0 8px;font:600 24px var(--display)}
+#welcome p{font-size:14px;line-height:1.5;margin:0 0 8px}
+#welcome .wl-tip{background:var(--soft);border-radius:10px;padding:8px 10px}
+#welcome .wl-sub{font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-top:12px}
+#welcome .wl-acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+#welcome .wl-acts button{display:grid;gap:3px;text-align:left;padding:10px 11px;border-radius:11px;border:1px solid var(--line);background:var(--soft);color:inherit;cursor:pointer;font:13px var(--font)}
+#welcome .wl-acts button:hover{border-color:var(--accent)}
+#welcome .wl-acts small{color:var(--muted);font-size:12px;line-height:1.35}
+#welcome .wl-go{width:100%;padding:10px;border-radius:10px;border:0;background:var(--accent);color:var(--accent-ink);font:600 14px var(--font);cursor:pointer;margin-bottom:8px}
+#welcome .wl-x{position:absolute;top:10px;right:12px;background:none;border:0;color:var(--muted);font-size:24px;cursor:pointer}
+@media (max-width:520px){#welcome .wl-acts{grid-template-columns:1fr}}
+/* telefonas */
+@media (max-width:700px){
+  #menu{margin-left:0;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
+  .menu-item.soon .menu-btn small{display:none}
+  #histPanel{max-height:38%;padding:10px 12px 8px}
+  #histPanel .hp-year b{font-size:22px}
+  #histPanel h3{font-size:14.5px;margin-bottom:4px}
+  #histPanel #histDesc{font-size:12.5px}
+}

@@ -80,3 +80,9 @@ Neįtraukta 12 labai didelių lentelių (eksportas pagal prekę ir šalį partne
 
 - Istorija (2026-12-19 vakaras): LDK ir Lenkija rodomos atskirai (1341–1793 m., 11 būsenų, sudaryta iš dabartinių regionų – Natural Earth admin-1, apytiksliai); valdovų kaitos momentai; valdovų sąrašas laiko juostoje su nuorodomis į Vikipediją; XIX a. gubernijų vidinės ribos (apytiksliai iš dabartinių apskričių); okupuotas Vilniaus kraštas – visa 1920 m. Maskvos sutartimi pripažinta, bet Lietuvos nevaldyta teritorija.
 - Istorinis režimas, 1990–dabar: paspaudus savivaldybę – to meto gyventojų skaičius (VDA, nuo 1996 m.), meras ir tarybos sudėtis (VRK; 2019–2023 ir 2023–2027 kadencijos). `scripts/istorija-savivaldybes.py` → `data/istorija-sav.json`; 2019 m. tarybos – `scripts/tarybos-vrk.py` (councils2019). Gubernijos – pagal tuometinių apskričių sudėtį iš dabartinių savivaldybių ir seniūnijų.
+
+### Bandomoji versija ir paleidimas
+- Bandomoji kopija: `<adresas>/bandymas/` (žr. `scripts/bandymas.py`). Naujas darbas: `python3 scripts/bandymas.py atnaujinti`, keisti `bandymas/src/` ir `bandymas/index.html`, įkelti, patikrinti; tada `python3 scripts/bandymas.py perkelti` ir įkelti. Duomenys (`data/`) bendri.
+- Nuorodų peržiūra (Facebook, Messenger): `og.png` ir meta žymos `index.html`.
+- Lankytojų skaičiavimas: GoatCounter – `index.html` įrašyti kodą ir nuimti komentarą.
+- Pirmo apsilankymo langelis – `src/welcome.js` (praleisti: `?nowelcome`).
