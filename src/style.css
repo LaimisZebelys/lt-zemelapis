@@ -562,3 +562,6 @@ body.hist-on #legendDock{display:none}
 #histPanel .hp-ruler span{color:var(--muted);font-size:11px}
 #histPanel .hp-ruler a{color:#f2b705;font-weight:600}
 #histPanel .hp-ruler small{margin-left:auto;color:var(--muted)}
+.plan-load{position:relative;padding-left:22px}
+.plan-load::before{content:'';position:absolute;left:4px;top:50%;width:11px;height:11px;margin-top:-6px;border:2px solid var(--accent);border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
