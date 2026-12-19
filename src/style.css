@@ -483,3 +483,5 @@ hr.geo-hr{border:0;border-top:1px dashed var(--line);margin:4px 0}
 @media (min-width:901px){ #card:not([hidden]) ~ #legendDock{right:398px} }
 @media (max-width:900px){ #legendDock{right:8px;width:220px;max-height:40%} }
 .geo-dot{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px;border:1px solid rgba(0,0,0,.3)}
+/* keli sluoksniai vienoje kortelėje */
+#cardBody .card-part + .card-part{border-top:2px solid var(--line);margin-top:12px;padding-top:10px}

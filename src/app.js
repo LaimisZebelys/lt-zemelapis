@@ -381,7 +381,16 @@ function populationIn(poly) {
 const parentOf = (f, lvl) => data[lvl].features.find(x => turf.booleanPointInPolygon(turf.pointOnFeature(f), x));
 
 // ---------- kortelė ----------
-function showCard(html) { $('#cardBody').innerHTML = html; $('#card').hidden = false; }
+// Vieno paspaudimo metu kortelės kaupiamos (cardStack), kad būtų matoma visų įjungtų sluoksnių informacija kartu
+let cardStack = null;
+function showCard(html) {
+  if (cardStack) { // dalys dedamos iškart (moduliai po to ieško savo laukelių kortelėje)
+    if (!cardStack.n++) $('#cardBody').innerHTML = '';
+    const sec = document.createElement('section'); sec.className = 'card-part'; sec.innerHTML = html;
+    $('#cardBody').append(sec); $('#card').hidden = false; return;
+  }
+  $('#cardBody').innerHTML = html; $('#card').hidden = false;
+}
 function hideCard() { $('#card').hidden = true; $('#cardBody').innerHTML = ''; setSel(null); }
 function setSel(f) { map.getSource('sel')?.setData({ type: 'FeatureCollection', features: f ? [f] : [] }); }
 const row = (k, v) => `<div class="kv"><span>${esc(k)}</span><b>${v}</b></div>`;
@@ -499,8 +508,22 @@ function parcelCard(f, lngLat) {
     ${row('Plotas', esc(p.area_ha) + ' ha')}${row('Unikalus Nr.', esc(p.unique_number))}
     ${p.purpose_id != null ? row('Pagrindinė paskirtis', esc(LAND_PURPOSE[p.purpose_id] ? `${landGroup(+p.purpose_id)}${LAND_PURPOSE[p.purpose_id] !== landGroup(+p.purpose_id) ? ' – ' + LAND_PURPOSE[p.purpose_id] : ''}` : 'kodas ' + p.purpose_id)) : ''}
     ${p.status_id != null ? row('Statuso kodas', esc(p.status_id)) : ''}
-    ${pointRows(lngLat)}
+    <details class="more"><summary>Daugiau informacijos</summary>${pointRows(lngLat)}</details>
+    <div class="btnrow">
+      <button data-act="ifc" title="Revit, ArchiCAD – sklypo reljefas ir pastatai su LKS94">3D modelis IFC</button>
+      <button data-act="dxf" title="AutoCAD, Civil 3D – LKS94 koordinatės">3D modelis DXF</button>
+      <button data-act="obj" title="Blender, žaidimų varikliai">3D reljefas (.obj)</button>
+    </div><p class="prog" id="prog"></p>
     <p class="src">Šaltinis: Registrų centras, atviri duomenys (CC BY 4.0).</p>`);
+  return parcelFeature(f);
+}
+// visas sklypo kontūras: matomos plytelės jį gali būti apkarpiusios – sujungiamos visos to sklypo dalys
+function parcelFeature(f) {
+  const id = f.properties.unique_number ?? f.properties.cadastral_number;
+  const parts = map.queryRenderedFeatures({ layers: [f.layer.id] }).filter(x => (x.properties.unique_number ?? x.properties.cadastral_number) === id);
+  let g = f;
+  if (parts.length > 1) { try { g = turf.union(turf.featureCollection(parts.map(x => turf.feature(x.geometry)))) || f; } catch {} }
+  return { type: 'Feature', geometry: g.geometry, properties: { name: 'sklypas ' + String(f.properties.cadastral_number || id || '').replace(/[:/]/g, '-') } };
 }
 
 const HINTS = {
@@ -791,17 +814,23 @@ function bindUI() {
     if (tool !== 'static' || editing) return;
     if (drawings.justFinished()) return;
     if (drawings.click(e)) return;
-    if (osmNets?.click(e) || nets?.click(e)) return;
     if (drawOpen) drawings.deselect();
-    const pl = parcelFillIds().filter(id => map.getLayer(id) && map.getLayoutProperty(id, 'visibility') === 'visible');
-    if (pl.length) {
-      const p = map.queryRenderedFeatures(e.point, { layers: pl })[0];
-      if (p) return parcelCard(p, e.lngLat);
+    // visi įjungti sluoksniai, kurie toje vietoje ką nors turi, prideda savo dalį į tą pačią kortelę
+    cardStack = { n: 0 };
+    let parcel = null;
+    try {
+      osmNets?.click(e); nets?.click(e);
+      const pl = parcelFillIds().filter(id => map.getLayer(id) && map.getLayoutProperty(id, 'visibility') === 'visible');
+      if (pl.length) { const p = map.queryRenderedFeatures(e.point, { layers: pl })[0]; if (p) parcel = parcelCard(p, e.lngLat); }
+      buildings?.click(e); elections?.click(e); geo?.click(e); plans?.click(e);
+    } finally {
+      const n = cardStack.n; cardStack = null;
+      if (n) {
+        setSel(null); cardFeature = parcel ? { lvl: 'parcel', f: parcel } : null;
+        if (parcel) setSel(parcel);
+        return;
+      }
     }
-    if (buildings?.click(e)) return;
-    if (elections?.click(e)) return;
-    if (geo?.click(e)) return;
-    if (plans?.click(e)) return;
     const hit = pick(e.point);
     if (!hit) { showCard(`<p class="eyebrow">Taškas</p><h3>Koordinatės</h3>${pointRows(e.lngLat)}`); setSel(null); cardFeature = null; return; }
     const f = data[hit.source].features[hit.id];
