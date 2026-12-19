@@ -1,0 +1,65 @@
+// Meniu „Apie“: apie projektą, kas naujo, šaltiniai ir licencijos, atsakomybė, privatumas, pranešti apie klaidą, paremti.
+(() => {
+  const REPO = 'https://github.com/LaimisZebelys/lt-zemelapis';
+  const CONTACT_EMAIL = '';   // įrašius el. paštą, „Pranešti apie klaidą“ atidarys laišką; tuščias – GitHub pranešimas
+  const DONATE_URL = '';      // aukų nuoroda (Contribee, Buy Me a Coffee ir pan.) – kai bus sukurta paskyra
+  const NEWS = [
+    ['2026-12-20', 'Nauja meniu tvarka, skyriai „Ruošiama“ ir „Apie“; istorinių sienų pataisymai (Klaipėdos kraštas, ankstyvoji LDK, 1939–1940 m.)'],
+    ['2026-12-19', 'Istorinis režimas: LDK ir Lenkija atskirai, kunigaikštystės, vaivadijos, gubernijos, valdovai, mūšiai, pilys, sostinės; to meto merai, tarybos ir gyventojai'],
+    ['2026-12-19', 'Savivaldybės kortelėje – taryba ir biudžetas; valstybės kortelė – Seimas ir viešieji finansai'],
+    ['2026-12-19', 'Sklypai matomi iš toliau; paspaudus sklypą – dirvožemių ir žemės dangos sudėtis visame sklype; 3D modelis sklypui'],
+    ['2026-12-19', 'Viena kortelė visiems įjungtiems sluoksniams; legendos langelis; tinklai iš OpenStreetMap'],
+    ['2026-12-18', '3D modelių eksportas IFC (Revit, ArchiCAD) ir DXF (AutoCAD); 3D pastatai visai Lietuvai; žemės sklypai'],
+    ['2026-12-18', 'Teritorijų planavimo dokumentai; spalvų skalių redaktorius statistikai ir rinkimams; žemės našumas'],
+    ['2026-12-17', 'Geologija, dirvožemiai, žemės danga, inžineriniai tinklai; brėžiniai kaip sluoksniai (KMZ, KML)'],
+    ['2026-12-17', 'Visi VRK rinkimai nuo 2016 m.; 1 219 statistikos rodiklių; merai kortelėse'],
+    ['2026-12-16', 'Pirmoji versija: pagrindai, reljefas, administracinės ribos, braižymas ir matavimai']];
+  const SRC = [
+    ['Administracinės ribos, žemės sklypai', 'Registrų centras (per govlt/national-boundaries)', 'CC BY 4.0'],
+    ['Statistika, savivaldybių biudžetai, viešieji finansai, gyventojai', 'Valstybės duomenų agentūra, Lietuvos duomenų portalas', 'CC BY 4.0'],
+    ['Rinkimai, tarybos, Seimas', 'Vyriausioji rinkimų komisija (vrk.lt)', 'vieši duomenys'],
+    ['Pastatų kontūrai, inžineriniai tinklai, geologija, dirvožemiai, žemės danga', 'INSPIRE geoportalas (NŽT, Lietuvos geologijos tarnyba, AAA, ŽŪDC ir kt.)', 'pagal teikėjų sąlygas'],
+    ['Pastatų aukščiai', 'EK JRC Digital Building Stock Model (DBSM R2025); OpenStreetMap', 'CC BY 4.0; ODbL'],
+    ['Žemės našumas', 'NŽT / ŽŪDC (geoportal.lt)', 'pagal teikėjo sąlygas'],
+    ['Teritorijų planavimo dokumentai', 'Teritorijų planavimo dokumentų registras (planuojustatau.lt)', 'vieši duomenys'],
+    ['Smulkieji tinklai', '© OpenStreetMap bendraautoriai', 'ODbL'],
+    ['Pagrindo žemėlapiai', 'Esri, Maxar, Earthstar Geographics, HERE, Garmin; © OpenStreetMap', 'pagal teikėjų sąlygas'],
+    ['Aukščiai (reljefas)', 'Mapzen / AWS Terrain Tiles', 'pagal šaltinių sąlygas'],
+    ['Istorinės sienos', 'A. Ourednik „historical-basemaps“; CShapes 2.0 (ETH Zürich); Natural Earth; projekto rekonstrukcija', 'GPL-3.0; GPL; viešas domenas'],
+    ['Herbai, valdovų portretai', 'Wikidata, Wikimedia Commons, Vikipedija', 'pagal kiekvieno failo licenciją']];
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  function report() {
+    const where = location.href, ua = navigator.userAgent;
+    const body = `Kas neteisinga:\n\n\nKur (nuoroda): ${where}\nNaršyklė: ${ua}`;
+    const url = CONTACT_EMAIL
+      ? `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent('Lietuvos žemėlapis – klaida')}&body=${encodeURIComponent(body)}`
+      : `${REPO}/issues/new?title=${encodeURIComponent('Klaida: ')}&body=${encodeURIComponent(body)}`;
+    window.open(url, '_blank', 'noopener');
+  }
+  const p = document.getElementById('aboutPanel'); if (!p) return;
+  p.innerHTML = `
+    <h2>Apie žemėlapį <span class="beta">Beta</span></h2>
+    <p>Viena vieta visai viešai informacijai apie Lietuvą: ribos ir sklypai, gamta, tinklai, planai, statistika, valdžia ir rinkimai, istorija. Kuria KTU statybos inžinerijos studentas, nemokamai.</p>
+    <div class="about-btns">
+      <button type="button" id="aboutReport">Pranešti apie klaidą</button>
+      ${DONATE_URL ? `<a class="about-donate" href="${esc(DONATE_URL)}" target="_blank" rel="noopener">Paremti projektą</a>` : `<span class="about-donate off">Paremti – netrukus</span>`}
+    </div>
+    <details class="about-sec" open><summary>Kas naujo</summary><ul class="road-list">${NEWS.map(([d, t]) => `<li><small>${d}</small> ${esc(t)}</li>`).join('')}</ul></details>
+    <details class="about-sec"><summary>Šaltiniai ir licencijos</summary><ul class="road-list">${SRC.map(([w, s, l]) => `<li><b>${esc(w)}</b> – ${esc(s)} <small>(${esc(l)})</small></li>`).join('')}</ul>
+      <p class="hint">Programos kodas ir paruošti duomenys – <a href="${REPO}" target="_blank" rel="noopener">GitHub</a>.</p></details>
+    <details class="about-sec"><summary>Atsakomybė</summary>
+      <ul class="road-list">
+        <li>Tai <b>neoficialus</b> žemėlapis – ne valstybės institucijos svetainė. Oficialūs duomenys – jų teikėjų sistemose.</li>
+        <li>Duomenys gali būti pasenę ar netikslūs. Sklypų ribos, aukščiai, reljefas ir 3D modeliai <b>nepakeičia geodezinės nuotraukos</b>, kadastro ar planavimo dokumentų.</li>
+        <li>Planų informacija – iš TPDR, bet teisinę galią turi tik patys dokumentai.</li>
+        <li>Istorinės sienos – apytikslė rekonstrukcija; aprašymai – trumpi, galimos netikslumų.</li>
+        <li>Rinkimų, tarybų ir Seimo sudėtis – po rinkimų; vėlesni pokyčiai gali būti neatspindėti.</li>
+      </ul></details>
+    <details class="about-sec"><summary>Privatumas</summary>
+      <ul class="road-list">
+        <li>Slapukų nenaudojame, prisijungti nereikia.</li>
+        <li>Brėžiniai ir nustatymai saugomi tik jūsų naršyklėje – niekur nesiunčiami.</li>
+        <li>Žemėlapio vaizdai ir kai kurie sluoksniai kraunami tiesiai iš jų teikėjų (Esri, OpenStreetMap, INSPIRE geoportalas, TPDR, Vikipedija) – jie mato įprastą užklausą (IP adresą).</li>
+      </ul></details>`;
+  document.getElementById('aboutReport').onclick = report;
+})();

@@ -17,7 +17,7 @@ window.ROADMAP = [
   { name: 'Planai ir statyba', menu: 'Planai', items: [
     ['Rengiami planai ir jų viešinimas', '„Kas planuojama šalia“'], ['3D leistini aukščiai', ''], ['Apribojimai', 'paveldas, specialiosios sąlygos (SŽNS)'],
     ['Statybos leidimai šalia', 'Infostatyba'], ['Raudonosios linijos', 'kur pasiekiama']] },
-  { name: 'Gyvenimas (naujas skyrius)', menu: null, items: [
+  { name: 'Gyvenimas', menu: 'Gyvenimas', soon: true, items: [
     ['Mokyklos ir darželiai', 'su brandos egzaminų rezultatais'], ['Sveikata', 'poliklinikos, ligoninės, vaistinės'],
     ['Civilinė sauga', 'priedangos ir sirenos'], ['Eismo įvykiai ir pavojingos vietos', ''], ['Vidutinio greičio matavimo ruožai', ''],
     ['Nusikalstamumas', 'pagal seniūnijas'], ['„Ar gera čia gyventi“ indeksas', 'mokyklos, transportas, triukšmas, oras, paslaugos']] },
@@ -32,13 +32,13 @@ window.ROADMAP = [
     ['Tarmės ir patarmės', ''], ['Etninė sudėtis', '2021 m. ir istoriniai surašymai'], ['Piliakalniai, dvarai, bažnyčios, muziejai, UNESCO', ''],
     ['Partizanai, tremtis, Holokausto vietos', ''], ['Išnykę kaimai', ''], ['Seni žemėlapiai sluoksniu', '1930-ųjų ir sovietiniai'],
     ['Istorinės savivaldybių ribos', '1990–2000 m.']] },
-  { name: 'Valstybės paslaugos (naujas skyrius)', menu: null, items: [
+  { name: 'Valstybės paslaugos', menu: 'Paslaugos', soon: true, items: [
     ['Paslaugos pagal gyvenimo situacijas', '„Perku sklypą“, „Statau namą“, „Kuriu įmonę“…'], ['Įstaigos žemėlapyje', 'Sodra, VMI, Regitra, seniūnijos ir kt.'],
     ['„Ką daryti su šiuo sklypu“', 'nuorodos į reikiamas paslaugas']] },
   { name: 'Braižymas ir eksportas', menu: null, items: [
     ['Aplankai brėžiniams', ''], ['Sujungimas su Google Disku', ''], ['GLB ir LandXML eksportas', ''], ['Savo 3D modelio įkėlimas', 'IFC, GLB'],
     ['„Sklypo paketas“ profesionalams', 'reglamentai, tikslus reljefas, ataskaita']] },
-  { name: 'Svetainė', menu: null, items: [
+  { name: 'Svetainė', menu: 'Apie', items: [
     ['Apie, šaltiniai ir atsakomybė', ''], ['Pranešti apie klaidą', ''], ['Kas naujo', ''], ['Anglų kalba', ''], ['Patogesnė telefono versija', '']] }];
 
 (() => {
@@ -47,10 +47,15 @@ window.ROADMAP = [
   const panel = document.getElementById('roadPanel');
   if (panel) panel.innerHTML = `<h2>Ruošiama</h2><p class="hint">Kas atsiras žemėlapyje. Tvarka gali keistis – pasiūlymai laukiami.</p>` +
     ROADMAP.map(s => `<details class="road-sec"><summary>${esc(s.name)} <b>${s.items.length}</b></summary>${list(s.items)}</details>`).join('');
+  if (panel) panel.insertAdjacentHTML('beforeend', '');
   // kiekvieno skyriaus apačioje – „Netrukus šiame skyriuje“ (pridedama atidarant meniu, nes kai kurie skydeliai pildomi vėliau)
   document.querySelectorAll('#menu .menu-item').forEach(mi => {
-    const btn = mi.querySelector('.menu-btn'), sec = ROADMAP.find(s => s.menu && s.menu === btn?.textContent.trim());
+    const btn = mi.querySelector('.menu-btn'), label = btn?.childNodes[0]?.textContent.trim(), sec = ROADMAP.find(s => s.menu && s.menu === label);
     if (!sec) return;
+    if (sec.soon) {   // dar nesukurtas skyrius – pilkas, su „netrukus bus“
+      mi.querySelector('.drop').innerHTML = `<h2>${esc(sec.name)}</h2><p class="soon-note">Netrukus bus. Šiame skyriuje atsiras:</p>${list(sec.items)}`;
+      return;
+    }
     btn.addEventListener('click', () => setTimeout(() => {
       const drop = mi.querySelector('.drop'); if (!drop || drop.querySelector('.road-soon')) return;
       const d = document.createElement('details'); d.className = 'road-soon';

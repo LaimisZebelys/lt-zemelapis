@@ -6,12 +6,12 @@ window.History = (map) => {
   // k – ribų rinkinys; w – kokių metų mūšiai ir įvykiai rodomi šiame kadre
   // Kadrai – svarbiausi valstybės momentai (sienų pokyčiai, karai, unijos); k – ribų rinkinys (artimiausias turimas žemėlapis)
   const EP = [
-    { y: 1236, k: '1279', t: 'Saulės mūšis', d: 'Žemaičiai ir žiemgaliai sumušė Kalavijuočių ordiną. Lietuvių žemės jungiasi į vieną valstybę. Ribos – XIII a. pabaigos (apytiksliai).' },
-    { y: 1253, k: '1279', t: 'Mindaugas – Lietuvos karalius', d: 'Mindaugas apsikrikštijo (1251) ir buvo karūnuotas – vienintelis Lietuvos karalius. Valstybė pripažinta Europoje.' },
-    { y: 1260, k: '1279', t: 'Durbės mūšis', d: 'Žemaičiai sutriuškino Livonijos ordiną. Netrukus kuršiai ir prūsai sukilo prieš ordinus.' },
-    { y: 1263, k: '1279', t: 'Mindaugo nužudymas', d: 'Mindaugas nužudytas, Lietuva grįžo prie pagonybės. Prasidėjo vidaus kovos, vėliau – Traidenio valdymas.' },
-    { y: 1316, k: '1300', t: 'Gedimino valdymo pradžia', d: 'Gediminas tapo didžiuoju kunigaikščiu (apie 1316 m.) – prasidėjo Gediminaičių dinastija ir plėtra į rytus.' },
-    { y: 1323, k: '1300', t: 'Vilnius – sostinė', d: 'Gedimino laiškuose Europos miestams pirmą kartą paminėtas Vilnius. Kviečiami amatininkai ir pirkliai.' },
+    { y: 1236, k: 'g1263', t: 'Saulės mūšis', d: 'Žemaičiai ir žiemgaliai sumušė Kalavijuočių ordiną. Lietuvių žemės jungiasi į vieną valstybę. Ribos – XIII a. pabaigos (apytiksliai).' },
+    { y: 1253, k: 'g1263', t: 'Mindaugas – Lietuvos karalius', d: 'Mindaugas apsikrikštijo (1251) ir buvo karūnuotas – vienintelis Lietuvos karalius. Valstybė pripažinta Europoje.' },
+    { y: 1260, k: 'g1263', t: 'Durbės mūšis', d: 'Žemaičiai sutriuškino Livonijos ordiną. Netrukus kuršiai ir prūsai sukilo prieš ordinus.' },
+    { y: 1263, k: 'g1263', t: 'Mindaugo nužudymas', d: 'Mindaugas nužudytas, Lietuva grįžo prie pagonybės. Prasidėjo vidaus kovos, vėliau – Traidenio valdymas.' },
+    { y: 1316, k: 'g1316', t: 'Gedimino valdymo pradžia', d: 'Gediminas tapo didžiuoju kunigaikščiu (apie 1316 m.) – prasidėjo Gediminaičių dinastija ir plėtra į rytus.' },
+    { y: 1323, k: 'g1316', t: 'Vilnius – sostinė', d: 'Gedimino laiškuose Europos miestams pirmą kartą paminėtas Vilnius. Kviečiami amatininkai ir pirkliai.' },
     { y: 1345, k: 'g1341', t: 'Algirdas ir Kęstutis', d: 'Valdžią perėmė broliai: Algirdas valdė rytus ir plėtė LDK į Rusios žemes, Kęstutis gynė vakarus nuo kryžiuočių.' },
     { y: 1356, k: 'g1356', t: 'Algirdo plėtra į rytus', d: 'Algirdas prijungė Brianską ir Mogiliovo–Gomelio žemes; Lubartas valdė Voluinę. Kęstutis gynė vakarus.' },
     { y: 1362, k: 'g1362', t: 'Mėlynųjų Vandenų mūšis', d: 'Algirdas sumušė totorius – LDK prisijungė Kijevą ir Podolę. Valstybė tapo viena didžiausių Europoje.' },
@@ -58,8 +58,8 @@ window.History = (map) => {
     { y: 1920, k: '1920', t: 'Lietuva be Vilniaus krašto', d: '1920 m. spalį Lenkija užėmė Vilniaus kraštą. Sostinė – Kaunas (laikinoji). Klaipėdos kraštas – Antantės valdomas.' },
     { y: 1923, k: '1923', t: 'Tarpukario Lietuva', d: '1923 m. sausį prijungtas Klaipėdos kraštas. Vilniaus kraštas – Lenkijos užimtas. 1926 m. – perversmas, A. Smetonos valdymas.' },
     { y: 1939, k: '1939b', t: 'Klaipėda prarasta, Vilnius grąžintas', d: '1939 m. kovą Vokietija užėmė Klaipėdos kraštą, spalį grąžinta dalis Vilniaus krašto su Vilniumi. Ribos apytikslės.' },
-    { y: 1940, k: 'now', t: 'Sovietų okupacija', d: '1940 m. birželio 15 d. SSRS okupavo Lietuvą; 1941 m. birželį – pirmieji masiniai trėmimai.', occ: true },
-    { y: 1941, k: 'now', t: 'Nacių okupacija', d: 'Birželio sukilimas; 1941–1944 m. nacių okupacija, Holokaustas – nužudyta dauguma Lietuvos žydų.', occ: true },
+    { y: 1940, k: '1940', t: 'Sovietų okupacija', d: '1940 m. birželio 15 d. SSRS okupavo Lietuvą; 1941 m. birželį – pirmieji masiniai trėmimai.', occ: true },
+    { y: 1941, k: '1940', t: 'Nacių okupacija', d: 'Birželio sukilimas; 1941–1944 m. nacių okupacija, Holokaustas – nužudyta dauguma Lietuvos žydų.', occ: true },
     { y: 1944, k: 'now', t: 'Sovietų reokupacija', d: 'Vėl sovietų okupacija. Partizaninis karas (1944–1953), masiniai trėmimai į Sibirą. Klaipėdos kraštas grąžintas Lietuvos TSR.', occ: true },
     { y: 1953, k: 'now', t: 'Lietuvos TSR', d: 'Partizaninis pasipriešinimas numalšintas. Sovietinė pramonė, kolūkiai, miestų augimas.', occ: true },
     { y: 1988, k: 'now', t: 'Sąjūdis', d: 'Įkurtas Lietuvos Persitvarkymo Sąjūdis. 1989 m. rugpjūčio 23 d. – Baltijos kelias.', occ: true },
@@ -180,7 +180,7 @@ window.History = (map) => {
     // okupuoti / atskirti kraštai tarpukariu
     const occ = [];
     if (['1920', '1923'].includes(e.k)) occ.push({ ...data._vilnius_reg[0], properties: { n: 'Lenkijos okupuotas Vilniaus kraštas (pripažintas Lietuvai 1920 m. Maskvos sutartimi)' } });
-    if (['1920', '1939b'].includes(e.k)) occ.push({ ...data._memel[0], properties: { n: e.k === '1920' ? 'Klaipėdos kraštas – Antantės valdomas' : 'Klaipėdos kraštas – Vokietijos užimtas' } });
+    if (['1920', '1939b', '1940'].includes(e.k)) occ.push({ ...data._memel[0], properties: { n: e.k === '1920' ? 'Klaipėdos kraštas – Antantės valdomas' : 'Klaipėdos kraštas – Vokietijos užimtas (1939–1945)' } });
     setData('hist-occ', occ);
     // istoriniais metais dabartinės ribos netrukdo: administracinės ribos paslepiamos, dabartinė siena – plona pilka punktyrinė
     const past = e.k !== 'now';
@@ -196,7 +196,7 @@ window.History = (map) => {
     // valstybių pavadinimai
     for (const f of feats) {
       if (f.properties.edge || (!f.properties.lt && (!showNb() || turf.area(f) < 4e10))) continue;
-      const n = f.properties.n === 'LDK' ? (e.y >= 1569 ? 'LDK (Abiejų Tautų Respublikoje)' : 'Lietuvos Didžioji Kunigaikštystė') : f.properties.n === 'Lenkijos Karalystė' ? (e.y >= 1569 ? 'Lenkijos Karūna (ATR)' : 'Lenkijos Karalystė') : f.properties.n === 'Poland-Lithuania' && e.y >= 1569 ? 'Abiejų Tautų Respublika' : f.properties.n === 'Poland-Lithuania' && e.y >= 1385 ? 'Lietuva ir Lenkija (unija)' : (NAMES[f.properties.n] || f.properties.n);
+      const n = f.properties.n === 'LDK' ? (e.y < 1251 ? 'Lietuva' : e.y < 1263 ? 'Lietuvos karalystė' : e.y >= 1569 ? 'LDK (Abiejų Tautų Respublikoje)' : 'Lietuvos Didžioji Kunigaikštystė') : f.properties.n === 'Lenkijos Karalystė' ? (e.y < 1320 ? 'Lenkijos kunigaikštystės (susiskaldžiusi Lenkija)' : e.y >= 1569 ? 'Lenkijos Karūna (ATR)' : 'Lenkijos Karalystė') : f.properties.n === 'Poland-Lithuania' && e.y >= 1569 ? 'Abiejų Tautų Respublika' : f.properties.n === 'Poland-Lithuania' && e.y >= 1385 ? 'Lietuva ir Lenkija (unija)' : (NAMES[f.properties.n] || f.properties.n);
       const c = turf.pointOnFeature(f).geometry.coordinates;
       addMarker(esc(n), c, 'hist-label' + (f.properties.lt === 1 ? ' lt' : f.properties.lt === 2 ? ' pl' : ''));
     }

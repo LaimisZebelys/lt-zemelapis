@@ -82,7 +82,8 @@ INTER = [('1918', lt1918, 'Pagal 1920 m. liepos 12 d. Maskvos taikos sutartį'),
          ('1920', now.difference(vilnius_reg).difference(memel), 'Be Vilniaus krašto (Lenkijos užimtas 1920 m. spalį) ir be Klaipėdos krašto'),
          ('1923', now.difference(vilnius_reg), 'Su Klaipėdos kraštu (nuo 1923 m. sausio), be Vilniaus krašto'),
          ('1939a', now.difference(vilnius_reg).difference(memel), 'Klaipėdos kraštą 1939 m. kovo 22 d. užėmė Vokietija'),
-         ('1939b', now.difference(memel), 'Grąžinta Vilniaus krašto dalis su Vilniumi (1939 m. spalis)')]
+         ('1939b', now.difference(memel).difference(sav['Švenčionių rajono savivaldybė']).difference(sav['Druskininkų savivaldybė']), 'Grąžinta Vilniaus krašto dalis su Vilniumi (1939 m. spalis); Švenčionių ir Druskininkų apylinkės prijungtos 1940 m.'),
+         ('1940', now.difference(memel), 'Lietuvos TSR be Klaipėdos krašto (Vokietijoje iki 1945 m.)')]
 for k, g, note in INTER:
     out[k] = [feat(clean(g, 0.0008 if k == '1923' else 0.004).simplify(0.003, preserve_topology=True), n='Lithuania', lt=1, note=note)]
 # pagalbiniai sluoksniai: okupuotas Vilniaus kraštas ir Klaipėdos kraštas
@@ -107,6 +108,8 @@ U = lambda names: unary_union([g for n in names for g in reg[n]]).buffer(0.02).b
 BY_W = ['Grodno', 'Brest', 'Minsk', 'City of Minsk']; BY_E = ['Vitebsk', 'Mogilev', 'Gomel']
 RUTH = ['Volyn', 'Rivne', 'Zhytomyr', 'Kiev', 'Kiev City', 'Cherkasy', 'Vinnytsya']
 GDL = {
+  'g1263': ['LTU', 'Grodno'],
+  'g1316': ['LTU', 'Grodno', 'Vitebsk', 'Minsk', 'City of Minsk', 'Brest'],
   'g1341': ['LTU'] + BY_W + ['Vitebsk', 'Podlachian', 'Volyn'],
   'g1356': ['LTU'] + BY_W + BY_E + ['Podlachian', 'Volyn', 'Rivne', 'Bryansk'],
   'g1362': ['LTU'] + BY_W + BY_E + ['Podlachian', 'Volyn', 'Rivne', 'Bryansk', 'Zhytomyr', 'Kiev', 'Kiev City', 'Chernihiv', 'Cherkasy'],
@@ -124,6 +127,8 @@ GDL = {
 PL_CORE = ['Greater Poland', 'Kuyavian-Pomeranian', 'Łódź', 'Masovian', 'Lublin', 'Świętokrzyskie', 'Lesser Poland', 'Subcarpathian']
 RED = ["L'viv", "Ternopil'", "Ivano-Frankivs'k"]
 POL = {
+  'g1263': PL_CORE,
+  'g1316': PL_CORE,
   'g1341': PL_CORE,
   'g1356': PL_CORE + RED,
   'g1362': PL_CORE + RED,
@@ -138,9 +143,9 @@ POL = {
   'g1667': PL_CORE + RED + ["Khmel'nyts'kyy", 'Pomeranian', 'Podlachian'] + [r for r in RUTH if r != 'Kiev City'],
   'g1772': [r for r in PL_CORE if r != 'Subcarpathian'] + ["Khmel'nyts'kyy", 'Podlachian'] + [r for r in RUTH if r != 'Kiev City'],
   'g1793': ['Masovian', 'Lublin', 'Świętokrzyskie', 'Lesser Poland', 'Podlachian', 'Volyn']}
-NB_YEAR = {'g1341': '1300', 'g1356': '1300', 'g1362': '1400', 'g1377': '1400', 'g1392': '1400', 'g1430': '1400', 'g1492': '1492', 'g1503': '1500', 'g1522': '1530', 'g1569': '1600', 'g1618': '1650', 'g1667': '1700', 'g1772': '1783', 'g1793': '1783'}
+NB_YEAR = {'g1263': '1279', 'g1316': '1300', 'g1341': '1300', 'g1356': '1300', 'g1362': '1400', 'g1377': '1400', 'g1392': '1400', 'g1430': '1400', 'g1492': '1492', 'g1503': '1500', 'g1522': '1530', 'g1569': '1600', 'g1618': '1650', 'g1667': '1700', 'g1772': '1783', 'g1793': '1783'}
 for k in GDL:
-    gdl = U(GDL[k]); pol = U(POL[k]).difference(gdl)
+    gdl = clean(U(GDL[k]).difference(memel.buffer(0.003)), 0.01); pol = U(POL[k]).difference(gdl)
     nb = [f for f in out[NB_YEAR[k]] if not f['properties']['lt'] and f['properties']['n'] != 'Poland']
     out[k] = [feat(gdl.simplify(0.01, preserve_topology=True), n='LDK', lt=1), feat(pol.simplify(0.01, preserve_topology=True), n='Lenkijos Karalystė', lt=2)] + nb
 
@@ -198,7 +203,9 @@ LANDS_NEW = [('Žemaitijos seniūnija', ['Telšiai', 'Šiauliai', 'Taurages', 'K
     ('Voluinės vaivadija', ['Volyn', 'Rivne']), ('Braclavo vaivadija', ['Vinnytsya'])]
 for k in GDL:
     gdl = shape(out[k][0]['geometry']).buffer(0)
-    lands = LANDS_NEW if int(k[1:]) >= 1503 else LANDS_OLD
+    LANDS_EARLY = [('Žemaitija', ['Telšiai', 'Šiauliai', 'Taurages', 'Klaipedos']), ('Aukštaitija (Lietuvos žemė)', ['Vilniaus', 'Utenos', 'Panevezio', 'Kauno', 'Marijampoles', 'Alytaus']),
+        ('Juodoji Rusia', ['Grodno']), ('Polocko kunigaikštystė', ['Vitebsk']), ('Minsko kunigaikštystė', ['Minsk', 'City of Minsk']), ('Pinsko ir Brastos žemės', ['Brest'])]
+    lands = LANDS_EARLY if k in ('g1263', 'g1316') else LANDS_NEW if int(k[1:]) >= 1503 else LANDS_OLD
     us = []
     for n, parts in lands:
         g = UN(parts).intersection(gdl)
