@@ -509,6 +509,8 @@ function adminCard(lvl, f, lngLat) {
     <p class="prog" id="prog"></p>`);
   if (lvl === 'savivaldybes' && window.Government) Government.load().then(() => {
     const box = $('#govBox'); if (!box || cardFeature?.f !== f) return;
+    const hy = window.hist?.active() && window.hist.year?.();
+    if (hy && hy < 2026) { Government.loadHist().then(() => { if ($('#govBox') === box) box.innerHTML = Government.histSavHtml(p.name, hy); }); return; }
     box.innerHTML = Government.councilHtml(p.name) + Government.budgetHtml(p.name, p.gyventojai);
   });
   if (bpMuni && plans) {

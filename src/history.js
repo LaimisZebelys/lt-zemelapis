@@ -252,9 +252,7 @@ window.History = (map) => {
     const parts = [];
     if (s) parts.push(`<b>Seimas:</b> ${s[2] || `${s[0]}–${s[1]} m. kadencija`}`);
     if (t) parts.push(`<b>Savivaldybių tarybos ir merai:</b> ${t[0]}–${t[1]} m. kadencija${t[0] >= 2015 ? ' (merai renkami tiesiogiai)' : ' (merus rinko tarybos)'}`);
-    if (t && t[0] === 2023) parts.push('Spausk savivaldybę – matysi tarybą, merą ir biudžetą.');
-    else if (t && t[0] === 2019) parts.push('Šios kadencijos rinkimų rezultatai – meniu „Rinkimai“ (2019 m. savivaldybių rinkimai). Tarybų sudėtis kortelėse – ruošiama.');
-    else parts.push('Šių metų merai ir tarybų sudėtis – ruošiama.');
+    parts.push(y >= 1996 ? 'Paspausk savivaldybę – to meto gyventojų skaičius' + (y >= 2019 ? ', meras ir tarybos sudėtis.' : ' (merai ir tarybos iki 2019 m. – ruošiama).') : 'Savivaldybių duomenys – nuo 1996 m.');
     return parts.map(p => `<p class="hint">${p}</p>`).join('');
   }
   const sl = $('#histSlider');
@@ -281,5 +279,5 @@ window.History = (map) => {
   $('#lyr-hist').onchange = e => toggle(e.target.checked);
   for (const id of ['#histNb', '#histPoi', '#histUnits']) if ($(id)) $(id).onchange = () => draw();
   renderEra(); draw(); $('#histModern').innerHTML = rulersHtml(year) + modernInfo(year);
-  return { toggle, active: () => on, redraw: () => on && draw() };
+  return { toggle, active: () => on, redraw: () => on && draw(), year: () => ERAS[era].yearly ? year : null };
 };

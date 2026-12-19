@@ -31,12 +31,13 @@ window.Government = (() => {
       <p class="members">${members(g).map(esc).join(', ')}</p></details>`).join('');
   }
 
-  function councilHtml(name) {
-    const c = tarybos?.councils?.[name]; if (!c) return '';
+  function councilHtml(name, key = 'councils') {
+    const c = tarybos?.[key]?.[name]; if (!c) return '';
+    const when = key === 'councils2019' ? 'Išrinkta 2019-03-03 (VRK).' : 'Išrinkta 2023-03-05 (VRK).';
     const col = colors(c.lists.map(l => l.name));
     return `<section class="gov"><p class="el-h">Savivaldybės taryba <small>· ${c.seats} ${seatsWord(c.seats)}</small></p>
       ${seatsBar(c.lists, col)}${partyList(c.lists, col, l => l.members || [])}
-      <p class="hint">Išrinkta 2023-03-05 (VRK). Vėlesni mandatų perėmimai ir koalicijų pokyčiai neatspindėti. Paspausk sąrašą – matysi narius.</p></section>`;
+      <p class="hint">${when} Vėlesni mandatų perėmimai ir koalicijų pokyčiai neatspindėti. Paspausk sąrašą – matysi narius.</p></section>`;
   }
 
   // horizontalios juostos: [pavadinimas, reikšmė]
@@ -99,5 +100,24 @@ window.Government = (() => {
       Šaltinis: Valstybės duomenų agentūra (CC BY 4.0).</p></section>`;
   }
 
-  return { load, councilHtml, budgetHtml, seimasHtml, stateFinanceHtml };
+  let hsav = null;
+  const loadHist = () => hsav ? Promise.resolve(hsav) : fetch('data/istorija-sav.json?v=' + (window.APP_V || '')).then(r => r.json()).then(j => (hsav = j)).catch(() => null);
+  const TERMS = [[1990, 1995, 'Aukščiausiosios Tarybos laikotarpis – savivaldybės dar senosios (rajonai ir miestai)'], [1995, 1997], [1997, 2000], [2000, 2003], [2003, 2007], [2007, 2011], [2011, 2015], [2015, 2019], [2019, 2023], [2023, 2027]];
+  function histSavHtml(name, y) {
+    const pop = hsav?.pop?.[name] || {}, m = hsav?.mayors?.[name] || {};
+    const t = TERMS.find(([a, b]) => y >= a && y < b);
+    const py = pop[String(y)], pnow = pop[Object.keys(pop).sort().pop()];
+    const rows = [];
+    rows.push(`<div class="row"><span>Gyventojai ${y} m. pradžioje</span><b>${py ? nf(py) : 'duomenų nėra'}</b></div>`);
+    if (py && pnow && y < 2026) { const ch = (pnow - py) / py * 100; rows.push(`<div class="row"><span>Pokytis iki dabar</span><b>${ch > 0 ? '+' : ''}${nf(ch, 1)} %</b></div>`); }
+    let mayor = '', council = '';
+    if (t && t[0] >= 2023) { mayor = m.now ? `${esc(m.now.name)} <small>(${esc(m.now.party || '')})</small>` : ''; council = councilHtml(name, 'councils'); }
+    else if (t && t[0] === 2019) { mayor = m['2019'] ? `${esc(m['2019'].name)} <small>(${esc(m['2019'].party || '')})</small>` : ''; council = councilHtml(name, 'councils2019'); }
+    else if (t && t[0] === 2015) mayor = '<small>pirmieji tiesioginiai merų rinkimai (2015) – duomenys ruošiami</small>';
+    else if (t) mayor = '<small>merą rinko taryba – duomenys ruošiami</small>';
+    if (mayor) rows.push(`<div class="row"><span>Meras${t ? ` (${t[0]}–${t[1]} m. kadencija)` : ''}</span><b>${mayor}</b></div>`);
+    return `<section class="gov hist-sav"><p class="el-h">Istorinis vaizdas · ${y} m.</p>${rows.join('')}${council}
+      <p class="hint">Gyventojai – VDA, dabartinėmis savivaldybių ribomis (nuo 1996 m.). Merai ir tarybos – VRK rinkimų rezultatai (nuo 2019 m.).</p></section>`;
+  }
+  return { load, loadHist, histSavHtml, councilHtml, budgetHtml, seimasHtml, stateFinanceHtml };
 })();

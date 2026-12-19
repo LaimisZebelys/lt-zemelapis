@@ -26,8 +26,8 @@ def text(s): return re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', ' ', s)
 def name_case(s):  # „Mindaugas TARNAUSKAS“ → „Mindaugas Tarnauskas“
     return ' '.join(w if not w.isupper() else '-'.join(x.capitalize() for x in w.split('-')) for w in s.split())
 
-def council(g):
-    gid = g['id']; s = get(f'1304/1/1922/rezultatai/lt/rezultataiSavTarNariaiMeraiSavivaldybeje_rpgId-{gid}.html')
+def council(g, vr='1304', rt='1922'):
+    gid = g['id']; s = get(f'{vr}/1/{rt}/rezultatai/lt/rezultataiSavTarNariaiMeraiSavivaldybeje_rpgId-{gid}.html')
     part = s[s.find('Tarybos narių rinkimai'):]
     lists = []
     for row in re.findall(r'<tr[^>]*>(.*?)</tr>', part, re.S):
@@ -39,7 +39,7 @@ def council(g):
     mayor = re.search(r'meru išrinktas\s*(?:<[^>]+>\s*)*([^<]+)', s)
     for l in lists:
         if not l['seats']: continue
-        pb = get(f"1304/1/1922/rezultatai/lt/rezultataiSavPartPirmBalsaiApg_rpgId-{gid}_rorgId-{l['rorg']}.html")
+        pb = get(f"{vr}/1/{rt}/rezultatai/lt/rezultataiSavPartPirmBalsaiApg_rpgId-{gid}_rorgId-{l['rorg']}.html")
         mem = []
         for row in re.findall(r'<tr[^>]*>(.*?)</tr>', pb, re.S):
             if not re.search(r'<(b|strong)\b', row): continue
@@ -68,10 +68,14 @@ def main():
     rpg = [g for g in get('1304/1/rpg.json', js=True)['data'] if g.get('rt_id') == '1922']
     with cf.ThreadPoolExecutor(4) as ex: cs = list(ex.map(council, rpg))
     for c in cs: print(c['name'], c['seats'], [(l['name'][:20], l['seats'], len(l['members'])) for l in c['lists']][:3])
+    rpg19 = [g for g in get('864/1/rpg.json', js=True)['data'] if g.get('rt_id') == '1506']
+    with cf.ThreadPoolExecutor(4) as ex: cs19 = list(ex.map(lambda g: council(g, '864', '1506'), rpg19))
+    bad = [(c['name'], l['name']) for c in cs19 for l in c['lists'] if l['seats'] != len(l['members'])]
+    print('2019:', len(cs19), sum(c['seats'] for c in cs19), 'neatitikimų', bad[:5])
     sm = seimas(); print('Seimas', sm['seats'], [(p['name'], p['seats']) for p in sm['parties']])
     out = {'source': 'Vyriausioji rinkimų komisija (vrk.lt): 2023-03-05 savivaldybių tarybų rinkimai, 2024 m. Seimo rinkimai',
            'note': 'Sudėtis po rinkimų. Vėlesni mandatų perėmimai, frakcijų ir koalicijų pokyčiai neatspindėti.',
-           'councils': {c['name']: c for c in cs}, 'seimas': sm}
+           'councils': {c['name']: c for c in cs}, 'councils2019': {c['name']: c for c in cs19}, 'seimas': sm}
     json.dump(out, open(sys.argv[1], 'w'), ensure_ascii=False, separators=(',', ':'))
     print('ok', os.path.getsize(sys.argv[1]))
 
