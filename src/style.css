@@ -555,3 +555,8 @@ hr.geo-hr{border:0;border-top:1px dashed var(--line);margin:4px 0}
 #histPanel .hp-ev small{color:var(--muted);margin-left:auto}
 body.hist-on #legendDock{display:none}
 @media (max-width:700px){#histPanel{left:8px;right:8px;width:auto;top:auto;bottom:8px;max-height:45%}}
+.hist-label.pl{font:600 13px var(--font);color:#7d2a27;text-shadow:0 0 3px #fff,0 0 3px #fff}
+#histPanel .hp-ruler{display:flex;gap:8px;align-items:baseline;font-size:13px;padding:3px 0}
+#histPanel .hp-ruler span{color:var(--muted);font-size:11.5px;min-width:92px}
+#histPanel .hp-ruler a{color:#f2b705;font-weight:600}
+#histPanel .hp-ruler small{margin-left:auto;color:var(--muted)}

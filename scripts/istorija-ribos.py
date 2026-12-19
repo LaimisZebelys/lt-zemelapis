@@ -84,9 +84,71 @@ INTER = [('1918', lt1918, 'Pagal 1920 m. liepos 12 d. Maskvos taikos sutartį'),
          ('1939a', now.difference(vilnius_reg).difference(memel), 'Klaipėdos kraštą 1939 m. kovo 22 d. užėmė Vokietija'),
          ('1939b', now.difference(memel), 'Grąžinta Vilniaus krašto dalis su Vilniumi (1939 m. spalis)')]
 for k, g, note in INTER:
-    out[k] = [feat(clean(g).simplify(0.003, preserve_topology=True), n='Lithuania', lt=1, note=note)]
+    out[k] = [feat(clean(g, 0.0008 if k == '1923' else 0.004).simplify(0.003, preserve_topology=True), n='Lithuania', lt=1, note=note)]
 # pagalbiniai sluoksniai: okupuotas Vilniaus kraštas ir Klaipėdos kraštas
-out['_vilnius_reg'] = [feat(vilnius_reg.simplify(0.003), n='Vilniaus kraštas')]
+# okupuotas Vilniaus kraštas – visa 1920 m. Maskvos sutartimi Lietuvai pripažinta teritorija, kurios Lietuva nevaldė
+occ = clean(pick('Lithuania', '1918-02-16').difference(now.difference(vilnius_reg)).difference(memel), 0.01)
+out['_vilnius_reg'] = [feat(occ.simplify(0.003), n='Vilniaus kraštas')]
 out['_memel'] = [feat(memel.simplify(0.003), n='Klaipėdos kraštas')]
+
+# --- LDK ir Lenkija atskirai (1341–1793): sudaryta iš dabartinių regionų (Natural Earth admin-1, viešas domenas) – apytiksliai
+NE = sys.argv[4] if len(sys.argv) > 4 else '/tmp/ne1.geojson'
+reg = {}
+for f in json.load(open(NE))['features']:
+    p = f['properties']
+    if p['adm0_a3'] in ('LTU', 'BLR', 'UKR', 'POL', 'RUS'):
+        key = 'LTU' if p['adm0_a3'] == 'LTU' else p['name']
+        reg.setdefault(key, []).append(shape(f['geometry']).buffer(0))
+U = lambda names: unary_union([g for n in names for g in reg[n]]).buffer(0.02).buffer(-0.02)
+BY_W = ['Grodno', 'Brest', 'Minsk', 'City of Minsk']; BY_E = ['Vitebsk', 'Mogilev', 'Gomel']
+RUTH = ['Volyn', 'Rivne', 'Zhytomyr', 'Kiev', 'Kiev City', 'Cherkasy', 'Vinnytsya']
+GDL = {
+  'g1341': ['LTU'] + BY_W + ['Vitebsk', 'Podlachian', 'Volyn'],
+  'g1377': ['LTU'] + BY_W + BY_E + RUTH + ['Chernihiv', 'Bryansk', "Khmel'nyts'kyy", 'Podlachian'],
+  'g1430': ['LTU'] + BY_W + BY_E + RUTH + ['Chernihiv', 'Bryansk', 'Smolensk', 'Sumy', 'Poltava', 'Kirovohrad', 'Mykolayiv', 'Odessa', 'Podlachian'],
+  'g1492': ['LTU'] + BY_W + BY_E + RUTH + ['Chernihiv', 'Bryansk', 'Smolensk', 'Sumy', 'Poltava', 'Kirovohrad', 'Podlachian'],
+  'g1503': ['LTU'] + BY_W + BY_E + RUTH + ['Smolensk', 'Poltava', 'Kirovohrad', 'Podlachian'],
+  'g1522': ['LTU'] + BY_W + BY_E + RUTH + ['Poltava', 'Kirovohrad', 'Podlachian'],
+  'g1569': ['LTU'] + BY_W + BY_E,
+  'g1618': ['LTU'] + BY_W + BY_E + ['Smolensk'],
+  'g1667': ['LTU'] + BY_W + BY_E,
+  'g1772': ['LTU'] + BY_W,
+  'g1793': ['LTU', 'Grodno', 'Brest']}
+PL_CORE = ['Greater Poland', 'Kuyavian-Pomeranian', 'Łódź', 'Masovian', 'Lublin', 'Świętokrzyskie', 'Lesser Poland', 'Subcarpathian']
+RED = ["L'viv", "Ternopil'", "Ivano-Frankivs'k"]
+POL = {
+  'g1341': PL_CORE,
+  'g1377': PL_CORE + RED,
+  'g1430': PL_CORE + RED + ["Khmel'nyts'kyy"],
+  'g1492': PL_CORE + RED + ["Khmel'nyts'kyy", 'Pomeranian'],
+  'g1503': PL_CORE + RED + ["Khmel'nyts'kyy", 'Pomeranian'],
+  'g1522': PL_CORE + RED + ["Khmel'nyts'kyy", 'Pomeranian'],
+  'g1569': PL_CORE + RED + ["Khmel'nyts'kyy", 'Pomeranian', 'Podlachian', 'Poltava'] + RUTH,
+  'g1618': PL_CORE + RED + ["Khmel'nyts'kyy", 'Pomeranian', 'Podlachian', 'Poltava', 'Chernihiv'] + RUTH,
+  'g1667': PL_CORE + RED + ["Khmel'nyts'kyy", 'Pomeranian', 'Podlachian'] + [r for r in RUTH if r != 'Kiev City'],
+  'g1772': [r for r in PL_CORE if r != 'Subcarpathian'] + ["Khmel'nyts'kyy", 'Podlachian'] + [r for r in RUTH if r != 'Kiev City'],
+  'g1793': ['Masovian', 'Lublin', 'Świętokrzyskie', 'Lesser Poland', 'Podlachian', 'Volyn']}
+NB_YEAR = {'g1341': '1300', 'g1377': '1400', 'g1430': '1400', 'g1492': '1492', 'g1503': '1500', 'g1522': '1530', 'g1569': '1600', 'g1618': '1650', 'g1667': '1700', 'g1772': '1783', 'g1793': '1783'}
+for k in GDL:
+    gdl = U(GDL[k]); pol = U(POL[k]).difference(gdl)
+    nb = [f for f in out[NB_YEAR[k]] if not f['properties']['lt'] and f['properties']['n'] != 'Poland']
+    out[k] = [feat(gdl.simplify(0.01, preserve_topology=True), n='LDK', lt=1), feat(pol.simplify(0.01, preserve_topology=True), n='Lenkijos Karalystė', lt=2)] + nb
+
+# --- Gubernijos (XIX a.) – apytiksliai iš dabartinių apskričių / sričių (tik vidinių ribų vaizdui)
+GUB = {'Kauno gubernija': ['Kauno', 'Šiauliai', 'Panevezio', 'Telšiai', 'Taurages', 'Klaipedos', 'Utenos'],
+       'Vilniaus gubernija': ['Vilniaus', 'Alytaus', 'Grodno'],
+       'Suvalkų gubernija': ['Marijampoles']}
+lt_reg = {}
+for f in json.load(open(NE))['features']:
+    p = f['properties']
+    if p['adm0_a3'] == 'LTU': lt_reg.setdefault(p['name'], []).append(shape(f['geometry']).buffer(0))
+    if p['adm0_a3'] == 'BLR' and p['name'] == 'Grodno': lt_reg.setdefault('Grodno', []).append(shape(f['geometry']).buffer(0))
+units = []
+for n, parts in GUB.items():
+    g = unary_union([x for q in parts for x in lt_reg[q]]).buffer(0.02).buffer(-0.02)
+    if n == 'Kauno gubernija': g = g.difference(memel)
+    units.append(feat(g.simplify(0.01, preserve_topology=True), n=n))
+out['_gub'] = units
+
 json.dump(out, open(OUT, 'w'), ensure_ascii=False, separators=(',', ':'))
 import os; print({k: len(v) for k, v in out.items()}, os.path.getsize(OUT))
