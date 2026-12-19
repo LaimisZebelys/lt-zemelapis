@@ -17,9 +17,9 @@ window.History = (map) => {
     { y: 1362, k: 'g1362', t: 'Mėlynųjų Vandenų mūšis', d: 'Algirdas sumušė totorius – LDK prisijungė Kijevą ir Podolę. Valstybė tapo viena didžiausių Europoje.' },
     { y: 1385, k: 'g1377', t: 'Krėvos sutartis', d: 'Jogaila tapo Lenkijos karaliumi – prasidėjo Lietuvos ir Lenkijos unija (bendras valdovas, dvi valstybės).' },
     { y: 1387, k: 'g1377', t: 'Lietuvos krikštas', d: 'Aukštaitija pakrikštyta (Žemaitija – 1413 m.). Vilnius gavo Magdeburgo teises.' },
-    { y: 1392, k: 'g1430', t: 'Vytauto valdymas', d: 'Astravo sutartimi Vytautas tapo LDK valdovu. LDK siekė Juodąją jūrą.' },
-    { y: 1410, k: 'g1430', t: 'Žalgirio mūšis', d: 'Lietuvos ir Lenkijos kariuomenė sumušė Kryžiuočių ordiną – baigėsi beveik 200 metų karai.' },
-    { y: 1422, k: 'g1430', t: 'Melno taika', d: 'Žemaitija galutinai liko Lietuvai. Nustatyta siena su Ordinu, išsilaikiusi beveik 500 metų (iki 1919 m.).' },
+    { y: 1392, k: 'g1392', t: 'Vytauto valdymas', d: 'Astravo sutartimi Vytautas tapo LDK valdovu. LDK siekė Juodąją jūrą.' },
+    { y: 1410, k: 'g1392', t: 'Žalgirio mūšis', d: 'Lietuvos ir Lenkijos kariuomenė sumušė Kryžiuočių ordiną – baigėsi beveik 200 metų karai.' },
+    { y: 1422, k: 'g1392', t: 'Melno taika', d: 'Žemaitija galutinai liko Lietuvai. Nustatyta siena su Ordinu, išsilaikiusi beveik 500 metų (iki 1919 m.).' },
     { y: 1430, k: 'g1430', t: 'Vytauto mirtis', d: 'Vytauto karūnacija neįvyko. LDK – didžiausio išplitimo metas; po jo – vidaus kovos.' },
     { y: 1492, k: 'g1492', t: 'Karai su Maskva', d: 'Mirus Kazimierui, LDK valdovu tapo Aleksandras. Prasidėjo ilgi karai su Maskva dėl rytinių žemių.' },
     { y: 1503, k: 'g1503', t: 'Rytinių žemių netektis', d: 'Po karo su Maskva LDK neteko maždaug trečdalio teritorijos (Černigovo, Severskio žemės).' },
@@ -150,11 +150,14 @@ window.History = (map) => {
     map.addSource('hist-nb', { type: 'geojson', data: fc });
     map.addSource('hist-occ', { type: 'geojson', data: fc });
     map.addLayer({ id: 'hist-nb-fill', type: 'fill', source: 'hist-nb', filter: ['!', ['has', 'edge']], paint: { 'fill-color': '#8a8f99', 'fill-opacity': 0.07 } });
-    map.addLayer({ id: 'hist-nb-line', type: 'line', source: 'hist-nb', filter: ['has', 'edge'], paint: { 'line-color': '#6b6f80', 'line-width': 0.8, 'line-opacity': 0.8 } });
+    map.addLayer({ id: 'hist-nb-case', type: 'line', source: 'hist-nb', filter: ['has', 'edge'], paint: { 'line-color': '#ffffff', 'line-width': 3.5, 'line-opacity': 0.6 } });
+    map.addLayer({ id: 'hist-nb-line', type: 'line', source: 'hist-nb', filter: ['has', 'edge'], paint: { 'line-color': '#3d4252', 'line-width': 1.4 } });
+    map.addLayer({ id: 'hist-case', type: 'line', source: 'hist', paint: { 'line-color': '#ffffff', 'line-width': 5, 'line-opacity': 0.55 } });
     map.addLayer({ id: 'hist-fill', type: 'fill', source: 'hist', paint: { 'fill-color': ['case', ['==', ['get', 'lt'], 2], '#b5524f', '#f2b705'], 'fill-opacity': ['case', ['==', ['get', 'lt'], 2], 0.18, 0.3] } });
-    map.addLayer({ id: 'hist-line', type: 'line', source: 'hist', paint: { 'line-color': ['case', ['==', ['get', 'lt'], 2], '#8e3431', '#b8860b'], 'line-width': ['case', ['==', ['get', 'lt'], 2], 1.6, 2.4] } });
+    map.addLayer({ id: 'hist-line', type: 'line', source: 'hist', paint: { 'line-color': ['case', ['==', ['get', 'lt'], 2], '#8e3431', '#b8860b'], 'line-width': ['case', ['==', ['get', 'lt'], 2], 2, 2.6] } });
     map.addSource('hist-units', { type: 'geojson', data: fc });
-    map.addLayer({ id: 'hist-units-line', type: 'line', source: 'hist-units', paint: { 'line-color': '#7a5200', 'line-width': 1.1, 'line-dasharray': [3, 2] } });
+    map.addLayer({ id: 'hist-units-case', type: 'line', source: 'hist-units', paint: { 'line-color': '#fffbe8', 'line-width': 4, 'line-opacity': 0.75 } });
+    map.addLayer({ id: 'hist-units-line', type: 'line', source: 'hist-units', paint: { 'line-color': '#6b3f00', 'line-width': 1.8, 'line-dasharray': [3, 2] } });
     map.addLayer({ id: 'hist-occ-fill', type: 'fill', source: 'hist-occ', paint: { 'fill-color': '#c1121f', 'fill-opacity': 0.08 } });
     map.addLayer({ id: 'hist-occ-line', type: 'line', source: 'hist-occ', paint: { 'line-color': '#c1121f', 'line-width': 1.6, 'line-dasharray': [2, 1.5] } });
   }
@@ -193,9 +196,11 @@ window.History = (map) => {
     }
     for (const f of occ) addMarker(esc(f.properties.n), turf.pointOnFeature(f).geometry.coordinates, 'hist-label occ');
     // vidiniai vienetai
-    const gub = e.y >= 1843 && e.y < 1918 && $('#histUnits')?.checked !== false;
-    setData('hist-units', gub ? data._gub : []);
-    if (gub) for (const f of data._gub) addMarker(esc(f.properties.n), turf.pointOnFeature(f).geometry.coordinates, 'hist-label unit');
+    const uOn = $('#histUnits')?.checked !== false;
+    const unitF = !uOn ? [] : (e.y >= 1843 && e.y < 1918) ? data._gub : (data['u_' + e.k] || []);
+    const gub = unitF.length > 0;
+    setData('hist-units', unitF);
+    if (gub) for (const f of unitF) addMarker(esc(f.properties.n), turf.pointOnFeature(f).geometry.coordinates, 'hist-label unit');
     const uk = Object.keys(UNITS).map(Number).filter(k => k <= e.y).pop();
     if ($('#histUnits')?.checked !== false && e.y < 1918 && !gub) for (const [n, lon, lat] of UNITS[uk] || []) addMarker(esc(n), [lon, lat], 'hist-label unit');
     // sostinės, pilys, mūšiai, įvykiai
@@ -219,7 +224,7 @@ window.History = (map) => {
   }
   async function toggle(v) {
     on = v; if (on) await ensure();
-    for (const l of ['hist-units-line', 'hist-fill', 'hist-line', 'hist-nb-fill', 'hist-nb-line', 'hist-occ-line', 'hist-occ-fill']) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none');
+    for (const l of ['hist-units-case', 'hist-units-line', 'hist-case', 'hist-fill', 'hist-line', 'hist-nb-fill', 'hist-nb-case', 'hist-nb-line', 'hist-occ-line', 'hist-occ-fill']) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none');
     if (!on) {
       $('#histPanel').hidden = true; document.body.classList.remove('hist-on');
       if (map.getLayer('valstybe-line')) { map.setPaintProperty('valstybe-line', 'line-dasharray', [1, 0]); map.setPaintProperty('valstybe-line', 'line-opacity', 1); map.setLayoutProperty('valstybe-line', 'visibility', $('#lyr-valstybe').checked ? 'visible' : 'none'); }

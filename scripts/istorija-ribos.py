@@ -96,9 +96,13 @@ NE = sys.argv[4] if len(sys.argv) > 4 else '/tmp/ne1.geojson'
 reg = {}
 for f in json.load(open(NE))['features']:
     p = f['properties']
-    if p['adm0_a3'] in ('LTU', 'BLR', 'UKR', 'POL', 'RUS'):
+    if p['adm0_a3'] in ('LTU', 'BLR', 'UKR', 'POL') or (p['adm0_a3'] == 'RUS' and p['name'] in ('Smolensk', 'Bryansk', 'Kaluga', 'Orel', 'Kursk')):
         key = 'LTU' if p['adm0_a3'] == 'LTU' else p['name']
         reg.setdefault(key, []).append(shape(f['geometry']).buffer(0))
+# Odesos sritis – tik į rytus nuo Dniestro (be Budžako), kad nebūtų dabartinės Moldovos sienos
+from shapely.geometry import Polygon
+EAST_OF_DNIESTER = Polygon([(29.55, 48.0), (30.35, 46.05), (31.6, 46.0), (31.6, 48.2)])
+reg['Odessa'] = [g.intersection(EAST_OF_DNIESTER) for g in reg['Odessa']]
 U = lambda names: unary_union([g for n in names for g in reg[n]]).buffer(0.02).buffer(-0.02)
 BY_W = ['Grodno', 'Brest', 'Minsk', 'City of Minsk']; BY_E = ['Vitebsk', 'Mogilev', 'Gomel']
 RUTH = ['Volyn', 'Rivne', 'Zhytomyr', 'Kiev', 'Kiev City', 'Cherkasy', 'Vinnytsya']
@@ -107,8 +111,9 @@ GDL = {
   'g1356': ['LTU'] + BY_W + BY_E + ['Podlachian', 'Volyn', 'Rivne', 'Bryansk'],
   'g1362': ['LTU'] + BY_W + BY_E + ['Podlachian', 'Volyn', 'Rivne', 'Bryansk', 'Zhytomyr', 'Kiev', 'Kiev City', 'Chernihiv', 'Cherkasy'],
   'g1377': ['LTU'] + BY_W + BY_E + RUTH + ['Chernihiv', 'Bryansk', "Khmel'nyts'kyy", 'Podlachian'],
-  'g1430': ['LTU'] + BY_W + BY_E + RUTH + ['Chernihiv', 'Bryansk', 'Smolensk', 'Sumy', 'Poltava', 'Kirovohrad', 'Mykolayiv', 'Odessa', 'Podlachian'],
-  'g1492': ['LTU'] + BY_W + BY_E + RUTH + ['Chernihiv', 'Bryansk', 'Smolensk', 'Sumy', 'Poltava', 'Kirovohrad', 'Podlachian'],
+  'g1392': ['LTU'] + BY_W + BY_E + RUTH + ['Chernihiv', 'Bryansk', 'Smolensk', 'Sumy', 'Poltava', 'Kirovohrad', 'Mykolayiv', 'Odessa', 'Podlachian', "Khmel'nyts'kyy", 'Kaluga', 'Orel', 'Kursk'],
+  'g1430': ['LTU'] + BY_W + BY_E + RUTH + ['Chernihiv', 'Bryansk', 'Smolensk', 'Sumy', 'Poltava', 'Kirovohrad', 'Mykolayiv', 'Odessa', 'Podlachian', 'Kaluga', 'Orel', 'Kursk'],
+  'g1492': ['LTU'] + BY_W + BY_E + RUTH + ['Chernihiv', 'Bryansk', 'Smolensk', 'Sumy', 'Poltava', 'Kirovohrad', 'Podlachian', 'Kaluga', 'Orel', 'Kursk'],
   'g1503': ['LTU'] + BY_W + BY_E + RUTH + ['Smolensk', 'Poltava', 'Kirovohrad', 'Podlachian'],
   'g1522': ['LTU'] + BY_W + BY_E + RUTH + ['Poltava', 'Kirovohrad', 'Podlachian'],
   'g1569': ['LTU'] + BY_W + BY_E,
@@ -123,6 +128,7 @@ POL = {
   'g1356': PL_CORE + RED,
   'g1362': PL_CORE + RED,
   'g1377': PL_CORE + RED,
+  'g1392': PL_CORE + RED,
   'g1430': PL_CORE + RED + ["Khmel'nyts'kyy"],
   'g1492': PL_CORE + RED + ["Khmel'nyts'kyy", 'Pomeranian'],
   'g1503': PL_CORE + RED + ["Khmel'nyts'kyy", 'Pomeranian'],
@@ -132,7 +138,7 @@ POL = {
   'g1667': PL_CORE + RED + ["Khmel'nyts'kyy", 'Pomeranian', 'Podlachian'] + [r for r in RUTH if r != 'Kiev City'],
   'g1772': [r for r in PL_CORE if r != 'Subcarpathian'] + ["Khmel'nyts'kyy", 'Podlachian'] + [r for r in RUTH if r != 'Kiev City'],
   'g1793': ['Masovian', 'Lublin', 'Świętokrzyskie', 'Lesser Poland', 'Podlachian', 'Volyn']}
-NB_YEAR = {'g1341': '1300', 'g1356': '1300', 'g1362': '1400', 'g1377': '1400', 'g1430': '1400', 'g1492': '1492', 'g1503': '1500', 'g1522': '1530', 'g1569': '1600', 'g1618': '1650', 'g1667': '1700', 'g1772': '1783', 'g1793': '1783'}
+NB_YEAR = {'g1341': '1300', 'g1356': '1300', 'g1362': '1400', 'g1377': '1400', 'g1392': '1400', 'g1430': '1400', 'g1492': '1492', 'g1503': '1500', 'g1522': '1530', 'g1569': '1600', 'g1618': '1650', 'g1667': '1700', 'g1772': '1783', 'g1793': '1783'}
 for k in GDL:
     gdl = U(GDL[k]); pol = U(POL[k]).difference(gdl)
     nb = [f for f in out[NB_YEAR[k]] if not f['properties']['lt'] and f['properties']['n'] != 'Poland']
@@ -153,6 +159,36 @@ for n, parts in GUB.items():
     if n == 'Kauno gubernija': g = g.difference(memel)
     units.append(feat(g.simplify(0.01, preserve_topology=True), n=n))
 out['_gub'] = units
+
+# --- LDK sudedamosios dalys (žemės, kunigaikštystės; nuo 1566 – vaivadijos) – apytiksliai iš dabartinių regionų
+ltc = {}
+for f in json.load(open(NE))['features']:
+    p = f['properties']
+    if p['adm0_a3'] == 'LTU': ltc.setdefault(p['name'], []).append(shape(f['geometry']).buffer(0))
+allreg = dict(reg); allreg.update(ltc)
+UN = lambda names: unary_union([g for n in names for g in allreg.get(n, [])]).buffer(0.02).buffer(-0.02)
+LANDS_OLD = [('Žemaitija', ['Telšiai', 'Šiauliai', 'Taurages', 'Klaipedos']),
+    ('Vilniaus kunigaikštystė', ['Vilniaus', 'Utenos', 'Panevezio']),
+    ('Trakų kunigaikštystė', ['Kauno', 'Marijampoles', 'Alytaus', 'Grodno', 'Brest', 'Podlachian']),
+    ('Polocko kunigaikštystė', ['Vitebsk']), ('Minsko ir Naugarduko žemės', ['Minsk', 'City of Minsk']),
+    ('Mstislavlio ir Gomelio žemės', ['Mogilev', 'Gomel']), ('Smolensko kunigaikštystė', ['Smolensk']),
+    ('Černigovo–Severės kunigaikštystės', ['Chernihiv', 'Bryansk', 'Sumy', 'Kursk', 'Orel']), ('Aukštutinės Okos kunigaikštystės', ['Kaluga']),
+    ('Kijevo kunigaikštystė', ['Kiev', 'Kiev City', 'Zhytomyr', 'Cherkasy', 'Poltava']), ('Voluinė', ['Volyn', 'Rivne']),
+    ('Podolė', ['Vinnytsya', "Khmel'nyts'kyy"]), ('Pietų stepės (iki Juodosios jūros)', ['Kirovohrad', 'Mykolayiv', 'Odessa'])]
+LANDS_NEW = [('Žemaitijos seniūnija', ['Telšiai', 'Šiauliai', 'Taurages', 'Klaipedos']), ('Vilniaus vaivadija', ['Vilniaus', 'Utenos', 'Panevezio']),
+    ('Trakų vaivadija', ['Kauno', 'Marijampoles', 'Alytaus']), ('Naugarduko vaivadija', ['Grodno']), ('Brastos vaivadija', ['Brest']),
+    ('Minsko vaivadija', ['Minsk', 'City of Minsk', 'Gomel']), ('Polocko ir Vitebsko vaivadijos', ['Vitebsk']), ('Mstislavlio vaivadija', ['Mogilev']),
+    ('Smolensko vaivadija', ['Smolensk']), ('Palenkės vaivadija', ['Podlachian']), ('Kijevo vaivadija', ['Kiev', 'Kiev City', 'Zhytomyr', 'Cherkasy', 'Poltava']),
+    ('Voluinės vaivadija', ['Volyn', 'Rivne']), ('Braclavo vaivadija', ['Vinnytsya'])]
+for k in GDL:
+    gdl = shape(out[k][0]['geometry']).buffer(0)
+    lands = LANDS_NEW if int(k[1:]) >= 1503 else LANDS_OLD
+    us = []
+    for n, parts in lands:
+        g = UN(parts).intersection(gdl)
+        g = unary_union([p for p in getattr(g, 'geoms', [g]) if p.geom_type == 'Polygon' and p.area > 0.05]) if not g.is_empty else g
+        if not g.is_empty: us.append(feat(g.simplify(0.01, preserve_topology=True), n=n))
+    out['u_' + k] = us
 
 json.dump(out, open(OUT, 'w'), ensure_ascii=False, separators=(',', ':'))
 import os; print({k: len(v) for k, v in out.items()}, os.path.getsize(OUT))
