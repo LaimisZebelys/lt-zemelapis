@@ -115,6 +115,8 @@ async function init() {
     before: () => map.getLayer('sel-line') ? 'sel-line' : undefined });
   $('#bld3d').onchange = async e => { if (!(await buildings.setOn(e.target.checked))) e.target.checked = false; };
   plans = Plans({ map, root: $('#planPanel'), legendBox: $('#planLegend'), esc, pointRows, showCard: html => { cardFeature = null; setSel(null); showCard(html); } });
+  try { window.hist = History(map); } catch (e) { console.warn('istorija', e); }
+  $('#govNowBtn').onclick = () => { $$('.menu-item.open').forEach(it => { it.classList.remove('open'); it.querySelector('.menu-btn').setAttribute('aria-expanded', 'false'); }); stateCard(map.getCenter()); };
   nets = Networks({ map, root: $('#netPanel'), esc, fmt, pointRows, beforeLayer: 'dr-hit', showCard: html => { cardFeature = null; setSel(null); showCard(html); } });
   nets.init();
   { const box = document.createElement('div'); box.className = 'osm-box'; $('#netPanel').append(box);

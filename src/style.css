@@ -514,3 +514,14 @@ hr.geo-hr{border:0;border-top:1px dashed var(--line);margin:4px 0}
 .ftrend div{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}
 .ftrend em{display:block;width:100%;background:var(--accent);border-radius:3px 3px 0 0}
 .ftrend small{font-size:10.5px;color:var(--muted)}
+
+/* istorinis režimas (src/history.js) ir dabartinė valdžia */
+.gov-now{width:100%;margin:0 0 12px;padding:9px 10px;border-radius:9px;border:0;background:var(--accent);color:var(--accent-ink);font:600 13.5px var(--font);cursor:pointer}
+.hist-now{margin:10px 0 4px;font-size:15px}
+.hist-now b{font:600 20px var(--display);margin-right:6px}
+.hist-slider{width:100%;accent-color:#f2b705}
+.hist-ticks{display:flex;justify-content:space-between;font-size:9.5px;color:var(--muted);margin:-2px 0 8px}
+.hist-label{font:600 11px var(--font);color:#555;text-shadow:0 0 3px #fff,0 0 3px #fff;pointer-events:none;white-space:nowrap}
+.hist-label.lt{font-size:14px;color:#7a5200}
+#histBanner{position:absolute;left:50%;transform:translateX(-50%);top:12px;z-index:2;background:rgba(43,42,40,.92);color:#f2f1ee;padding:7px 14px;border-radius:20px;font-size:13.5px;box-shadow:0 3px 14px rgba(0,0,0,.35)}
+#histBanner small{background:#c1121f;color:#fff;border-radius:6px;padding:1px 6px;margin-left:4px;font-size:11px}

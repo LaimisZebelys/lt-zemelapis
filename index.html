@@ -94,19 +94,22 @@
     <div class="menu-item" id="elMenu">
       <button class="menu-btn" aria-expanded="false">Rinkimai</button>
       <div class="drop wide">
+        <button id="govNowBtn" class="primary gov-now">Dabartinė valdžia: Seimas ir valstybės biudžetas</button>
         <h2>Rinkimų rezultatai</h2>
         <div id="elPanel"></div>
       </div>
     </div>
 
-    <div class="menu-item">
-      <button class="menu-btn" aria-expanded="false">Ruošiama</button>
-      <div class="drop">
-        <h2>Netrukus</h2>
-        <ul class="soon">
-          <li>Savivaldybių biudžetai ir tarybos</li>
-          <li>3D pastatai ir LiDAR reljefas</li>
-        </ul>
+    <div class="menu-item" id="histMenu">
+      <button class="menu-btn" aria-expanded="false">Istorija</button>
+      <div class="drop wide">
+        <h2>Istorinės Lietuvos ribos</h2>
+        <label class="row"><input type="checkbox" id="lyr-hist"> Rodyti istorines sienas</label>
+        <p class="hist-now"><b id="histYear"></b> <span id="histTitle"></span></p>
+        <input type="range" id="histSlider" min="0" step="1" class="hist-slider" aria-label="Metai">
+        <div id="histTicks" class="hist-ticks"></div>
+        <p id="histDesc" class="hint"></p>
+        <p class="hint">Ribos iki 1945 m. apytikslės, supaprastintos (šaltinis: A. Ourednik, historical-basemaps, GPL-3.0). XV–XVIII a. šaltinis rodo bendrą Lenkijos ir Lietuvos teritoriją. Senesnės savivaldybių ir seniūnijų ribos, istoriniai merai ir statistika – ruošiama.</p>
       </div>
     </div>
   </nav>
@@ -122,6 +125,7 @@
     <button id="editCancel">Atšaukti</button>
   </div>
 
+  <div id="histBanner" hidden></div>
   <div id="card" hidden>
     <button id="cardClose" class="iconbtn" aria-label="Uždaryti">×</button>
     <div id="cardBody"></div>
@@ -237,6 +241,7 @@
 <script src="src/kml.js"></script>
 <script src="src/drawings.js"></script>
 <script src="src/government.js"></script>
+<script src="src/history.js"></script>
 <script src="src/app.js"></script>
 </body>
 </html>

@@ -73,3 +73,7 @@ Neįtraukta 12 labai didelių lentelių (eksportas pagal prekę ir šalį partne
 ### Valdžia ir finansai
 - Savivaldybės kortelė: taryba (mandatai pagal sąrašus ir išrinkti nariai, VRK 2023-03-05) ir biudžetas (paskutiniai metai: išlaidos pagal funkcijas, pajamų šaltiniai, išlaidos per 6 metus; VDA). `data/tarybos.json` – `scripts/tarybos-vrk.py`, `data/finansai.json` – `scripts/finansai.py`.
 - Paspaudus Lietuvoje, kur nėra jokio kito sluoksnio – valstybės kortelė: Seimo sudėtis (2024 m. rinkimai, nariai pagal partijas) ir visos valdžios sektoriaus pajamos, išlaidos, deficitas, išlaidos pagal funkcijas (COFOG).
+
+### Istorija
+- Meniu „Istorija“: metų slankiklis (1279–dabar, 14 laikotarpių) su apytikslėmis Lietuvos valstybės ribomis ir trumpu aprašymu; dabartinė siena punktyru palyginimui. Ribos iki 1945 m. – A. Ourednik, historical-basemaps (GPL-3.0), supaprastintos, tik Lietuvos apylinkės (`data/istorija.json`). XV–XVIII a. šaltinis rodo bendrą Lenkijos ir Lietuvos teritoriją.
+- Meniu „Rinkimai“: mygtukas „Dabartinė valdžia“ atveria valstybės kortelę (Seimas, viešieji finansai).
