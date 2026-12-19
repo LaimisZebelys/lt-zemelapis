@@ -144,7 +144,7 @@ window.History = (map) => {
 
   async function ensure() {
     if (data) return;
-    [data, pois] = await Promise.all([fetch('data/istorija.json?v=' + (window.APP_V || '')).then(r => r.json()), fetch('data/istorija-vietos.json?v=' + (window.APP_V || '')).then(r => r.json()).catch(() => [])]);
+    [data, pois] = await Promise.all([fetch('data/istorija.json?v=' + (window.APP_V || ''), { cache: 'no-cache' }).then(r => r.json()), fetch('data/istorija-vietos.json?v=' + (window.APP_V || ''), { cache: 'no-cache' }).then(r => r.json()).catch(() => [])]);
     const fc = { type: 'FeatureCollection', features: [] };
     map.addSource('hist', { type: 'geojson', data: fc });
     map.addSource('hist-nb', { type: 'geojson', data: fc });
