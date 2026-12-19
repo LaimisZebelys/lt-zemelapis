@@ -1,7 +1,8 @@
 // Meniu „Apie“: apie projektą, kas naujo, šaltiniai ir licencijos, atsakomybė, privatumas, pranešti apie klaidą, paremti.
 (() => {
   const REPO = 'https://github.com/LaimisZebelys/lt-zemelapis';
-  const CONTACT_EMAIL = '';   // įrašius el. paštą, „Pranešti apie klaidą“ atidarys laišką; tuščias – GitHub pranešimas
+  // el. paštas „Pranešti apie klaidą“ laiškui; sudedamas iš dalių, kad robotai nesurinktų jo iš puslapio kodo
+  const CONTACT_EMAIL = ['leimis777', 'gmail.com'].join('@');
   const DONATE_URL = '';      // aukų nuoroda (Contribee, Buy Me a Coffee ir pan.) – kai bus sukurta paskyra
   const NEWS = [
     ['2026-12-20', 'Nauja meniu tvarka, skyriai „Ruošiama“ ir „Apie“; istorinių sienų pataisymai (Klaipėdos kraštas, ankstyvoji LDK, 1939–1940 m.)'],
