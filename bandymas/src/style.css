@@ -609,3 +609,10 @@ body.hist-on #legendDock{display:none}
   #histPanel h3{font-size:14.5px;margin-bottom:4px}
   #histPanel #histDesc{font-size:12.5px}
 }
+/* teminiai sluoksniai ir paslaugos */
+.tem-box{margin-top:8px}
+.tem-grp .note{margin:4px 0 0}
+details.serv{border-top:1px solid var(--line);padding:6px 0}
+details.serv summary{cursor:pointer;font-weight:600}
+details.serv ol{margin:6px 0 2px 18px;padding:0;font-size:13px;line-height:1.45}
+details.serv li{margin:3px 0}

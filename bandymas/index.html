@@ -25,7 +25,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Spectral:wght@600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="bandymas/src/style.css?v=202612200040">
+<link rel="stylesheet" href="bandymas/src/style.css?v=202612200130">
 </head>
 <body>
 <div id="stagingBadge" style="position:fixed;left:8px;bottom:44px;z-index:60;background:#c1121f;color:#fff;font:600 12px sans-serif;padding:4px 9px;border-radius:6px">BANDYMAS – ne vieša versija</div>
@@ -54,6 +54,7 @@
         <label class="row"><input type="checkbox" id="hillshade"> Šešėliavimas</label>
         <label class="row"><input type="checkbox" id="terrain3d"> 3D reljefas</label>
         <label class="row"><input type="checkbox" id="bld3d"> 3D pastatai <small>visa Lietuva, priartinus</small></label>
+        <label class="row"><input type="checkbox" id="contours"> Horizontalės <small>kas 20 m toli, kas 5 m arti; užvedus – aukštis</small></label>
         <p class="hint">3D režime žemėlapį pakreipsi laikydamas dešinį pelės mygtuką.</p>
       </div>
     </div>
@@ -88,9 +89,12 @@
       <div class="drop" id="planPanel"></div>
     </div>
 
-    <div class="menu-item soon" id="lifeMenu">
-      <button class="menu-btn" aria-expanded="false">Gyvenimas<small>netrukus</small></button>
-      <div class="drop wide" data-soon="Gyvenimas"></div>
+    <div class="menu-item" id="lifeMenu">
+      <button class="menu-btn" aria-expanded="false">Gyvenimas</button>
+      <div class="drop wide" id="lifePanel">
+        <h2>Gyvenimas aplink</h2>
+        <p class="hint">Mokyklos, gydymo įstaigos, priedangos, eismo įvykiai. Paspaudus tašką – aprašymas.</p>
+      </div>
     </div>
     <div class="menu-item" id="statMenu">
       <button class="menu-btn" aria-expanded="false">Statistika</button>
@@ -125,7 +129,7 @@
 
     <div class="menu-item" id="histMenu">
       <button class="menu-btn" aria-expanded="false">Istorija</button>
-      <div class="drop wide">
+      <div class="drop wide" id="histDrop">
         <h2>Istorinės Lietuvos ribos</h2>
         <label class="row"><input type="checkbox" id="lyr-hist"> Rodyti istorines sienas</label>
         <div class="hist-opts">
@@ -139,9 +143,37 @@
       </div>
     </div>
 
-    <div class="menu-item soon" id="servMenu">
-      <button class="menu-btn" aria-expanded="false">Paslaugos<small>netrukus</small></button>
-      <div class="drop wide" data-soon="Paslaugos"></div>
+    <div class="menu-item" id="servMenu">
+      <button class="menu-btn" aria-expanded="false">Paslaugos</button>
+      <div class="drop wide" id="servPanel">
+        <h2>Valstybės paslaugos pagal situaciją</h2>
+        <p class="hint">Kur kreiptis dažniausiais atvejais. Nuorodos veda į oficialias svetaines.</p>
+        <details class="serv"><summary>Perku sklypą ar būstą</summary><ol>
+          <li>Patikrink sklypą žemėlapyje: <b>Ribos → Žemės sklypai</b>, paspausk sklypą – matysi plotą, paskirtį, kas aplink.</li>
+          <li>Pažiūrėk, kas planuojama šalia: <b>Planai</b> (bendrieji, detalieji planai).</li>
+          <li>Patikrink apribojimus: <b>Gamta</b> (saugomos teritorijos, Natura 2000, potvyniai), <b>Istorija → Kultūros paveldas</b>.</li>
+          <li>Užsisakyk Nekilnojamojo turto registro išrašą – <a href="https://www.registrucentras.lt" target="_blank" rel="noopener">Registrų centras</a>.</li>
+          <li>Sandorį tvirtina notaras – <a href="https://www.notarai.lt" target="_blank" rel="noopener">Notarų rūmai</a>.</li></ol></details>
+        <details class="serv"><summary>Statau ar rekonstruoju namą</summary><ol>
+          <li>Pasitikrink sklypo paskirtį ir specialiąsias žemės naudojimo sąlygas (Registrų centro išraše).</li>
+          <li>Galiojantys planai – <b>Planai</b> meniu; patys dokumentai ir statybą leidžiančio dokumento prašymas – <a href="https://planuojustatau.lt" target="_blank" rel="noopener">„Planuoju statau“</a>.</li>
+          <li>Reljefą ir sklypą gali eksportuoti iš <b>Braižyti</b> (DXF, IFC) projektuotojui.</li></ol></details>
+        <details class="serv"><summary>Kuriu įmonę</summary><ol>
+          <li>Pavadinimo rezervavimas ir įregistravimas – <a href="https://www.registrucentras.lt" target="_blank" rel="noopener">Registrų centras</a>.</li>
+          <li>Mokesčiai – <a href="https://www.vmi.lt" target="_blank" rel="noopener">VMI</a>, socialinis draudimas – <a href="https://www.sodra.lt" target="_blank" rel="noopener">Sodra</a>.</li>
+          <li>Kur gyvena žmonės (būsimi klientai) – <b>Statistika → Gyventojų skaičius 1 km² gardelėje</b>.</li></ol></details>
+        <details class="serv"><summary>Persikraustau</summary><ol>
+          <li>Gyvenamąją vietą deklaruok per <a href="https://www.epaslaugos.lt" target="_blank" rel="noopener">e. valdžios vartus</a>.</li>
+          <li>Darželiai, mokyklos, poliklinikos šalia – <b>Gyvenimas</b> meniu.</li>
+          <li>Kas valdo savivaldybę ir jos biudžetas – <b>Valdžia</b>.</li></ol></details>
+        <details class="serv"><summary>Kilus pavojui</summary><ol>
+          <li>Skubi pagalba – <b>112</b>.</li>
+          <li>Artimiausios priedangos ir sirenos – <b>Gyvenimas → Saugumas ir civilinė sauga</b>.</li>
+          <li>Kaip pasiruošti – <a href="https://lt72.lt" target="_blank" rel="noopener">lt72.lt</a>.</li></ol></details>
+        <details class="serv"><summary>Visos e. paslaugos</summary><ol>
+          <li><a href="https://www.epaslaugos.lt" target="_blank" rel="noopener">e. valdžios vartai</a> – daugumos įstaigų paslaugos vienoje vietoje.</li>
+          <li>Teisės aktai – <a href="https://www.e-tar.lt" target="_blank" rel="noopener">e-TAR</a>.</li></ol></details>
+      </div>
     </div>
     <div class="menu-item" id="roadMenu">
       <button class="menu-btn" aria-expanded="false">Ruošiama</button>
@@ -267,34 +299,36 @@
 <script src="vendor/turf.min.js"></script>
 <script src="vendor/terra-draw.umd.js"></script>
 <script src="vendor/terra-draw-maplibre-gl-adapter.umd.js"></script>
-<script>window.APP_V = "202612200040";</script>
-<script src="bandymas/src/config.js?v=202612200040"></script>
+<script>window.APP_V = "202612200130";</script>
+<script src="bandymas/src/config.js?v=202612200130"></script>
 <script src="data/apskritys.js"></script>
 <script src="data/savivaldybes.js"></script>
 <script src="data/seniunijos.js"></script>
 <script src="data/valstybe.js"></script>
 <script src="data/valdzia.js"></script>
-<script src="bandymas/src/lks94.js?v=202612200040"></script>
-<script src="bandymas/src/terrain-export.js?v=202612200040"></script>
-<script src="bandymas/src/model-export.js?v=202612200040"></script>
-<script src="bandymas/src/buildings.js?v=202612200040"></script>
-<script src="bandymas/src/color-scale.js?v=202612200040"></script>
-<script src="bandymas/src/stat-presets.js?v=202612200040"></script>
-<script src="bandymas/src/stat-catalog.js?v=202612200040"></script>
-<script src="bandymas/src/elections.js?v=202612200040"></script>
-<script src="bandymas/src/networks.js?v=202612200040"></script>
-<script src="bandymas/src/osm-networks.js?v=202612200040"></script>
-<script src="bandymas/src/legend-dock.js?v=202612200040"></script>
-<script src="bandymas/src/geo-lt.js?v=202612200040"></script>
-<script src="bandymas/src/geo-layers.js?v=202612200040"></script>
-<script src="bandymas/src/plans.js?v=202612200040"></script>
-<script src="bandymas/src/kml.js?v=202612200040"></script>
-<script src="bandymas/src/drawings.js?v=202612200040"></script>
-<script src="bandymas/src/government.js?v=202612200040"></script>
-<script src="bandymas/src/about.js?v=202612200040"></script>
-<script src="bandymas/src/roadmap.js?v=202612200040"></script>
-<script src="bandymas/src/history.js?v=202612200040"></script>
-<script src="bandymas/src/welcome.js?v=202612200040" defer></script>
-<script src="bandymas/src/app.js?v=202612200040"></script>
+<script src="bandymas/src/lks94.js?v=202612200130"></script>
+<script src="bandymas/src/terrain-export.js?v=202612200130"></script>
+<script src="bandymas/src/model-export.js?v=202612200130"></script>
+<script src="bandymas/src/buildings.js?v=202612200130"></script>
+<script src="bandymas/src/color-scale.js?v=202612200130"></script>
+<script src="bandymas/src/stat-presets.js?v=202612200130"></script>
+<script src="bandymas/src/stat-catalog.js?v=202612200130"></script>
+<script src="bandymas/src/elections.js?v=202612200130"></script>
+<script src="bandymas/src/networks.js?v=202612200130"></script>
+<script src="bandymas/src/osm-networks.js?v=202612200130"></script>
+<script src="bandymas/src/legend-dock.js?v=202612200130"></script>
+<script src="bandymas/src/geo-lt.js?v=202612200130"></script>
+<script src="bandymas/src/geo-layers.js?v=202612200130"></script>
+<script src="bandymas/src/plans.js?v=202612200130"></script>
+<script src="bandymas/src/kml.js?v=202612200130"></script>
+<script src="bandymas/src/drawings.js?v=202612200130"></script>
+<script src="bandymas/src/government.js?v=202612200130"></script>
+<script src="bandymas/src/about.js?v=202612200130"></script>
+<script src="bandymas/src/roadmap.js?v=202612200130"></script>
+<script src="vendor/maplibre-contour.min.js"></script>
+<script src="bandymas/src/themes.js?v=202612200130"></script>
+<script src="bandymas/src/history.js?v=202612200130"></script>
+<script src="bandymas/src/welcome.js?v=202612200130" defer></script>
+<script src="bandymas/src/app.js?v=202612200130"></script>
 </body>
 </html>

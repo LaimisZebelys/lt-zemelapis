@@ -121,6 +121,7 @@ async function init() {
   nets.init();
   { const box = document.createElement('div'); box.className = 'osm-box'; $('#netPanel').append(box);
     osmNets = OsmNetworks({ map, root: box, esc, fmt, pointRows, beforeLayer: 'dr-hit', showCard: html => { cardFeature = null; setSel(null); showCard(html); } }); }
+  try { themes = Themes({ map, esc, pointRows, beforeLayer: 'dr-hit', showCard: html => { cardFeature = null; setSel(null); showCard(html); } }); } catch (e) { console.warn('temos', e); }
   bindUI();
   const b0 = C.defaultBase || 'sat';
   $$('#baseSeg button').forEach(x => x.classList.toggle('on', x.dataset.base === b0));
@@ -169,7 +170,7 @@ function computeProps() {
 
 // ---------- statistika ----------
 // Rodiklį pasirenka arba kategorijų meniu (StatPresets), arba visų rodiklių naršyklė (StatCatalog).
-let statInd = null, presets = null, catalog = null, elections = null, geo = null, nets = null, osmNets = null, plans = null, buildings = null;
+let statInd = null, presets = null, catalog = null, elections = null, geo = null, nets = null, osmNets = null, plans = null, buildings = null, themes = null;
 const activeInd = () => statInd;
 // vienetas po skaičiaus: „55,6 / 1000 gyv.“, „2 411 €/mėn.“
 const withUnit = (v, u) => fmt(v, 1) + (u ? (/^\d/.test(u) ? ' / ' : ' ') + u : '');
@@ -399,6 +400,32 @@ function populationIn(poly) {
   return { sum, parts: parts.sort((a, b) => b.share - a.share) };
 }
 const parentOf = (f, lvl) => data[lvl].features.find(x => turf.booleanPointInPolygon(turf.pointOnFeature(f), x));
+
+// ---------- horizontalės: skaičiuojamos naršyklėje iš tų pačių aukščių plytelių (maplibre-contour) ----------
+let contourOn = false;
+function setContours(show) {
+  contourOn = show;
+  if (!map.getSource('contours')) {
+    if (!show || !window.mlcontour) return;
+    const dem = new mlcontour.DemSource({ url: C.dem.tiles[0], encoding: C.dem.encoding, maxzoom: Math.min(13, C.dem.maxzoom), worker: true });
+    dem.setupMaplibre(maplibregl);
+    map.addSource('contours', { type: 'vector', maxzoom: 15, tiles: [dem.contourProtocolUrl({
+      thresholds: { 9: [50, 250], 10: [20, 100], 12: [10, 50], 13: [5, 25], 15: [2, 10] }, elevationKey: 'ele', levelKey: 'level', contourLayer: 'contours' })] });
+    const bf = map.getLayer('valstybe-line') ? 'valstybe-line' : undefined;
+    map.addLayer({ id: 'contour-lines', type: 'line', source: 'contours', 'source-layer': 'contours', minzoom: 9,
+      paint: { 'line-color': ['case', ['==', ['get', 'level'], 1], 'rgba(120,72,30,0.85)', 'rgba(140,90,45,0.55)'],
+        'line-width': ['case', ['==', ['get', 'level'], 1], 1.3, 0.6] } }, bf);
+  }
+  map.setLayoutProperty('contour-lines', 'visibility', show ? 'visible' : 'none');
+  if (show && map.getZoom() < 9) $('#contours').closest('label').querySelector('small').textContent = 'matoma nuo 9 mastelio – priartink';
+}
+function contourHover(e) {
+  if (!contourOn || !map.getLayer('contour-lines')) return false;
+  const h = map.queryRenderedFeatures([[e.point.x - 3, e.point.y - 3], [e.point.x + 3, e.point.y + 3]], { layers: ['contour-lines'] })[0];
+  if (!h) return false;
+  const tip = $('#hoverTip'); tip.textContent = `Horizontalė ${h.properties.ele} m`; tip.style.transform = `translate(${e.point.x + 14}px, ${e.point.y + 14}px)`; tip.hidden = false;
+  return true;
+}
 
 // ---------- kortelė ----------
 // Vieno paspaudimo metu kortelės kaupiamos (cardStack), kad būtų matoma visų įjungtų sluoksnių informacija kartu
@@ -776,6 +803,7 @@ function bindUI() {
   $('#statScaleBtn').onclick = () => { if (ColorScale.isOpen()) ColorScale.close(); else if (statCtx) ColorScale.open(statTarget()); };
   initReliefScale();
   $('#hillshade').onchange = e => setVis('hillshade', e.target.checked);
+  $('#contours').onchange = e => setContours(e.target.checked);
   $('#terrain3d').onchange = e => {
     if (e.target.checked) { map.setTerrain({ source: 'dem-terrain', exaggeration: 2 }); map.easeTo({ pitch: 60, duration: 900 }); }
     else { map.setTerrain(null); map.easeTo({ pitch: 0, duration: 600 }); }
@@ -832,7 +860,7 @@ function bindUI() {
     const [E, N] = toLKS94(e.lngLat.lng, e.lngLat.lat);
     $('#coords').textContent = `${e.lngLat.lat.toFixed(5)}, ${e.lngLat.lng.toFixed(5)}  ·  LKS94 ${Math.round(E)} ${Math.round(N)}`;
     if (tool !== 'static' || editing) return;
-    if (osmNets?.hover(e, $('#hoverTip')) || nets?.hover(e, $('#hoverTip'))) { if (hovered) { map.setFeatureState(hovered, { hover: false }); hovered = null; } return; }
+    if (themes?.hover(e, $('#hoverTip')) || contourHover(e) || osmNets?.hover(e, $('#hoverTip')) || nets?.hover(e, $('#hoverTip'))) { if (hovered) { map.setFeatureState(hovered, { hover: false }); hovered = null; } return; }
     if (drawings.hover(e, $('#hoverTip'))) { if (hovered) { map.setFeatureState(hovered, { hover: false }); hovered = null; } return; }
     if (elections?.hover(e, $('#hoverTip'))) return; // rodomi rinkimai – jų sluoksnis pirmiau
     const hit = pick(e.point);
@@ -880,7 +908,7 @@ function bindUI() {
     cardStack = { n: 0 };
     let parcel = null;
     try {
-      osmNets?.click(e); nets?.click(e);
+      themes?.click(e); osmNets?.click(e); nets?.click(e);
       const pl = parcelFillIds().filter(id => map.getLayer(id) && map.getLayoutProperty(id, 'visibility') === 'visible');
       if (pl.length) { const p = map.queryRenderedFeatures(e.point, { layers: pl })[0]; if (p) parcel = parcelCard(p, e.lngLat); }
       buildings?.click(e); elections?.click(e);

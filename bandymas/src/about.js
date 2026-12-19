@@ -5,6 +5,7 @@
   const CONTACT_EMAIL = ['leimis777', 'gmail.com'].join('@');
   const DONATE_URL = '';      // aukų nuoroda (Contribee, Buy Me a Coffee ir pan.) – kai bus sukurta paskyra
   const NEWS = [
+    ['2026-12-20', 'Nauji sluoksniai: saugomos teritorijos, Natura 2000, gamtos paveldas, UNESCO, potvynių grėsmė, maudyklos; skyrius „Gyvenimas“ (mokyklos, gydymo įstaigos, priedangos, sirenos, 2023 m. eismo įvykiai); 21 tūkst. kultūros paveldo objektų; gyventojai 1 km² gardelėje; horizontalės; skyrius „Paslaugos“'],
     ['2026-12-20', 'Nauja meniu tvarka, skyriai „Ruošiama“ ir „Apie“; istorinių sienų pataisymai (Klaipėdos kraštas, ankstyvoji LDK, 1939–1940 m.)'],
     ['2026-12-19', 'Istorinis režimas: LDK ir Lenkija atskirai, kunigaikštystės, vaivadijos, gubernijos, valdovai, mūšiai, pilys, sostinės; to meto merai, tarybos ir gyventojai'],
     ['2026-12-19', 'Savivaldybės kortelėje – taryba ir biudžetas; valstybės kortelė – Seimas ir viešieji finansai'],
@@ -27,6 +28,13 @@
     ['Pagrindo žemėlapiai', 'Esri, Maxar, Earthstar Geographics, HERE, Garmin; © OpenStreetMap', 'pagal teikėjų sąlygas'],
     ['Aukščiai (reljefas)', 'Mapzen / AWS Terrain Tiles', 'pagal šaltinių sąlygas'],
     ['Istorinės sienos', 'A. Ourednik „historical-basemaps“; CShapes 2.0 (ETH Zürich); Natural Earth; projekto rekonstrukcija', 'GPL-3.0; GPL; viešas domenas'],
+    ['Saugomos teritorijos, Natura 2000, gamtos paveldas', 'Valstybinė saugomų teritorijų tarnyba (per INSPIRE geoportalą)', 'pagal teikėjo sąlygas'],
+    ['Kultūros paveldas', 'Kultūros paveldo departamentas, Kultūros vertybių registras', 'pagal teikėjo sąlygas'],
+    ['Potvyniai, maudyklos', 'Aplinkos apsaugos agentūra; Higienos institutas', 'pagal teikėjų sąlygas'],
+    ['Švietimo, sveikatos, saugumo įstaigos, priedangos, sirenos', 'ŠMIR, Higienos institutas, PAGD, VRM (per INSPIRE geoportalą)', 'pagal teikėjų sąlygas'],
+    ['Eismo įvykiai', 'Policijos departamentas (per INSPIRE geoportalą)', 'pagal teikėjo sąlygas'],
+    ['Gyventojai 1 km gardelėje', 'Valstybės duomenų agentūra, 2021 m. surašymas', 'CC BY 4.0'],
+    ['Horizontalės', 'apskaičiuotos naršyklėje iš aukščių duomenų (maplibre-contour, BSD-3)', ''],
     ['Herbai, valdovų portretai', 'Wikidata, Wikimedia Commons, Vikipedija', 'pagal kiekvieno failo licenciją']];
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   function report() {
@@ -47,7 +55,7 @@
       ${DONATE_URL ? `<a class="about-donate" href="${esc(DONATE_URL)}" target="_blank" rel="noopener">Paremti projektą</a>` : `<span class="about-donate off">Paremti – netrukus</span>`}
     </div>
     <details class="about-sec" open><summary>Kas naujo</summary><ul class="road-list">${NEWS.map(([d, t]) => `<li><small>${d}</small> ${esc(t)}</li>`).join('')}</ul></details>
-    <details class="about-sec"><summary>Šaltiniai ir licencijos</summary><ul class="road-list">${SRC.map(([w, s, l]) => `<li><b>${esc(w)}</b> – ${esc(s)} <small>(${esc(l)})</small></li>`).join('')}</ul>
+    <details class="about-sec"><summary>Šaltiniai ir licencijos</summary><ul class="road-list">${SRC.map(([w, s, l]) => `<li><b>${esc(w)}</b> – ${esc(s)}${l ? ` <small>(${esc(l)})</small>` : ""}</li>`).join('')}</ul>
       <p class="hint">Programos kodas ir paruošti duomenys – <a href="${REPO}" target="_blank" rel="noopener">GitHub</a>.</p></details>
     <details class="about-sec"><summary>Atsakomybė</summary>
       <ul class="road-list">

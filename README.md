@@ -86,3 +86,10 @@ Neįtraukta 12 labai didelių lentelių (eksportas pagal prekę ir šalį partne
 - Nuorodų peržiūra (Facebook, Messenger): `og.png` ir meta žymos `index.html`.
 - Lankytojų skaičiavimas: GoatCounter – `index.html` įrašyti kodą ir nuimti komentarą.
 - Pirmo apsilankymo langelis – `src/welcome.js` (praleisti: `?nowelcome`).
+
+## Teminiai sluoksniai (Gamta, Gyvenimas, Istorija, Statistika)
+
+`scripts/teminiai.py` iš INSPIRE geoportalo WFS (GeoJSON, EPSG:4326) paruošia `data/tem/*.json.gz`:
+saugomos teritorijos, Natura 2000, gamtos paveldas, UNESCO, potvynių grėsmė, maudyklos, kultūros paveldas (KVR),
+švietimo / sveikatos / saugumo įstaigos, priedangos ir sirenos, 2023 m. eismo įvykiai, gyventojai 1 km gardelėje.
+Naršyklėje juos rodo `src/themes.js`. Horizontalės skaičiuojamos naršyklėje iš aukščių plytelių (`vendor/maplibre-contour.min.js`).

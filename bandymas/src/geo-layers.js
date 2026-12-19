@@ -162,7 +162,7 @@
   window.GeoLayers = function ({ map, root, esc, showCard, pointRows }) {
     const on = new Set(); let opacity = +(localStorage.getItem('ltz-geo-opacity') || 0.75);
     const local = {}; // id → Promise({fields, values, features})
-    root.innerHTML = `<h2>Žemė ir gelmės</h2>
+    root.innerHTML = `<h2>Gamta, žemė ir gelmės</h2>
       ${GROUPS.map(g => `<details class="geo-grp"><summary>${g.title} <span class="geo-n"></span></summary>` + g.layers.map(l => `
         <label class="row"><input type="checkbox" data-geo="${l.id}"> ${l.label}${l.hint || l.minzoom ? ` <small>${[l.hint, l.minzoom ? `matoma priartinus (nuo ${l.minzoom} mastelio)` : ''].filter(Boolean).join(' · ')}</small>` : ''}</label>`).join('') + '</details>').join('')}
       <div class="geo-op"><label for="geoOp">Ryškumas</label><input type="range" id="geoOp" min="0.2" max="1" step="0.05" value="${opacity}"><output>${Math.round(opacity * 100)} %</output></div>
