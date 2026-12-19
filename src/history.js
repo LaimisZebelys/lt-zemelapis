@@ -182,10 +182,16 @@ window.History = (map) => {
     if (['1920', '1923'].includes(e.k)) occ.push({ ...data._vilnius_reg[0], properties: { n: 'Lenkijos okupuotas Vilniaus kraštas (pripažintas Lietuvai 1920 m. Maskvos sutartimi)' } });
     if (['1920', '1939b'].includes(e.k)) occ.push({ ...data._memel[0], properties: { n: e.k === '1920' ? 'Klaipėdos kraštas – Antantės valdomas' : 'Klaipėdos kraštas – Vokietijos užimtas' } });
     setData('hist-occ', occ);
+    // istoriniais metais dabartinės ribos netrukdo: administracinės ribos paslepiamos, dabartinė siena – plona pilka punktyrinė
+    const past = e.k !== 'now';
+    for (const l of ['seniunijos', 'savivaldybes', 'apskritys']) for (const s of ['-line', '-fill']) if (past && map.getLayer(l + s)) map.setLayoutProperty(l + s, 'visibility', 'none');
+    if (!past) window.syncAdminVisibility?.();
     if (map.getLayer('valstybe-line')) {
-      map.setLayoutProperty('valstybe-line', 'visibility', 'visible');
-      map.setPaintProperty('valstybe-line', 'line-dasharray', e.k === 'now' ? [1, 0] : [2, 2]);
-      map.setPaintProperty('valstybe-line', 'line-opacity', e.k === 'now' ? 1 : 0.6);
+      map.setLayoutProperty('valstybe-line', 'visibility', past || $('#lyr-valstybe').checked ? 'visible' : 'none');
+      map.setPaintProperty('valstybe-line', 'line-dasharray', past ? [2, 3] : [1, 0]);
+      map.setPaintProperty('valstybe-line', 'line-opacity', past ? 0.55 : 0.95);
+      map.setPaintProperty('valstybe-line', 'line-width', past ? 1.2 : ['interpolate', ['linear'], ['zoom'], 6, 2.6, 12, 5]);
+      if (past) map.setPaintProperty('valstybe-line', 'line-color', '#4a4a4a'); else window.themeLines?.(window.currentBase?.());
     }
     // valstybių pavadinimai
     for (const f of feats) {
@@ -197,10 +203,10 @@ window.History = (map) => {
     for (const f of occ) addMarker(esc(f.properties.n), turf.pointOnFeature(f).geometry.coordinates, 'hist-label occ');
     // vidiniai vienetai
     const uOn = $('#histUnits')?.checked !== false;
-    const unitF = !uOn ? [] : (e.y >= 1843 && e.y < 1918) ? data._gub : (data['u_' + e.k] || []);
+    const unitF = !uOn ? [] : (e.y >= 1795 && e.y < 1918) ? (e.y >= 1867 ? data._gub1867 : e.y >= 1843 ? data._gub1843 : data._gub1795) || [] : (data['u_' + e.k] || []);
     const gub = unitF.length > 0;
     setData('hist-units', unitF);
-    if (gub) for (const f of unitF) addMarker(esc(f.properties.n), turf.pointOnFeature(f).geometry.coordinates, 'hist-label unit');
+    if (gub) for (const f of unitF) addMarker(esc(f.properties.n === 'Užnemunė' ? (e.y < 1807 ? 'Užnemunė (Prūsija)' : e.y < 1815 ? 'Užnemunė (Varšuvos kunigaikštystė)' : 'Užnemunė (Lenkijos Karalystė)') : f.properties.n), turf.pointOnFeature(f).geometry.coordinates, 'hist-label unit');
     const uk = Object.keys(UNITS).map(Number).filter(k => k <= e.y).pop();
     if ($('#histUnits')?.checked !== false && e.y < 1918 && !gub) for (const [n, lon, lat] of UNITS[uk] || []) addMarker(esc(n), [lon, lat], 'hist-label unit');
     // sostinės, pilys, mūšiai, įvykiai
@@ -227,7 +233,8 @@ window.History = (map) => {
     for (const l of ['hist-units-case', 'hist-units-line', 'hist-case', 'hist-fill', 'hist-line', 'hist-nb-fill', 'hist-nb-case', 'hist-nb-line', 'hist-occ-line', 'hist-occ-fill']) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none');
     if (!on) {
       $('#histPanel').hidden = true; document.body.classList.remove('hist-on');
-      if (map.getLayer('valstybe-line')) { map.setPaintProperty('valstybe-line', 'line-dasharray', [1, 0]); map.setPaintProperty('valstybe-line', 'line-opacity', 1); map.setLayoutProperty('valstybe-line', 'visibility', $('#lyr-valstybe').checked ? 'visible' : 'none'); }
+      if (map.getLayer('valstybe-line')) { map.setPaintProperty('valstybe-line', 'line-dasharray', [1, 0]); map.setPaintProperty('valstybe-line', 'line-opacity', 0.95); map.setPaintProperty('valstybe-line', 'line-width', ['interpolate', ['linear'], ['zoom'], 6, 2.6, 12, 5]); window.themeLines?.(window.currentBase?.()); }
+      window.syncAdminVisibility?.();
     }
     draw(); fit();
   }
@@ -274,5 +281,5 @@ window.History = (map) => {
   $('#lyr-hist').onchange = e => toggle(e.target.checked);
   for (const id of ['#histNb', '#histPoi', '#histUnits']) if ($(id)) $(id).onchange = () => draw();
   renderEra(); draw(); $('#histModern').innerHTML = rulersHtml(year) + modernInfo(year);
-  return { toggle, active: () => on };
+  return { toggle, active: () => on, redraw: () => on && draw() };
 };

@@ -326,6 +326,9 @@ const scheduleDots = () => { cancelAnimationFrame(dotRaf); dotRaf = requestAnima
 document.addEventListener('change', scheduleDots, true);
 document.addEventListener('click', () => setTimeout(scheduleDots, 50), true);
 setInterval(updateMenuDots, 2000); // programiškai pakeistiems jungikliams
+window.syncAdminVisibility = () => syncAdminVisibility();
+window.themeLines = b => themeLines(b);
+window.currentBase = () => document.querySelector('#baseSeg button.on')?.dataset.base;
 function syncAdminVisibility() {
   setVis('valstybe-line', $('#lyr-valstybe').checked);
   for (const l of ORDER) { const on = $('#lyr-' + l).checked; setVis(l + '-line', on); setVis(l + '-fill', on); }
@@ -764,6 +767,7 @@ function bindUI() {
     for (const id of Object.keys(C.basemaps)) setVis('base-' + id, id === b.dataset.base);
     setVis('topo-relief', b.dataset.base === 'topo'); setVis('topo-hill', b.dataset.base === 'topo');
     themeLines(b.dataset.base);
+    if (window.hist?.active()) window.hist.redraw();
     syncReliefLegend();
   });
   $('#reliefColor').onchange = e => { setVis('relief', e.target.checked); syncReliefLegend(); };

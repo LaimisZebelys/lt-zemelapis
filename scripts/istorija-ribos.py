@@ -144,21 +144,37 @@ for k in GDL:
     nb = [f for f in out[NB_YEAR[k]] if not f['properties']['lt'] and f['properties']['n'] != 'Poland']
     out[k] = [feat(gdl.simplify(0.01, preserve_topology=True), n='LDK', lt=1), feat(pol.simplify(0.01, preserve_topology=True), n='Lenkijos Karalystė', lt=2)] + nb
 
-# --- Gubernijos (XIX a.) – apytiksliai iš dabartinių apskričių / sričių (tik vidinių ribų vaizdui)
-GUB = {'Kauno gubernija': ['Kauno', 'Šiauliai', 'Panevezio', 'Telšiai', 'Taurages', 'Klaipedos', 'Utenos'],
-       'Vilniaus gubernija': ['Vilniaus', 'Alytaus', 'Grodno'],
-       'Suvalkų gubernija': ['Marijampoles']}
-lt_reg = {}
-for f in json.load(open(NE))['features']:
-    p = f['properties']
-    if p['adm0_a3'] == 'LTU': lt_reg.setdefault(p['name'], []).append(shape(f['geometry']).buffer(0))
-    if p['adm0_a3'] == 'BLR' and p['name'] == 'Grodno': lt_reg.setdefault('Grodno', []).append(shape(f['geometry']).buffer(0))
-units = []
-for n, parts in GUB.items():
-    g = unary_union([x for q in parts for x in lt_reg[q]]).buffer(0.02).buffer(-0.02)
-    if n == 'Kauno gubernija': g = g.difference(memel)
-    units.append(feat(g.simplify(0.01, preserve_topology=True), n=n))
-out['_gub'] = units
+# --- Gubernijos (XIX a.) Lietuvos teritorijoje – pagal tuometinių apskričių (ujezdų) sudėtį, priskiriant dabartines savivaldybes
+# ir upės kairiajame / dešiniajame Nemuno krante esančias seniūnijas (apytiksliai)
+SUV_SAV = ['Marijampolės', 'Kazlų Rūdos', 'Kalvarijos', 'Vilkaviškio rajono', 'Šakių rajono', 'Lazdijų rajono']
+VIL_SAV = ['Vilniaus miesto', 'Vilniaus rajono', 'Šalčininkų rajono', 'Švenčionių rajono', 'Trakų rajono', 'Elektrėnų', 'Kaišiadorių rajono',
+           'Birštono', 'Varėnos rajono', 'Alytaus miesto']
+SPLIT = {  # savivaldybė → {seniūnija: gubernija}; kitos seniūnijos – pagal numatytąją
+  'Kauno rajono': ('K', {n: 'S' for n in ['Garliavos', 'Garliavos apylinkių', 'Linksmakalnio', 'Rokų', 'Akademijos', 'Ringaudų', 'Zapyškio', 'Ežerėlio', 'Kačerginės']}),
+  'Kauno miesto': ('K', {n: 'S' for n in ['Aleksoto', 'Šančių', 'Panemunės']}),
+  'Alytaus rajono': ('V', {n: 'S' for n in ['Simno', 'Krokialaukio', 'Miroslavo', 'Alytaus', 'Punios']}),
+  'Prienų rajono': ('S', {n: 'V' for n in ['Jiezno', 'Stakliškių', 'Pakuonio']}),
+  'Klaipėdos rajono': ('M', {n: 'K' for n in ['Endriejavo', 'Judrėnų', 'Veiviržėnų', 'Vėžaičių', 'Gargždų']}),
+  'Šilutės rajono': ('M', {n: 'K' for n in ['Švėkšnos', 'Gardamo', 'Vainuto', 'Žemaičių Naumiesčio']}),
+  'Jurbarko rajono': ('K', {n: 'M' for n in ['Smalininkų', 'Viešvilės']}),
+  'Ignalinos rajono': ('V', {n: 'K' for n in ['Dūkšto', 'Rimšės', 'Tverečiaus', 'Didžiasalio', 'Mielagėnų', 'Kazitiškio']})}
+parts = {'K': [], 'V': [], 'S': [], 'G': [], 'C': [], 'M': []}
+for name, g in sav.items():
+    st = name.replace(' savivaldybė', '')
+    if st in SPLIT:
+        dflt, m = SPLIT[st]
+        for sn, sg in sen.items():
+            if g.contains(sg.representative_point()): parts[m.get(sn.replace(' seniūnija', ''), dflt)].append(sg)
+        continue
+    code = 'S' if st in SUV_SAV else 'V' if st in VIL_SAV else 'G' if st == 'Druskininkų' else 'C' if st == 'Palangos miesto' else 'M' if st in ('Klaipėdos miesto', 'Neringos', 'Pagėgių') else 'K'
+    parts[code].append(g)
+P = {k: unary_union(v).buffer(0.003).buffer(-0.003).intersection(now) for k, v in parts.items()}
+def gub(names):
+    return [feat(clean(P[k], 0.0005).simplify(0.004, preserve_topology=True), n=n) for k, n in names if not P[k].is_empty]
+VK = unary_union([P['K'], P['V']])
+out['_gub1795'] = [feat(clean(VK, 0.0005).simplify(0.004, preserve_topology=True), n='Lietuvos (Vilniaus) gubernija')] + gub([('S', 'Užnemunė'), ('G', 'Gardino gubernija'), ('C', 'Kuršo gubernija'), ('M', 'Prūsija (Klaipėdos kraštas)')])
+out['_gub1843'] = gub([('K', 'Kauno gubernija'), ('V', 'Vilniaus gubernija'), ('S', 'Augustavo gubernija (Lenkijos Karalystė)'), ('G', 'Gardino gubernija'), ('C', 'Kuršo gubernija'), ('M', 'Prūsija (Klaipėdos kraštas)')])
+out['_gub1867'] = gub([('K', 'Kauno gubernija'), ('V', 'Vilniaus gubernija'), ('S', 'Suvalkų gubernija'), ('G', 'Gardino gubernija'), ('C', 'Kuršo gubernija'), ('M', 'Vokietija (Klaipėdos kraštas)')])
 
 # --- LDK sudedamosios dalys (žemės, kunigaikštystės; nuo 1566 – vaivadijos) – apytiksliai iš dabartinių regionų
 ltc = {}
