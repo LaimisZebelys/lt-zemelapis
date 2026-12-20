@@ -6,3 +6,7 @@ parcels.pmtiles
 __pycache__/
 .vrk-cache/
 .hist-src/
+
+# sklypai ir pastatai laikomi Cloudflare R2 (kibiras lt-zemelapis); vietinės kopijos – tik įkėlimui
+data/sklypai/*.pmtiles
+data/pastatai/*.pmtiles

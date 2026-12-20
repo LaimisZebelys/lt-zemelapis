@@ -83,7 +83,7 @@
 
   const SRC = { 1: 'DBSM R2025 (išmatuotas / įvertintas)', 2: 'OSM aukštis ar aukštų skaičius', 3: 'Apytikslis įvertis pagal paskirtį ir plotą' };
 
-  window.Buildings = function ({ map, base, legendBox, esc, fmt, showCard, pointRows, before }) {
+  window.Buildings = function ({ map, base, baseLocal, legendBox, esc, fmt, showCard, pointRows, before }) {
     let meta = null, on = false, ctx = null, sc = null;
     const ids = () => (meta?.regions || []).map(r => 'bld-' + r.id);
     const files = new Map(); // apskritis → pmtiles.PMTiles
@@ -91,8 +91,10 @@
 
     async function ensure() {
       if (meta) return true;
-      try { meta = await fetch(base + 'meta.json').then(r => { if (!r.ok) throw 0; return r.json(); }); }
-      catch { legendBox.hidden = false; legendBox.innerHTML = '<b>3D pastatai</b><p class="note">Pastatų duomenų nerasta (data/pastatai/).</p>'; return false; }
+      const get = b => fetch(b + 'meta.json').then(r => { if (!r.ok) throw 0; return r.json(); });
+      try {
+        try { meta = await get(base); } catch (e) { if (!baseLocal) throw e; console.warn('R2 nepasiekiamas – pastatai iš GitHub'); base = baseLocal; meta = await get(base); }
+      } catch { legendBox.hidden = false; legendBox.innerHTML = '<b>3D pastatai</b><p class="note">Pastatų duomenų nerasta (data/pastatai/).</p>'; return false; }
       const vals = Float64Array.from(meta.sample).sort();
       const defaults = () => ColorScale.defaults(Array.from(vals), 'seq', { pal: 'sunset', opacity: 0.92 });
       ctx = { vals: Array.from(vals), defaults, key: 'bld', settings: { ...defaults(), ...(store.get('bld') || {}) } };
