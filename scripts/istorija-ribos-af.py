@@ -69,7 +69,8 @@ STATES = {
     'g1618': (U(gdl19, V19['smoleńskie']), U(*[V19[k] for k in CROWN19])),
     'g1667': (gdl72, crown72),
     'g1772': (gdl72.intersection(rus1772_keep), crown72.difference(U(austria, prussia00))),
-    'g1793': (gdl72.intersection(rus1772_keep).difference(U(G00['gubernia mińska'], G00['gubernia wołyńska'], U00['dziśnieński'], U00['wilejski'])), crown72.intersection(U(congress, G00['gubernia grodzieńska'], U00['włodzimierski'], U00['łucki'], U00['kowelski'])).difference(U(austria, prussia00))),
+    'g1793': (gdl72.intersection(rus1772_keep).difference(U(G00['gubernia mińska'].difference(U00['nowogródzki']), G00['gubernia wołyńska'], U00['dziśnieński'], U00['wilejski'])), U(*[V72[k] for k in ['mazowieckie', 'sandomierskie', 'lubelskie', 'krakowskie', 'podlaskie']], V72['ruskie'].intersection(G00['gubernia lubelska']),
+       V72['wołyńskie'].intersection(U(U00['włodzimierski'], U00['łucki'], U00['kowelski']))).difference(U(austria, prussia00))),
 }
 # XIV–XV a.: LDK sudaroma iš tų pačių (vėlesnių) istorinių žemių ribų; už 1619 m. žemėlapio ribų (Aukštutinės Okos
 # kunigaikštystės, pietų stepės) paliekamas ankstesnis apytikslis plotas
@@ -255,6 +256,49 @@ for k, vs in VAS.items():
     taken = U(*[fix(shape(f['geometry'])) for f in d[k] if f['properties'].get('lt') in (1, 2)])
     d[k] = [f for f in d[k] if f['properties'].get('lt') != 3]
     d[k] += [F(clean((g if 'Prūsijos' in n else nomemel(g)).difference(taken), 0.005, 0.01), n=n, lt=3) for g, n in vs]
+
+
+# ---------- padalijimai: kam atiteko prarastos žemės (lt=4, pw: ru/pr/au) ----------
+def poly(k, lt):
+    fs = [f for f in d[k] if f['properties'].get('lt') == lt]
+    return fix(shape(fs[0]['geometry'])) if fs else None
+def part(g, pw, n):
+    g = clean(g, 0.02, 0.15)
+    return F(g, n=n, lt=4, pw=pw) if not g.is_empty else None
+g67, p67 = poly('g1667', 1), poly('g1667', 2)
+g72, p72 = poly('g1772', 1), poly('g1772', 2)
+g93, p93 = poly('g1793', 1), poly('g1793', 2)
+inf = V72['inflanckie']
+L1 = [part(U(g67.difference(g72), inf), 'ru', 'Atiteko Rusijai (1772)'),
+      part(p67.difference(p72).intersection(austria.buffer(0.05)), 'au', 'Atiteko Austrijai (1772)'),
+      part(p67.difference(p72).difference(austria.buffer(0.05)), 'pr', 'Atiteko Prūsijai (1772)')]
+lost72 = U(g72, p72).difference(U(g93, p93))
+east = U(G00['gubernia mińska'], G00['gubernia wołyńska'], U00['dziśnieński'], U00['wilejski'], box(25.3, 44, 40, 52.2))
+L2 = [part(lost72.intersection(east), 'ru', 'Atiteko Rusijai (1793)'), part(lost72.difference(east), 'pr', 'Atiteko Prūsijai (1793)')]
+for k, ls in (('g1772', L1), ('g1793', L2)):
+    d[k] = [f for f in d[k] if f['properties'].get('lt') != 4] + [x for x in ls if x]
+# 1795 m. – trečiasis padalijimas: kaip pasidalyta likusi ATR (apytiksliai, pagal vėlesnes gubernijas)
+rest = U(g93, p93)
+pr95 = U(G00['gubernia suwalska'], G00['gubernia łomżyńska'], G00['gubernia płocka'], G00['gubernia warszawska'], U00['białostocki'], U00['bielski'], U00['sokólski'])
+au95 = U(G00['gubernia radomska'], G00['gubernia kielecka'], G00['gubernia lubelska'], G00['gubernia siedlecka'], austria).difference(pr95)
+ru95 = rest.difference(U(pr95, au95))
+d['g1795'] = [x for x in [part(rest.intersection(pr95), 'pr', 'Atiteko Prūsijai (1795)'), part(rest.intersection(au95), 'au', 'Atiteko Austrijai (1795)'),
+              part(ru95, 'ru', 'Atiteko Rusijai (1795)'), part(V72['Księstwo Kurlandzkie'], 'ru', 'Kuršo kunigaikštystė – Rusijai (1795)')] if x]
+d['g1795'] += [f for f in d['g1793'] if f['properties'].get('lt') == 0]
+d['u_g1795'] = []
+
+# ---------- sukilimai: sukilėlių valdytos teritorijos ir veiksmų zonos (lt=5, apytiksliai) ----------
+import copy
+d['g1794'] = copy.deepcopy([f for f in d['g1793'] if f['properties'].get('lt') != 4]) + [F(clean(rest, 0.01, 0.05), n='Sukilėlių valdžioje (1794 m. balandis–lapkritis)', lt=5)]
+d['u_g1794'] = copy.deepcopy(d['u_g1793'])
+K16all = U(*K16.values())
+d['1831'] = copy.deepcopy(d['1815']) + [
+    F(clean(U(*[U00[u] for u in ['rossienski', 'telszewski', 'szawelski', 'poniewski', 'wiłkomierski', 'kowienski', 'święciański', 'trocki']]), 0.005, 0.02),
+      n='Sukilėlių kontroliuota Lietuvoje (1831 m. balandis–birželis, apytiksliai)', lt=5),
+    F(clean(K16all, 0.005, 0.02), n='Lenkijos Karalystė – sukilėlių valdžioje (1830 XI–1831 IX)', lt=5)]
+d['1863'] = copy.deepcopy(d['1880']) + [
+    F(clean(U(*[U00[u] for u in ['rossienski', 'telszewski', 'szawelski', 'poniewski', 'wiłkomierski', 'kowienski', 'trocki', 'święciański', 'lidzki']], G00['gubernia suwalska']), 0.005, 0.02),
+      n='Partizaninio karo zona Lietuvoje (1863–1864, apytiksliai)', lt=5)]
 
 json.dump(d, open(PATH, 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':'))
 for k in list(STATES) + ['_gub1795', '_gub1843', '_gub1867']:

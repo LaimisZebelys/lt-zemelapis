@@ -639,3 +639,10 @@ details.serv li{margin:3px 0}
 .hist-pop.maplibregl-popup-anchor-top .maplibregl-popup-tip,.hist-pop.maplibregl-popup-anchor-top-left .maplibregl-popup-tip,.hist-pop.maplibregl-popup-anchor-top-right .maplibregl-popup-tip{border-bottom-color:#24211e}
 .hist-pop.maplibregl-popup-anchor-left .maplibregl-popup-tip{border-right-color:#24211e}
 .hist-pop.maplibregl-popup-anchor-right .maplibregl-popup-tip{border-left-color:#24211e}
+
+.hist-label.part{font:600 12px var(--font);text-shadow:0 0 2px #fff,0 0 3px #fff,0 0 5px #fff,0 0 8px rgba(255,255,255,.9)}
+.hist-label.part.ru{color:#8e0000}.hist-label.part.pr{color:#263238}.hist-label.part.au{color:#7a5300}
+.hist-label.up{font:italic 700 12px var(--font);color:#1b5e20;text-shadow:0 0 2px #fff,0 0 3px #fff,0 0 5px #fff,0 0 8px rgba(255,255,255,.9)}
+.hist-jump{display:flex;justify-content:space-between;gap:8px;margin:6px 0 2px}
+.hist-jump button{border:1px solid var(--line);background:rgba(255,255,255,.06);color:inherit;font:inherit;font-size:12.5px;padding:5px 10px;border-radius:999px;cursor:pointer}
+.hist-jump button.next{background:#f2b705;color:#2a1f00;border-color:#f2b705;font-weight:600;margin-left:auto}

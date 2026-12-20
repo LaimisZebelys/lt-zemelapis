@@ -2,7 +2,7 @@
 (() => {
   const REPO = 'https://github.com/LaimisZebelys/lt-zemelapis';
   // el. paštas „Pranešti apie klaidą“ laiškui; sudedamas iš dalių, kad robotai nesurinktų jo iš puslapio kodo
-  const CONTACT_EMAIL = ['leimis777', 'gmail.com'].join('@');
+  const CONTACT_EMAIL = ['lt.zemelapis', 'gmail.com'].join('@');
   const DONATE_URL = '';      // aukų nuoroda (Contribee, Buy Me a Coffee ir pan.) – kai bus sukurta paskyra
   const NEWS = [
     ['2026-12-20', 'Istorinės LDK, Lenkijos ir gubernijų sienos perbraižytos pagal Lenkijos mokslų akademijos „Atlas Fontium“ istorinius GIS duomenis, o ne pagal dabartines ribas; pridėtos vasalinės Kuršo, Livonijos ir Prūsijos kunigaikštystės; 1918–1920 m. šiaurinė siena – iki arbitražo su Latvija'],

@@ -46,11 +46,12 @@ window.History = (map) => {
     { y: 1697, k: 'g1667', t: 'Saksų Vetinai', d: 'Valdovu išrinktas Saksonijos kurfiurstas Augustas II. Netrukus – Šiaurės karas.' },
     { y: 1764, k: 'g1667', t: 'Stanislovas Augustas Poniatovskis', d: 'Paskutinis ATR valdovas. Edukacinė komisija (1773), reformos, bet ir trys padalijimai.' },
     { y: 1793, k: 'g1793', t: 'Antrasis padalijimas', d: 'Rusija ir Prūsija atplėšė didžiules ATR teritorijas. 1794 m. – Kosciuškos sukilimas.' },
-    { y: 1795, k: '1800', t: 'Trečiasis padalijimas', d: 'ATR išnyko. Didžioji Lietuvos dalis atiteko Rusijos imperijai, Užnemunė – Prūsijai. Punktyru – dabartinė siena.', none: true },
+    { y: 1794, k: 'g1794', t: 'Kosciuškos sukilimas', d: 'Sukilimas prieš Rusiją ir Prūsiją: kovo 24 d. Krokuvoje, balandžio 22–23 d. Vilniuje (vadas J. Jasinskis). Sukilėliai kelis mėnesius valdė likusią ATR, bet lapkritį sukilimas numalšintas. Žaliai – sukilėlių valdžioje buvusi teritorija (apytiksliai).' },
+    { y: 1795, k: 'g1795', t: 'Trečiasis padalijimas', d: 'ATR išnyko. Spalvomis – kam atiteko likusios žemės: Rusijai – Lietuva iki Nemuno ir Kuršas, Prūsijai – Užnemunė, Palenkė ir Varšuva, Austrijai – Krokuva ir Liublinas (ribos apytikslės, pagal vėlesnes gubernijas).', none: true },
     { y: 1812, k: '1815', t: 'Napoleono žygis', d: 'Napoleono kariuomenė per Lietuvą žygiavo į Maskvą; Vilniuje sudaryta laikinoji vyriausybė. Užnemunė – Lenkijos Karalystėje (nuo 1815).', none: true },
-    { y: 1831, k: '1815', t: '1831 m. sukilimas', d: 'Sukilimas prieš Rusijos imperiją. Po jo uždarytas Vilniaus universitetas (1832), 1840 m. panaikintas Lietuvos Statutas.', none: true },
+    { y: 1831, k: '1831', t: '1831 m. sukilimas', d: 'Žaliai – sukilėlių kontroliuota teritorija (apytiksliai): Lenkijos Karalystė ir 1831 m. pavasarį dauguma Žemaitijos bei Aukštaitijos apskričių. Sukilimas prieš Rusijos imperiją. Po jo uždarytas Vilniaus universitetas (1832), 1840 m. panaikintas Lietuvos Statutas.', none: true },
     { y: 1843, k: '1880', t: 'Kauno gubernija', d: 'Iš Vilniaus gubernijos išskirta Kauno gubernija – lietuviškiausia imperijos dalis.', none: true },
-    { y: 1863, k: '1880', t: '1863 m. sukilimas', d: 'Sukilimas numalšintas; prasidėjo rusinimas ir 1864 m. spaudos lotyniškais rašmenimis draudimas.', none: true },
+    { y: 1863, k: '1863', t: '1863 m. sukilimas', d: 'Partizaninis karas prieš Rusijos imperiją (vadai Z. Sierakauskas, A. Mackevičius, K. Kalinauskas). Nuolatinės teritorijos sukilėliai neturėjo – žaliai pažymėta, kur vyko daugiausia kautynių. Sukilimas numalšintas; prasidėjo rusinimas ir 1864 m. spaudos lotyniškais rašmenimis draudimas.' },
     { y: 1883, k: '1880', t: '„Aušra“ ir knygnešiai', d: 'Pirmasis lietuviškas laikraštis „Aušra“ leidžiamas Mažojoje Lietuvoje; knygnešiai gabena spaudą per sieną.', none: true },
     { y: 1904, k: '1900', t: 'Spaudos draudimo panaikinimas', d: 'Po 40 metų vėl leista lietuviška spauda lotyniškais rašmenimis.', none: true },
     { y: 1905, k: '1914', t: 'Didysis Vilniaus Seimas', d: 'Pirmasis lietuvių tautinis suvažiavimas pareikalavo autonomijos.', none: true },
@@ -154,8 +155,10 @@ window.History = (map) => {
     map.addLayer({ id: 'hist-nb-case', type: 'line', source: 'hist-nb', filter: ['has', 'edge'], paint: { 'line-color': '#ffffff', 'line-width': 3.5, 'line-opacity': 0.6 } });
     map.addLayer({ id: 'hist-nb-line', type: 'line', source: 'hist-nb', filter: ['has', 'edge'], paint: { 'line-color': '#3d4252', 'line-width': 1.4 } });
     map.addLayer({ id: 'hist-case', type: 'line', source: 'hist', paint: { 'line-color': '#ffffff', 'line-width': 5, 'line-opacity': 0.55 } });
-    map.addLayer({ id: 'hist-fill', type: 'fill', source: 'hist', paint: { 'fill-color': ['match', ['get', 'lt'], 2, '#b5524f', 3, '#d98c1f', '#f2b705'], 'fill-opacity': ['match', ['get', 'lt'], 2, 0.16, 3, 0.12, 0.24] } });
-    map.addLayer({ id: 'hist-line', type: 'line', source: 'hist', paint: { 'line-color': ['match', ['get', 'lt'], 2, '#8e3431', 3, '#a8650c', '#b8860b'], 'line-width': ['match', ['get', 'lt'], 2, 2, 3, 1.6, 2.6], 'line-dasharray': ['match', ['get', 'lt'], 3, ['literal', [4, 2]], ['literal', [1, 0]]] } });
+    map.addLayer({ id: 'hist-fill', type: 'fill', source: 'hist', paint: { 'fill-color': ['match', ['get', 'lt'], 2, '#b5524f', 3, '#d98c1f', 5, '#2e7d32', 4, ['match', ['get', 'pw'], 'ru', '#c62828', 'pr', '#37474f', 'au', '#f9a825', '#888'], '#f2b705'],
+      'fill-opacity': ['match', ['get', 'lt'], 2, 0.16, 3, 0.12, 4, 0.3, 5, 0.22, 0.24] } });
+    map.addLayer({ id: 'hist-line', type: 'line', source: 'hist', paint: { 'line-color': ['match', ['get', 'lt'], 2, '#8e3431', 3, '#a8650c', 5, '#1b5e20', 4, ['match', ['get', 'pw'], 'ru', '#8e0000', 'pr', '#263238', 'au', '#b07800', '#555'], '#b8860b'],
+      'line-width': ['match', ['get', 'lt'], 2, 2, 3, 1.6, 4, 1.6, 5, 2.2, 2.6], 'line-dasharray': ['match', ['get', 'lt'], 3, ['literal', [4, 2]], 5, ['literal', [2, 1.5]], ['literal', [1, 0]]] } });
     map.addSource('hist-units', { type: 'geojson', data: fc });
     map.addLayer({ id: 'hist-units-case', type: 'line', source: 'hist-units', paint: { 'line-color': '#fffbe8', 'line-width': 4, 'line-opacity': 0.75 } });
     map.addLayer({ id: 'hist-units-line', type: 'line', source: 'hist-units', paint: { 'line-color': '#6b3f00', 'line-width': 1.8, 'line-dasharray': [3, 2] } });
@@ -201,7 +204,7 @@ window.History = (map) => {
       if (f.properties.edge || (!f.properties.lt && (!showNb() || turf.area(f) < 4e10))) continue;
       const n = f.properties.n === 'LDK' ? (e.y < 1251 ? 'Lietuva' : e.y < 1263 ? 'Lietuvos karalystė' : e.y >= 1569 ? 'LDK (Abiejų Tautų Respublikoje)' : 'Lietuvos Didžioji Kunigaikštystė') : f.properties.n === 'Lenkijos Karalystė' ? (e.y < 1320 ? 'Lenkijos kunigaikštystės (susiskaldžiusi Lenkija)' : e.y >= 1569 ? 'Lenkijos Karūna (ATR)' : 'Lenkijos Karalystė') : f.properties.n === 'Poland-Lithuania' && e.y >= 1569 ? 'Abiejų Tautų Respublika' : f.properties.n === 'Poland-Lithuania' && e.y >= 1385 ? 'Lietuva ir Lenkija (unija)' : (NAMES[f.properties.n] || f.properties.n);
       const c = turf.pointOnFeature(f).geometry.coordinates;
-      addMarker(esc(n), c, 'hist-label' + (f.properties.lt === 1 ? ' lt' : f.properties.lt === 2 ? ' pl' : f.properties.lt === 3 ? ' vas' : ''));
+      addMarker(esc(n), c, 'hist-label' + (f.properties.lt === 1 ? ' lt' : f.properties.lt === 2 ? ' pl' : f.properties.lt === 3 ? ' vas' : f.properties.lt === 4 ? ' part ' + f.properties.pw : f.properties.lt === 5 ? ' up' : ''));
     }
     for (const f of occ) addMarker(esc(f.properties.n), turf.pointOnFeature(f).geometry.coordinates, 'hist-label occ');
     // vidiniai vienetai
@@ -245,7 +248,7 @@ window.History = (map) => {
     if (!on) return;
     const k = EP[idx].k;
     if (k.startsWith('g')) map.easeTo({ zoom: Math.min(map.getZoom(), 4.4), center: [27, 52] });
-    else if (['1918', '1279', '1300', '1800', '1815', '1880', '1900', '1914'].includes(k)) map.easeTo({ zoom: 5.8, center: [24.5, 54.6] });
+    else if (['1918', '1279', '1300', '1800', '1815', '1831', '1863', '1880', '1900', '1914'].includes(k)) map.easeTo({ zoom: 5.8, center: [24.5, 54.6] });
     else map.easeTo({ zoom: 6.5, center: [23.9, 55.2] });
   }
   const epFor = y => { let i = 0; EP.forEach((e, j) => { if (e.y <= y) i = j; }); return i; };
@@ -270,7 +273,21 @@ window.History = (map) => {
     if (e.yearly) { sl.min = e.from; sl.max = e.to; sl.value = year; $('#histTicks').innerHTML = [e.from, Math.round((e.from + e.to) / 2), e.to].map(v => `<span>${v}</span>`).join(''); }
     else { sl.min = 0; sl.max = e.keys.length - 1; const k = e.keys.indexOf(epFor(year)); sl.value = k < 0 ? 0 : k; const ks = e.keys; $('#histTicks').innerHTML = [ks[0], ks[Math.floor(ks.length / 2)], ks[ks.length - 1]].map(k => `<span>${EP[k].y}</span>`).join(''); }
   }
+  // laikotarpio pabaigoje / pradžioje – mygtukas pereiti į kitą / ankstesnį laikotarpį
+  function eraJump() {
+    let b = $('#histEraJump');
+    if (!b) { b = document.createElement('div'); b.id = 'histEraJump'; b.className = 'hist-jump'; $('#histTicks').after(b);
+      b.addEventListener('click', ev => { const t = ev.target.closest('button[data-era]'); if (!t) return; ev.stopPropagation();
+        era = +t.dataset.era; const x = ERAS[era]; const toEnd = t.dataset.end === '1';
+        year = x.yearly ? (toEnd ? x.to - 1 : x.from) : EP[x.keys[toEnd ? x.keys.length - 1 : 0]].y; renderEra(); go(true); }); }
+    const e = ERAS[era], v = +sl.value, atEnd = v >= +sl.max, atStart = v <= +sl.min;
+    const next = ERAS[era + 1], prev = ERAS[era - 1];
+    b.innerHTML = (atStart && prev ? `<button type="button" data-era="${era - 1}" data-end="1">← ${esc(prev.n)}</button>` : '<span></span>') +
+      (atEnd && next ? `<button type="button" data-era="${era + 1}" class="next">${esc(next.n)} →</button>` : '');
+    b.hidden = !((atEnd && next) || (atStart && prev));
+  }
   function go(refit) {
+    eraJump();
     const prev = EP[idx].k; idx = epFor(year);
     if (!on) { $('#lyr-hist').checked = true; toggle(true); } else { draw(); if (refit || prev !== EP[idx].k) fit(); }
     $('#histModern').innerHTML = rulersHtml(ERAS[era].yearly ? year : EP[idx].y) + modernInfo(year);
@@ -281,6 +298,6 @@ window.History = (map) => {
   sl.oninput = () => { const e = ERAS[era]; year = e.yearly ? +sl.value : EP[e.keys[+sl.value]].y; go(); };
   $('#lyr-hist').onchange = e => toggle(e.target.checked);
   for (const id of ['#histNb', '#histPoi', '#histUnits']) if ($(id)) $(id).onchange = () => draw();
-  renderEra(); draw(); $('#histModern').innerHTML = rulersHtml(year) + modernInfo(year);
+  renderEra(); eraJump(); draw(); $('#histModern').innerHTML = rulersHtml(year) + modernInfo(year);
   return { toggle, active: () => on, redraw: () => on && draw(), year: () => ERAS[era].yearly ? year : null };
 };
