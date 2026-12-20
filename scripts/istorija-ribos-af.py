@@ -310,6 +310,27 @@ d['1863'] = copy.deepcopy(d['1880']) + [
     F(clean(U(*[U00[u] for u in ['rossienski', 'telszewski', 'szawelski', 'poniewski', 'wiłkomierski', 'kowienski', 'trocki', 'święciański', 'lidzki']], G00['gubernia suwalska']), 0.005, 0.02),
       n='Partizaninio karo zona Lietuvoje (1863–1864, apytiksliai)', lt=5)]
 
+
+# ---------- okupacija: Lietuvos TSR siena (1944–1990) ir partizanų sritys (1946–1953) ----------
+lt40 = [f for f in d['1940'] if f['properties'].get('lt') == 1]
+if lt40 and memel is not None:
+    d['lssr'] = [F(clean(U(fix(shape(lt40[0]['geometry'])), memel), 0.002, 0.002), n='Lietuvos TSR (okupuota Lietuva)', lt=1)]
+# Sritys ir apygardos – pagal VLE („Sritis“, „Pietų Lietuvos sritis“); ribos apytikslės, sudėtos iš dabartinių savivaldybių
+# (partizanų apygardos rėmėsi tarpukario apskritimis, kurių skaitmeninių ribų neturime)
+SAV = {f['properties']['name']: fix(shape(f['geometry'])) for f in json.load(open('data/savivaldybes.json', encoding='utf8'))['features']}
+def S(*names): return U(*[SAV[n + (' savivaldybė' if not n.endswith('savivaldybė') else '')] for n in names])
+PART = [
+    ('Jūros (Vakarų Lietuvos) sritis – Kęstučio, Prisikėlimo, Žemaičių apygardos',
+     S('Telšių rajono', 'Plungės rajono', 'Mažeikių rajono', 'Rietavo', 'Kretingos rajono', 'Skuodo rajono', 'Akmenės rajono', 'Raseinių rajono', 'Tauragės rajono',
+       'Šilalės rajono', 'Jurbarko rajono', 'Kelmės rajono', 'Šiaulių rajono', 'Šiaulių miesto', 'Radviliškio rajono', 'Joniškio rajono', 'Pakruojo rajono', 'Kėdainių rajono')),
+    ('Kalnų (Šiaurės rytų Lietuvos) sritis – Vyčio, Algimanto, Didžiosios Kovos, Vytauto apygardos',
+     S('Panevėžio rajono', 'Panevėžio miesto', 'Pasvalio rajono', 'Biržų rajono', 'Kupiškio rajono', 'Rokiškio rajono', 'Anykščių rajono', 'Utenos rajono', 'Zarasų rajono',
+       'Molėtų rajono', 'Ignalinos rajono', 'Visagino', 'Ukmergės rajono', 'Jonavos rajono', 'Širvintų rajono', 'Švenčionių rajono')),
+    ('Nemuno (Pietų Lietuvos) sritis – Dainavos ir Tauro apygardos',
+     S('Alytaus rajono', 'Alytaus miesto', 'Lazdijų rajono', 'Varėnos rajono', 'Druskininkų', 'Prienų rajono', 'Birštono', 'Marijampolės', 'Kalvarijos', 'Kazlų Rūdos',
+       'Vilkaviškio rajono', 'Šakių rajono'))]
+d['_partizanai'] = [F(clean(g, 0.002, 0.01), n=n, lt=5) for n, g in PART]
+
 json.dump(d, open(PATH, 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':'))
 for k in list(STATES) + ['_gub1795', '_gub1843', '_gub1867']:
     print(k, [f['properties']['n'] for f in d[k] if f['properties'].get('lt') != 0][:12], len(d.get('u_' + k, [])))

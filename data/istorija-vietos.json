@@ -556,5 +556,77 @@
   "from": 1989,
   "to": 1989,
   "d": "1989 m. rugpjūčio 23 d. – apie 2 mln. žmonių gyva grandinė nuo Vilniaus iki Talino."
+ },
+ {
+  "t": "battle",
+  "n": "Kalniškės mūšis",
+  "ll": [
+   23.5496,
+   54.3401
+  ],
+  "from": 1945,
+  "to": 1945,
+  "d": "1945 m. gegužės 16 d. vienas didžiausių partizanų mūšių su NKVD kariuomene Kalniškės miške (Lazdijų r.). Žuvo 44 partizanai.",
+  "w": "Kalniškės mūšis"
+ },
+ {
+  "t": "event",
+  "n": "Minaičių bunkeris – LLKS deklaracija",
+  "ll": [
+   23.5531,
+   55.6311
+  ],
+  "from": 1949,
+  "to": 1949,
+  "d": "1949 m. vasario 2–22 d. čia vyko visos Lietuvos partizanų vadų suvažiavimas; vasario 16 d. pasirašyta LLKS Tarybos deklaracija.",
+  "w": "Lietuvos laisvės kovos sąjūdžio Tarybos deklaracija"
+ },
+ {
+  "t": "event",
+  "n": "Panerių žudynės",
+  "ll": [
+   25.1797,
+   54.6262
+  ],
+  "from": 1941,
+  "to": 1944,
+  "d": "1941–1944 m. nacių okupantai ir jų talkininkai Paneriuose nužudė apie 70 tūkst. žydų ir tūkstančius kitų žmonių.",
+  "w": "Panerių žudynės"
+ },
+ {
+  "t": "event",
+  "n": "IX fortas",
+  "ll": [
+   23.8777,
+   54.9505
+  ],
+  "from": 1941,
+  "to": 1944,
+  "d": "Nacių okupacijos metais Kauno IX forte nužudyta dešimtys tūkstančių žmonių, dauguma – žydai.",
+  "w": "Kauno IX fortas"
+ },
+ {
+  "t": "event",
+  "n": "Romo Kalantos auka",
+  "ll": [
+   23.9154,
+   54.8985
+  ],
+  "from": 1972,
+  "to": 1972,
+  "d": "1972 m. gegužės 14 d. prie Kauno muzikinio teatro susidegino R. Kalanta, protestuodamas prieš sovietinę okupaciją.",
+  "w": "Romas Kalanta"
+ },
+ {
+  "t": "event",
+  "n": "Mitingas prie A. Mickevičiaus paminklo",
+  "ll": [
+   25.2925,
+   54.6829
+  ],
+  "from": 1987,
+  "to": 1987,
+  "d": "1987 m. rugpjūčio 23 d. – pirmasis viešas mitingas, pasmerkęs Molotovo–Ribbentropo paktą.",
+  "w": "1987 m. rugpjūčio 23 d. mitingas"
  }
 ]
