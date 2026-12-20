@@ -5,3 +5,4 @@ parcels.pmtiles
 .stat-cache/
 __pycache__/
 .vrk-cache/
+.hist-src/

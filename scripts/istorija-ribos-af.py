@@ -1,0 +1,168 @@
+#!/usr/bin/env python3
+"""LDK, Lenkijos ir gubernijų ribos iš istorinių GIS duomenų (vietoj atkurtų iš dabartinių sričių ir savivaldybių).
+Paleidžiama PO scripts/istorija-ribos.py ir pakeičia data/istorija.json dalį rinkinių.
+
+Šaltiniai (Atlas Fontium, Lenkijos mokslų akademijos Istorijos institutas, https://data.atlasfontium.pl, WFS):
+  a__1772_rp_wojewodztwa  – Abiejų Tautų Respublikos vaivadijos apie 1772 m. (S. Litak, „Atlas Kościoła łacińskiego
+                            w Rzeczypospolitej Obojga Narodów w XVIII wieku“, KUL, 2006);
+  a__1619_rp_wojewodztwa  – vaivadijos apie 1619 m. (oprac. T. Panecki, IH PAN);
+  wojewodztwa1, powiaty0  – gubernijos ir apskritys apie 1900 m. (Internetowy Atlas Polski Niepodległej, IH PAN ir VGTU Varšuva);
+  a__1816_krolestwo_polskie_wojewodztwa_4326 – Lenkijos Karalystės vaivadijos 1816 m. (Trzebiński, Borkiewicz 1956).
+Atsisiuntimas: https://data.atlasfontium.pl/geoserver/ows?service=WFS&version=2.0.0&request=GetFeature
+               &typeNames=geonode:<sluoksnis>&outputFormat=application/json&srsName=EPSG:4326  → <aplankas>/<sluoksnis>.json
+Naudojimas: python3 scripts/istorija-ribos-af.py <aplankas> data/istorija.json"""
+import json, sys
+from shapely.geometry import shape, mapping
+from shapely.ops import unary_union
+import shapely
+
+SRC, PATH = sys.argv[1], sys.argv[2]
+d = json.load(open(PATH, encoding='utf8'))
+L = lambda n: json.load(open(f'{SRC}/{n}.json', encoding='utf8'))['features']
+fix = lambda g: g if g.is_valid else g.buffer(0)
+
+def by(feats, key, flt=None):
+    out = {}
+    for f in feats:
+        p = f['properties']
+        if flt and not flt(p): continue
+        g = fix(shape(f['geometry']))
+        out[p[key]] = fix(unary_union([out[p[key]], g])) if p[key] in out else g
+    return out
+
+V19 = by(L('a__1619_rp_wojewodztwa'), 'woj', lambda p: p['woj'])
+V72 = {k.replace('województwo ', '').replace('starostwo ', ''): v for k, v in by(L('a__1772_rp_wojewodztwa'), 'pal_name').items()}
+P19 = {f['properties']['panstwo']: fix(shape(f['geometry'])) for f in L('a__1619_rp_wojewodztwa') if not f['properties']['woj']}
+G00 = by(L('wojewodztwa1'), 'wojewodztw', lambda p: p['date_s'].startswith('1900'))
+U00 = by(L('powiaty0'), 'nazwa', lambda p: p['date_s'].startswith('1900'))
+K16 = by(L('a__1816_krolestwo_polskie_wojewodztwa_4326'), 'wojewodztw')
+U = lambda *gs: fix(unary_union([g for g in gs if g is not None]))
+memel = shape(d['_memel'][0]['geometry']) if isinstance(d.get('_memel'), list) else None
+
+# ---------- LDK ir Lenkija ----------
+LT19 = ['wileńskie', 'trockie', 'żmudzkie', 'nowogrodzkie', 'brzeskie litewskie', 'mińskie', 'mścisławskie', 'witebskie', 'połockie']
+LT72 = ['wileńskie', 'trockie', 'żmudzkie', 'nowogródzkie', 'brzeskolitewskie', 'mińskie', 'mścisławskie', 'witebskie', 'połockie']
+CROWN19 = [k for k in V19 if k not in LT19 + ['smoleńskie', 'doprackie', 'parnawskie', 'wendeńskie']]
+CROWN72 = [k for k in V72 if k not in LT72 + ['inflanckie', 'Księstwo Kurlandzkie', 'ziemia piltyńska']]
+RUTH = ['kijowskie', 'wołyńskie', 'bracławskie', 'podlaskie']  # iki 1569 m. – LDK
+gdl19 = U(*[V19[k] for k in LT19])
+gdl72 = U(*[V72[k] for k in LT72])
+crown72 = U(*[V72[k] for k in CROWN72])
+# 1772 ir 1793 m. padalijimų linijos – pagal 1900 m. gubernijas, sudarytas iš prijungtų žemių
+rus1772_keep = U(G00['gubernia kowieńska'], G00['gubernia wileńska'], G00['gubernia grodzieńska'], G00['gubernia mińska'],
+                 G00['gubernia suwalska'], G00['gubernia łomżyńska'], G00['gubernia siedlecka'], G00['gubernia wołyńska'])
+lt1793 = U(G00['gubernia kowieńska'], G00['gubernia wileńska'], G00['gubernia grodzieńska'], G00['gubernia suwalska'], G00['gubernia łomżyńska']).difference(U(U00['dziśnieński'], U00['wilejski']))
+austria = G00['Galicja']
+prussia00 = U(*[G00[k] for k in G00 if k.startswith('rejencja')])
+congress = U(*[G00[k] for k in ['gubernia warszawska', 'gubernia siedlecka', 'gubernia lubelska', 'gubernia radomska', 'gubernia kielecka', 'gubernia płocka',
+                               'gubernia łomżyńska', 'gubernia piotrkowska', 'gubernia kaliska', 'gubernia suwalska']])
+
+def nomemel(g):
+    return fix(g.difference(memel)) if memel is not None else g
+
+STATES = {
+    'g1492': (U(gdl19, V19['smoleńskie'], *[V19[k] for k in RUTH + ['czernihowskie']]), None),
+    'g1503': (U(gdl19, V19['smoleńskie'], *[V19[k] for k in RUTH]), None),
+    'g1522': (U(gdl19, *[V19[k] for k in RUTH]), None),
+    'g1569': (gdl19, U(*[V19[k] for k in CROWN19 if k != 'czernihowskie'])),
+    'g1618': (U(gdl19, V19['smoleńskie']), U(*[V19[k] for k in CROWN19])),
+    'g1667': (gdl72, crown72),
+    'g1772': (gdl72.intersection(rus1772_keep), crown72.difference(U(austria, prussia00))),
+    'g1793': (gdl72.intersection(lt1793), crown72.intersection(U(congress, G00['gubernia grodzieńska'], U00['włodzimierski'], U00['łucki'], U00['kowelski'])).difference(U(austria, prussia00))),
+}
+# XIV–XV a.: LDK sudaroma iš tų pačių (vėlesnių) istorinių žemių ribų; už 1619 m. žemėlapio ribų (Aukštutinės Okos
+# kunigaikštystės, pietų stepės) paliekamas ankstesnis apytikslis plotas
+CORE = ['żmudzkie', 'wileńskie', 'trockie', 'nowogrodzkie', 'brzeskie litewskie', 'mińskie', 'połockie', 'witebskie']
+EARLY = {
+    'g1316': CORE,
+    'g1341': CORE + ['podlaskie', 'wołyńskie'],
+    'g1356': CORE + ['podlaskie', 'wołyńskie', 'mścisławskie'],
+    'g1362': CORE + ['podlaskie', 'wołyńskie', 'mścisławskie', 'kijowskie', 'czernihowskie'],
+    'g1377': CORE + ['podlaskie', 'wołyńskie', 'mścisławskie', 'kijowskie', 'czernihowskie', 'bracławskie', 'podolskie'],
+    'g1392': CORE + ['podlaskie', 'wołyńskie', 'mścisławskie', 'kijowskie', 'czernihowskie', 'bracławskie', 'podolskie', 'smoleńskie'],
+    'g1430': CORE + ['podlaskie', 'wołyńskie', 'mścisławskie', 'kijowskie', 'czernihowskie', 'bracławskie', 'smoleńskie'],
+}
+foot19 = U(*V19.values(), *P19.values())
+for k, names in EARLY.items():
+    old = [f for f in d[k] if f['properties'].get('lt') == 1]
+    outside = fix(shape(old[0]['geometry'])).difference(foot19.buffer(0.02)) if old else None
+    STATES[k] = (U(*[V19[n] for n in names], outside), None)
+# 1492 m. – dar ir Aukštutinės Okos kunigaikštystės (iš ankstesnio apytikslio ploto)
+old92 = [f for f in d['g1492'] if f['properties'].get('lt') == 1]
+if old92:
+    STATES['g1492'] = (U(STATES['g1492'][0], fix(shape(old92[0]['geometry'])).difference(foot19.buffer(0.02))), None)
+
+TOL = 0.002
+def clean(g, w=0.015, minarea=0.03):
+    # skirtingų šaltinių ribų nesutapimo juostelės ir mažos salelės
+    g = fix(g).buffer(-w).buffer(w)
+    parts = [q for q in getattr(g, 'geoms', [g]) if q.geom_type == 'Polygon' and q.area >= minarea]
+    return fix(unary_union(parts)) if parts else g
+def F(g, **p):
+    g = shapely.set_precision(fix(g).simplify(TOL, preserve_topology=True), 1e-4)
+    return {'type': 'Feature', 'geometry': mapping(g), 'properties': p}
+
+for k, (gdl, pol) in STATES.items():
+    old = d.get(k) or []
+    keep = [f for f in old if f['properties'].get('lt') == 0]
+    gdl = clean(nomemel(gdl), 0.005, 0.005)
+    feats = [F(gdl, n='LDK', lt=1, src='af')]
+    if pol is not None:
+        feats.append(F(clean(pol.difference(gdl)), n='Lenkijos Karalystė', lt=2, src='af'))
+    else:
+        oldpl = [f for f in old if f['properties'].get('lt') == 2]
+        for f in oldpl:  # ankstesnė (apytikslė) Lenkija – be LDK ploto
+            feats.append(F(clean(fix(shape(f['geometry'])).difference(gdl)), **f['properties']))
+    d[k] = feats + keep
+
+# ---------- LDK vidiniai padaliniai ----------
+N19 = {'wileńskie': 'Vilniaus vaivadija', 'trockie': 'Trakų vaivadija', 'żmudzkie': 'Žemaitijos seniūnija', 'nowogrodzkie': 'Naugarduko vaivadija',
+       'brzeskie litewskie': 'Brastos vaivadija', 'mińskie': 'Minsko vaivadija', 'mścisławskie': 'Mstislavlio vaivadija', 'witebskie': 'Vitebsko vaivadija',
+       'połockie': 'Polocko vaivadija', 'smoleńskie': 'Smolensko vaivadija'}
+N72 = {'wileńskie': 'Vilniaus vaivadija', 'trockie': 'Trakų vaivadija', 'żmudzkie': 'Žemaitijos seniūnija', 'nowogródzkie': 'Naugarduko vaivadija',
+       'brzeskolitewskie': 'Brastos vaivadija', 'mińskie': 'Minsko vaivadija', 'mścisławskie': 'Mstislavlio vaivadija', 'witebskie': 'Vitebsko vaivadija', 'połockie': 'Polocko vaivadija'}
+# iki 1566 m. reformos – žemės ir kunigaikštystės; ribos – apytiksliai pagal 1619 m. vaivadijas
+OLDN = {'wileńskie': 'Vilniaus vaivadija', 'trockie': 'Trakų vaivadija', 'żmudzkie': 'Žemaitijos seniūnija', 'nowogrodzkie': 'Naugarduko žemė',
+        'brzeskie litewskie': 'Brastos žemė', 'mińskie': 'Minsko žemė', 'mścisławskie': 'Mstislavlio kunigaikštystė', 'witebskie': 'Vitebsko žemė',
+        'połockie': 'Polocko žemė', 'smoleńskie': 'Smolensko žemė', 'kijowskie': 'Kijevo vaivadija', 'wołyńskie': 'Voluinės žemė',
+        'bracławskie': 'Braclavo žemė (Rytų Podolė)', 'podlaskie': 'Palenkės žemė', 'czernihowskie': 'Černigovo ir Seversko žemės'}
+
+def units(src, names, extent):
+    out = []
+    for k, n in names.items():
+        if k not in src: continue
+        g = clean(nomemel(src[k]).intersection(extent), 0.01, 0.02)
+        if g.area > 0.3 * src[k].area or g.area > 0.6: out.append(F(g, n=n))
+    return out
+
+EARLYN = dict(OLDN, wileńskie='Vilniaus kunigaikštystė', trockie='Trakų kunigaikštystė', żmudzkie='Žemaitija',
+              podolskie='Podolė', mścisławskie='Mstislavlio kunigaikštystė', smoleńskie='Smolensko kunigaikštystė')
+for k in EARLY:
+    d['u_' + k] = units(V19, EARLYN if int(k[1:]) < 1413 else dict(OLDN, podolskie='Podolė'), shape(d[k][0]['geometry']).buffer(0.005))
+for k in ['g1492', 'g1503', 'g1522']:
+    d['u_' + k] = units(V19, OLDN, shape(d[k][0]['geometry']).buffer(0.01))
+for k in ['g1569', 'g1618']:
+    d['u_' + k] = units(V19, N19, shape(d[k][0]['geometry']).buffer(0.01))
+for k in ['g1667', 'g1772', 'g1793']:
+    d['u_' + k] = units(V72, N72, shape(d[k][0]['geometry']).buffer(0.01))
+
+# ---------- gubernijos ----------
+def gfeat(g, n): return F(g, n=n)
+prus = lambda key: [f for f in d[key] if 'Klaipėdos' in f['properties']['n']]
+courland = U(V72['Księstwo Kurlandzkie'], V72['ziemia piltyńska'])
+kov, vil, gro, mi = G00['gubernia kowieńska'], G00['gubernia wileńska'], G00['gubernia grodzieńska'], G00['gubernia mińska']
+suv, lom = G00['gubernia suwalska'], G00['gubernia łomżyńska']
+base = [gfeat(kov, 'Kauno gubernija'), gfeat(vil, 'Vilniaus gubernija'), gfeat(gro, 'Gardino gubernija'), gfeat(mi, 'Minsko gubernija'),
+        gfeat(courland.difference(kov), 'Kuršo gubernija')]
+d['_gub1867'] = base + [gfeat(suv, 'Suvalkų gubernija (Lenkijos Karalystė)'), gfeat(lom, 'Lomžos gubernija (Lenkijos Karalystė)')] + prus('_gub1867')
+d['_gub1843'] = base + [gfeat(U(suv, lom), 'Augustavo gubernija (Lenkijos Karalystė)')] + prus('_gub1843')
+lida, disna, vileyka = U00['lidzki'], U00['dziśnieński'], U00['wilejski']
+aug16 = K16['Suwałki']  # Augustavo vaivadija (centras Suvalkai)
+d['_gub1795'] = [gfeat(U(kov, vil).difference(U(disna, vileyka, lida)), 'Lietuvos (nuo 1801 m. Vilniaus) gubernija'),
+                 gfeat(U(gro, lida), 'Gardino gubernija'), gfeat(U(mi, disna, vileyka), 'Minsko gubernija'),
+                 gfeat(aug16, 'Užnemunė (iki 1807 Prūsija, vėliau Varšuvos kunigaikštystė, nuo 1815 Lenkijos Karalystė)'),
+                 gfeat(courland.difference(kov), 'Kuršo gubernija')] + prus('_gub1795')
+
+json.dump(d, open(PATH, 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':'))
+for k in list(STATES) + ['_gub1795', '_gub1843', '_gub1867']:
+    print(k, [f['properties']['n'] for f in d[k] if f['properties'].get('lt') != 0][:12], len(d.get('u_' + k, [])))

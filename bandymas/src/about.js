@@ -5,6 +5,7 @@
   const CONTACT_EMAIL = ['leimis777', 'gmail.com'].join('@');
   const DONATE_URL = '';      // aukų nuoroda (Contribee, Buy Me a Coffee ir pan.) – kai bus sukurta paskyra
   const NEWS = [
+    ['2026-12-20', 'Istorinės LDK, Lenkijos ir gubernijų sienos perbraižytos pagal Lenkijos mokslų akademijos „Atlas Fontium“ istorinius GIS duomenis, o ne pagal dabartines ribas'],
     ['2026-12-20', 'Nauji sluoksniai: saugomos teritorijos, Natura 2000, gamtos paveldas, UNESCO, potvynių grėsmė, maudyklos; skyrius „Gyvenimas“ (mokyklos, gydymo įstaigos, priedangos, sirenos, 2023 m. eismo įvykiai); 21 tūkst. kultūros paveldo objektų; gyventojai 1 km² gardelėje; horizontalės; skyrius „Paslaugos“'],
     ['2026-12-20', 'Nauja meniu tvarka, skyriai „Ruošiama“ ir „Apie“; istorinių sienų pataisymai (Klaipėdos kraštas, ankstyvoji LDK, 1939–1940 m.)'],
     ['2026-12-19', 'Istorinis režimas: LDK ir Lenkija atskirai, kunigaikštystės, vaivadijos, gubernijos, valdovai, mūšiai, pilys, sostinės; to meto merai, tarybos ir gyventojai'],
@@ -27,7 +28,7 @@
     ['Smulkieji tinklai', '© OpenStreetMap bendraautoriai', 'ODbL'],
     ['Pagrindo žemėlapiai', 'Esri, Maxar, Earthstar Geographics, HERE, Garmin; © OpenStreetMap', 'pagal teikėjų sąlygas'],
     ['Aukščiai (reljefas)', 'Mapzen / AWS Terrain Tiles', 'pagal šaltinių sąlygas'],
-    ['Istorinės sienos', 'A. Ourednik „historical-basemaps“; CShapes 2.0 (ETH Zürich); Natural Earth; projekto rekonstrukcija', 'GPL-3.0; GPL; viešas domenas'],
+    ['Istorinės sienos', 'Atlas Fontium (IH PAN): ATR vaivadijos ~1619 ir ~1772 m. (S. Litak, KUL), gubernijos ~1900 m., Lenkijos Karalystė 1816 m.; A. Ourednik „historical-basemaps“; CShapes 2.0 (ETH Zürich); Natural Earth; projekto rekonstrukcija', 'pagal Atlas Fontium sąlygas; GPL-3.0; GPL; viešas domenas'],
     ['Saugomos teritorijos, Natura 2000, gamtos paveldas', 'Valstybinė saugomų teritorijų tarnyba (per INSPIRE geoportalą)', 'pagal teikėjo sąlygas'],
     ['Kultūros paveldas', 'Kultūros paveldo departamentas, Kultūros vertybių registras', 'pagal teikėjo sąlygas'],
     ['Potvyniai, maudyklos', 'Aplinkos apsaugos agentūra; Higienos institutas', 'pagal teikėjų sąlygas'],

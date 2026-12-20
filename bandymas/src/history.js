@@ -1,6 +1,6 @@
 // Istorinis režimas: Lietuvos ribos nuo XIII a. iki dabar, laikotarpių mygtukai ir metų slankiklis,
 // vidiniai vienetai (vaivadijos, gubernijos – užrašais), sostinės, pilys, mūšiai ir svarbūs įvykiai.
-// Ribos: data/istorija.json (scripts/istorija-ribos.py) – iki 1918 m. A. Ourednik historical-basemaps (GPL-3.0),
+// Ribos: data/istorija-v2.json (scripts/istorija-ribos.py) – iki 1918 m. A. Ourednik historical-basemaps (GPL-3.0),
 // 1918–1940 m. – iš dabartinės sienos, CShapes 2.0 (GPL) ir seniūnijų (Klaipėdos kraštas). Vietos: data/istorija-vietos.json.
 window.History = (map) => {
   // k – ribų rinkinys; w – kokių metų mūšiai ir įvykiai rodomi šiame kadre
@@ -144,7 +144,7 @@ window.History = (map) => {
 
   async function ensure() {
     if (data) return;
-    [data, pois] = await Promise.all([fetch('data/istorija.json?v=' + (window.APP_V || ''), { cache: 'no-cache' }).then(r => r.json()), fetch('data/istorija-vietos.json?v=' + (window.APP_V || ''), { cache: 'no-cache' }).then(r => r.json()).catch(() => [])]);
+    [data, pois] = await Promise.all([fetch('data/istorija-v2.json?v=' + (window.APP_V || ''), { cache: 'no-cache' }).then(r => r.json()), fetch('data/istorija-vietos.json?v=' + (window.APP_V || ''), { cache: 'no-cache' }).then(r => r.json()).catch(() => [])]);
     const fc = { type: 'FeatureCollection', features: [] };
     map.addSource('hist', { type: 'geojson', data: fc });
     map.addSource('hist-nb', { type: 'geojson', data: fc });
