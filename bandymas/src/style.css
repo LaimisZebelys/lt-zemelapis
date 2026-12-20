@@ -646,3 +646,25 @@ details.serv li{margin:3px 0}
 .hist-jump{display:flex;justify-content:space-between;gap:8px;margin:6px 0 2px}
 .hist-jump button{border:1px solid var(--line);background:rgba(255,255,255,.06);color:inherit;font:inherit;font-size:12.5px;padding:5px 10px;border-radius:999px;cursor:pointer}
 .hist-jump button.next{background:#f2b705;color:#2a1f00;border-color:#f2b705;font-weight:600;margin-left:auto}
+
+/* ===== meniu juosta: mygtukai nesispaudžia, juosta slenkama; iškrentantys langai – fiksuoti (nenukerpami) ===== */
+#topbar{gap:12px}
+#topbar h1{flex:none}
+#menuWrap{position:relative;flex:1 1 auto;min-width:0;height:100%;display:flex}
+#menu{flex:1 1 auto;min-width:0;margin-left:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-ms-overflow-style:none;position:static;scroll-behavior:smooth;overscroll-behavior-x:contain}
+#menu::-webkit-scrollbar{display:none}
+#menu.dragging{scroll-behavior:auto;cursor:grabbing}
+.menu-item{position:static;flex:none}
+.menu-btn{white-space:nowrap;flex:none}
+#drawBtn{flex:none;white-space:nowrap}
+.drop{position:fixed;top:var(--barh);left:0;right:auto;z-index:30}
+.menu-item:nth-last-child(-n+2) .drop{left:auto;right:auto}
+.menu-arrow{position:absolute;top:0;bottom:0;width:34px;border:0;padding:0;z-index:2;cursor:pointer;color:var(--bar-ink);font:600 20px/1 var(--font);display:flex;align-items:center}
+.menu-arrow[hidden]{display:none}
+.menu-arrow.l{left:0;justify-content:flex-start;padding-left:4px;background:linear-gradient(90deg,var(--bar) 55%,rgba(0,0,0,0))}
+.menu-arrow.r{right:0;justify-content:flex-end;padding-right:4px;background:linear-gradient(270deg,var(--bar) 55%,rgba(0,0,0,0))}
+.menu-arrow:hover{color:#fff}
+@media (max-width:700px){
+  .drop{left:8px!important;right:8px!important;width:auto!important}
+  .menu-arrow{width:26px}
+}

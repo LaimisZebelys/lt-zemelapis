@@ -877,13 +877,35 @@ function bindUI() {
   // viršutinis meniu
   const items = $$('.menu-item');
   const closeMenus = except => items.forEach(it => { if (it !== except) { it.classList.remove('open'); it.querySelector('.menu-btn').setAttribute('aria-expanded', 'false'); } });
+  const menu = $('#menu'), arrL = $('.menu-arrow.l'), arrR = $('.menu-arrow.r');
+  // iškrentantis langas – fiksuotas po mygtuku (juosta slenkama, todėl jis negali būti jos viduje „absolute“)
+  function placeDrop(it) {
+    const d = it.querySelector('.drop'); if (!d) return;
+    if (window.innerWidth <= 700) { d.style.left = d.style.right = ''; return; }
+    const b = it.querySelector('.menu-btn').getBoundingClientRect(), w = d.offsetWidth || 340;
+    d.style.left = Math.max(8, Math.min(b.left, window.innerWidth - w - 8)) + 'px';
+  }
   items.forEach(it => it.querySelector('.menu-btn').addEventListener('click', e => {
     e.stopPropagation();
+    if (menuDragged) return;
     const open = !it.classList.contains('open');
     closeMenus(it); it.classList.toggle('open', open);
     e.currentTarget.setAttribute('aria-expanded', String(open));
+    if (open) { it.querySelector('.menu-btn').scrollIntoView({ block: 'nearest', inline: 'nearest' }); requestAnimationFrame(() => placeDrop(it)); setTimeout(() => placeDrop(it), 320); }
   }));
-  document.addEventListener('click', e => { if (!e.target.closest('.menu-item, #scaleEditor')) closeMenus(); });
+  // slinkimas: rodyklės, pelės ratukas, tempimas
+  const arrows = () => { const max = menu.scrollWidth - menu.clientWidth; arrL.hidden = menu.scrollLeft <= 2; arrR.hidden = menu.scrollLeft >= max - 2; };
+  arrL.onclick = e => { e.stopPropagation(); menu.scrollBy({ left: -menu.clientWidth * 0.6 }); };
+  arrR.onclick = e => { e.stopPropagation(); menu.scrollBy({ left: menu.clientWidth * 0.6 }); };
+  menu.addEventListener('scroll', () => { arrows(); const o = $('.menu-item.open'); if (o) placeDrop(o); }, { passive: true });
+  menu.addEventListener('wheel', e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && menu.scrollWidth > menu.clientWidth && !e.target.closest('.drop')) { menu.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
+  let menuDragged = false, dragX = null, dragS = 0;
+  menu.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || e.target.closest('.drop')) return; dragX = e.clientX; dragS = menu.scrollLeft; menuDragged = false; });
+  window.addEventListener('pointermove', e => { if (dragX == null) return; const dx = e.clientX - dragX; if (Math.abs(dx) > 6) { menuDragged = true; menu.classList.add('dragging'); menu.scrollLeft = dragS - dx; } });
+  window.addEventListener('pointerup', () => { if (dragX == null) return; dragX = null; menu.classList.remove('dragging'); setTimeout(() => { menuDragged = false; }, 0); });
+  window.addEventListener('resize', () => { arrows(); const o = $('.menu-item.open'); if (o) placeDrop(o); });
+  arrows(); setTimeout(arrows, 500);
+  document.addEventListener('click', e => { if (!e.target.closest('.menu-item, #scaleEditor, .menu-arrow')) closeMenus(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('.menu-item.open')) closeMenus(); });
   $('#drawList').addEventListener('click', () => closeMenus());
 
