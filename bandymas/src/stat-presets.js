@@ -13,6 +13,7 @@ window.STAT_PRESETS = [
   { cat: 'Gyventojai', items: [
     { id: 'gyv', label: 'Gyventojų skaičius', t: 's3r167_m3010214_lt', sel: { gyvenamoji_vietove: 'Miestas ir kaimas' } },
     { id: 'tankis', label: 'Gyventojų tankis', t: 's3r170_m3010211_2_lt', unit: 'gyv./km²' },
+    { id: 'tankis1km', label: 'Tankis detaliau (2021 m. surašymas)', custom: 'grid' },
     { id: 'kaimo', label: 'Kaimo gyventojų dalis', t: 's3r167_m3010214_lt', ratio: { dim: 'gyvenamoji_vietove', num: 'Kaimas', den: 'Miestas ir kaimas' }, unit: '%' },
     { id: 'mediana', label: 'Medianinis amžius', t: 's3r629_m3010217_lt', unit: 'metai' },
     { id: 'd65', label: '65 m. ir vyresnių dalis', t: 's3r0155_m3010203_1_lt', sel: { amzius: '65 ir vyresni' }, unit: '%' },

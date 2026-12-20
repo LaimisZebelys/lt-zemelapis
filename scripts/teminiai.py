@@ -159,12 +159,33 @@ for f in load('ps:PS.ProtectedSitesUNESCOWorldHeritage'):
 save('unesco', un)
 
 # ---------- potvyniai ----------
+# dideli poligonai su tūkstančiais skylių naršyklėje trikampiuojami klaidingai („vaiduokliniai“ pleištai), todėl:
+# skylės < 2e-7 °² išmetamos, plotai suskaidomi 0,1° langeliais, išskaidomi į atskirus poligonus ir pritraukiami prie 1e-5° tinklelio.
+import shapely
+from shapely.geometry import box as sbox
 fl = []
 for f in load('nz:NZ.Flood'):
     p = f['properties']
-    g = geom(f['geometry'], 0.00012, minhole=2e-7)
-    if g:
-        fl.append(F(g, r=int(p['returnperiod']), c=1 if 'coastal' in (p.get('description') or '') else None))
+    s = shape(f['geometry'])
+    if s.area < 2e-7:
+        continue
+    s = drop_holes(s, 2e-7).simplify(0.00012, preserve_topology=True)
+    if not s.is_valid:
+        s = s.buffer(0)
+    x0, y0, x1, y1 = s.bounds
+    props = dict(r=int(p['returnperiod']), c=1 if 'coastal' in (p.get('description') or '') else None)
+    gx = int(x0 * 10)
+    while gx / 10 < x1:
+        gy = int(y0 * 10)
+        while gy / 10 < y1:
+            part = s.intersection(sbox(gx / 10, gy / 10, (gx + 1) / 10, (gy + 1) / 10))
+            part = shapely.set_precision(part, 1e-5)
+            for q in getattr(part, 'geoms', [part]):
+                if q.geom_type == 'Polygon' and q.area > 2e-8:
+                    m = mapping(q)
+                    fl.append(F({'type': 'Polygon', 'coordinates': rnd(m['coordinates'], 5)}, **props))
+            gy += 1
+        gx += 1
 fl.sort(key=lambda x: -x['properties']['r'])  # retesni (didesni) apačioje
 save('potvyniai', fl)
 

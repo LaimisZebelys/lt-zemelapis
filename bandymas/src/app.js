@@ -127,7 +127,7 @@ async function init() {
   $$('#baseSeg button').forEach(x => x.classList.toggle('on', x.dataset.base === b0));
   themeLines(b0);
   syncAdminVisibility();
-  initStats();
+  initStats(); loadSenPop();
   applyStats();
   initElections();
 }
@@ -183,6 +183,9 @@ function initElections() {
     beforeLayer: 'seniunijos-line', onActivate: () => { if (statInd) clearStats(); }
   });
 }
+// seniūnijų gyventojai (2021 m. surašymas, iš 1 km gardelės) – ta pačia tvarka kaip data.seniunijos
+let SEN_POP = null;
+const loadSenPop = () => SEN_POP ? Promise.resolve(SEN_POP) : fetch('data/tem/gyventojai-seniunijos.json?v=' + (window.APP_V || '')).then(r => r.json()).then(a => (SEN_POP = a)).catch(() => null);
 function setLevel(l) { $('#statLevel').value = l; $('#catLevel').value = l; }
 
 function initStats() {
@@ -194,7 +197,13 @@ function initStats() {
   presets = StatPresets({
     root: $('#statPresets'), getLevel,
     setLevel: l => { setLevel(l); catalog.levelChanged(); },
-    onChange: ind => { if (ind) catalog.reset(); setInd(ind); }
+    onChange: ind => { if (ind) catalog.reset(); setInd(ind); },
+    custom: { grid: {
+      show: on => themes?.toggle('pop', on),
+      // seniūnijų tankis iš 1 km gardelės (scripts/gyventojai-seniunijos.py)
+      senValues: async () => { await loadSenPop(); const m = new Map();
+        data.seniunijos.features.forEach((f, i) => { const v = SEN_POP?.[i], a = f.properties.plotas_km2; if (v != null && a) m.set(f.properties._k, Math.round(v / a * 10) / 10); }); return m; }
+    } }
   });
   catalog.ready.then(c => { if (c) $$('.statCatN').forEach(x => x.textContent = c.n.toLocaleString('lt-LT')); });
 }
@@ -510,6 +519,10 @@ function adminCard(lvl, f, lngLat) {
     ? row(ind.label + (ind.period ? ` (${ind.period})` : ''), esc(withUnit(p[ind.prop], ind.unit))) : '';
   let pop = '';
   if (p.gyventojai) pop = row('Gyventojai (2024)', fmt(p.gyventojai)) + row('Tankis', fmt(p.tankis, 1) + ' gyv./km²');
+  else if (lvl === 'seniunijos' && SEN_POP?.[data.seniunijos.features.indexOf(f)] != null) {
+    const v = SEN_POP[data.seniunijos.features.indexOf(f)];
+    pop = row('Gyventojai ≈', fmt(Math.round(v / 10) * 10) + ' <small>(2021 m. surašymas, 1 km gardelė)</small>') + (p.plotas_km2 ? row('Tankis', fmt(v / p.plotas_km2, 1) + ' gyv./km²') : '');
+  }
   else { const est = populationIn(f); if (est.sum) pop = row('Gyventojai ≈', fmt(Math.round(est.sum / 10) * 10) + ' <small>(pagal savivaldybės tankį)</small>'); }
   const edited = overrides[lvl]?.[p.name];
   // bendrasis planas: savivaldybei – jos, seniūnijai – jos savivaldybės

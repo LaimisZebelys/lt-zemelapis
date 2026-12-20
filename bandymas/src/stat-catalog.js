@@ -117,7 +117,7 @@
   const LEVEL_NAMES = { seniunijos: 'Seniūnijos', savivaldybes: 'Savivaldybės', apskritys: 'Apskritys' };
   const FINE_FIRST = ['seniunijos', 'savivaldybes', 'apskritys'];
 
-  window.StatPresets = function ({ root, getLevel, setLevel, onChange }) {
+  window.StatPresets = function ({ root, getLevel, setLevel, onChange, custom = {} }) {
     const presets = window.STAT_PRESETS || [];
     const st = { item: null, spec: null, per: null, open: null, levels: [] };
 
@@ -126,16 +126,34 @@
         <div class="field"><label for="pcPer">Laikotarpis</label><select id="pcPer"></select></div><p class="hint pc-note"></p></div>`;
       root.innerHTML = presets.map((c, ci) =>
         `<details class="pc"${st.open === ci ? ' open' : ''} data-ci="${ci}"><summary>${esc(c.cat)}</summary><ul>` +
-        c.items.map(it => `<li><button type="button" data-id="${esc(it.id)}" class="${st.item?.id === it.id ? 'on' : ''}">${esc(it.label)}</button>${st.item?.id === it.id ? selBox : ''}</li>`).join('') +
+        c.items.map(it => `<li><button type="button" data-id="${esc(it.id)}" class="${st.item?.id === it.id ? 'on' : ''}">${esc(it.label)}</button>${st.item?.id === it.id ? (it.custom ? customBox() : selBox) : ''}</li>`).join('') +
         `</ul></details>`).join('');
       if (st.spec) renderSel();
     }
+
+    // „Tankis detaliau“: 1 km² gardelė arba seniūnijos, apskaičiuotos iš gardelės
+    const customBox = () => `<div class="pc-sel"><div class="seg pc-mode" role="group" aria-label="Rodyti">
+        <button type="button" data-mode="grid" class="${st.mode === 'grid' ? 'on' : ''}">Gardelėmis (1 km²)</button>
+        <button type="button" data-mode="sen" class="${st.mode === 'sen' ? 'on' : ''}">Seniūnijomis</button></div>
+        <p class="hint pc-note">${st.mode === 'grid' ? 'Kiek žmonių gyvena kiekviename 1 × 1 km kvadrate. Užvesk pelę ar paspausk kvadratą.' : 'Seniūnijų gyventojai ir tankis suskaičiuoti iš 1 km gardelės (2021 m. surašymas). Miestuose be seniūnijų (Klaipėda, Šiauliai, Panevėžys ir kt.) duomenų nėra.'}</p></div>`;
+    async function setMode(m) {
+      st.mode = m; render();
+      const g = custom.grid; if (!g) return;
+      g.show(m === 'grid');
+      if (m === 'grid') { onChange(null); return; }
+      setLevel('seniunijos');
+      const values = await g.senValues(); if (st.item?.custom !== 'grid' || st.mode !== 'sen') return;
+      onChange({ id: 'tankis1km', label: 'Gyventojų tankis', sub: '', period: '2021', unit: 'gyv./km²', values, source: 'Valstybės duomenų agentūra, 2021 m. surašymas (1 km gardelė, CC BY 4.0)' });
+    }
+    function leaveCustom() { if (st.item?.custom) { custom.grid?.show(false); st.mode = null; } }
 
     // ar lygiui yra bent vieno laikotarpio duomenų
     const hasLevel = lvl => sortedPer(st.spec.tab).some(([, i]) => computeSpec(st.spec, lvl, i).values.size > 0);
 
     async function choose(id) {
       const it = presets.flatMap(c => c.items).find(x => x.id === id); if (!it) return;
+      leaveCustom();
+      if (it.custom) { st.item = it; st.spec = null; st.open = presets.findIndex(c => c.items.includes(it)); setMode('grid'); return; }
       st.item = it; st.spec = null; st.open = presets.findIndex(c => c.items.includes(it)); render();
       root.querySelector('.pc-note').textContent = 'Įkeliama…';
       try {
@@ -186,6 +204,8 @@
     root.addEventListener('click', e => {
       const b = e.target.closest('button[data-id]');
       if (b) { e.stopPropagation(); choose(b.dataset.id); return; } // sąrašas perpiešiamas – meniu neturi užsidaryti
+      const m = e.target.closest('button[data-mode]');
+      if (m) { e.stopPropagation(); setMode(m.dataset.mode); return; }
       const l = e.target.closest('button[data-lv]');
       if (l) { e.stopPropagation(); setLevel(l.dataset.lv); renderSel(); emit(); }
     });
@@ -196,7 +216,7 @@
     }, true);
     render();
     return {
-      reset() { st.item = null; st.spec = null; render(); },
+      reset() { leaveCustom(); st.item = null; st.spec = null; render(); },
       active: () => !!st.item,
       levelChanged() { if (st.spec) { renderSel(); emit(); } }
     };

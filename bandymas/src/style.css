@@ -616,3 +616,8 @@ details.serv{border-top:1px solid var(--line);padding:6px 0}
 details.serv summary{cursor:pointer;font-weight:600}
 details.serv ol{margin:6px 0 2px 18px;padding:0;font-size:13px;line-height:1.45}
 details.serv li{margin:3px 0}
+.tem-chips{display:flex;flex-wrap:wrap;gap:6px;padding:6px 0}
+.tem-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:transparent;color:inherit;font:inherit;font-size:12.5px;cursor:pointer;line-height:1.2}
+.tem-chip i{width:9px;height:9px;border-radius:50%;flex:none;opacity:.55}
+.tem-chip.on{background:rgba(255,255,255,.1);border-color:currentColor}
+.tem-chip.on i{opacity:1;box-shadow:0 0 0 2px rgba(255,255,255,.25)}
