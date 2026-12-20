@@ -116,7 +116,7 @@ async function init() {
 
   initDraw();
   geo = GeoLayers({ map, root: $('#geoPanel'), beforeLayer: 'seniunijos-fill', esc, pointRows, showCard: html => { cardFeature = null; setSel(null); showCard(html); } });
-  buildings = Buildings({ map, base: C.buildings, legendBox: $('#bldLegend'), esc, fmt, pointRows, showCard: html => { cardFeature = null; setSel(null); showCard(html); },
+  buildings = Buildings({ map, base: C.buildings, baseLocal: C.buildingsLocal, legendBox: $('#bldLegend'), esc, fmt, pointRows, showCard: html => { cardFeature = null; setSel(null); showCard(html); },
     before: () => map.getLayer('sel-line') ? 'sel-line' : undefined });
   $('#bld3d').onchange = async e => { if (!(await buildings.setOn(e.target.checked))) e.target.checked = false; };
   plans = Plans({ map, root: $('#planPanel'), legendBox: $('#planLegend'), esc, pointRows, showCard: html => { cardFeature = null; setSel(null); showCard(html); } });
@@ -369,7 +369,8 @@ async function toggleParcels(on) {
   if (on && !parcelParts) {
     let m;
     try {
-      m = await fetch(C.parcels + 'meta.json').then(r => { if (!r.ok) throw 0; return r.json(); });
+      const get = b => fetch(b + 'meta.json').then(r => { if (!r.ok) throw 0; return r.json(); });
+      try { m = await get(C.parcels); } catch (e) { if (!C.parcelsLocal) throw e; console.warn('R2 nepasiekiamas – sklypai iš GitHub'); C.parcels = C.parcelsLocal; m = await get(C.parcels); }
       parcelParts = m.parts;
     } catch {
       note.hidden = false;
