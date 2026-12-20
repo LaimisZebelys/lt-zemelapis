@@ -50,14 +50,23 @@ gdl19 = U(*[V19[k] for k in LT19])
 gdl72 = U(*[V72[k] for k in LT72])
 crown72 = U(*[V72[k] for k in CROWN72])
 # 1772 ir 1793 m. padalijimų linijos – pagal 1900 m. gubernijas, sudarytas iš prijungtų žemių
-rus1772_keep = U(G00['gubernia kowieńska'], G00['gubernia wileńska'], G00['gubernia grodzieńska'], G00['gubernia mińska'],
+rus1772_keep0 = U(G00['gubernia kowieńska'], G00['gubernia wileńska'], G00['gubernia grodzieńska'], G00['gubernia mińska'],
                  G00['gubernia suwalska'], G00['gubernia łomżyńska'], G00['gubernia siedlecka'], G00['gubernia wołyńska'])
+rus1772_keep = U(rus1772_keep0, box(14, 50, 26.3, 57.5))  # 1772 m. linija – tik rytuose; vakaruose nekarpoma (kitaip – juostelės ties šiaurine siena)
 lt1793 = U(G00['gubernia kowieńska'], G00['gubernia wileńska'], G00['gubernia grodzieńska'], G00['gubernia suwalska'], G00['gubernia łomżyńska']).difference(U(U00['dziśnieński'], U00['wilejski']))
 austria = G00['Galicja']
 prussia00 = U(*[G00[k] for k in G00 if k.startswith('rejencja')])
 congress = U(*[G00[k] for k in ['gubernia warszawska', 'gubernia siedlecka', 'gubernia lubelska', 'gubernia radomska', 'gubernia kielecka', 'gubernia płocka',
                                'gubernia łomżyńska', 'gubernia piotrkowska', 'gubernia kaliska', 'gubernia suwalska']])
 
+# 1793 m. Prūsijai – Didžioji Lenkija, Kujavija, Plockas, Dobžinas, Rava, Lenčica, Seradzas, Čenstachava;
+# Rusijai – Voluinė be vakarų (Vladimiro, Lucko, Kovelio apskritys), Podolė, Kijevas, Braclavas
+PR93 = U(*[V72[k] for k in V72 if any(x in k for x in ['poznań', 'kalisk', 'gnieźn', 'sieradz', 'łęczyc', 'rawsk', 'płock', 'inowrocław', 'brzeskokujaw', 'brzeskie kujaw', 'dobrzyń', 'kujaw'])],
+         G00['gubernia kaliska'], G00['gubernia piotrkowska'], G00['gubernia płocka'])
+RU93 = U(G00['gubernia wołyńska'].difference(U(U00['włodzimierski'], U00['łucki'], U00['kowelski'])),
+         *[V72[k] for k in ['podolskie', 'kijowskie', 'bracławskie'] if k in V72])
+# po 1772 m. – ne Lenkijos: Spišas (Austrija nuo 1770), Pamario likučiai, Lauenburgas ir Bytovas (Prūsija)
+NOT72 = U(V72.get('spiskie'), box(14, 53.3, 18.3, 55.2))
 def nomemel(g):
     return fix(g.difference(memel)) if memel is not None else g
 
@@ -68,9 +77,8 @@ STATES = {
     'g1569': (gdl19, U(*[V19[k] for k in CROWN19 if k != 'czernihowskie'])),
     'g1618': (U(gdl19, V19['smoleńskie']), U(*[V19[k] for k in CROWN19])),
     'g1667': (gdl72, crown72),
-    'g1772': (gdl72.intersection(rus1772_keep), crown72.difference(U(austria, prussia00))),
-    'g1793': (gdl72.intersection(rus1772_keep).difference(U(G00['gubernia mińska'].difference(U00['nowogródzki']), G00['gubernia wołyńska'], U00['dziśnieński'], U00['wilejski'])), U(*[V72[k] for k in ['mazowieckie', 'sandomierskie', 'lubelskie', 'krakowskie', 'podlaskie']], V72['ruskie'].intersection(G00['gubernia lubelska']),
-       V72['wołyńskie'].intersection(U(U00['włodzimierski'], U00['łucki'], U00['kowelski']))).difference(U(austria, prussia00))),
+    'g1772': (gdl72.intersection(rus1772_keep), crown72.difference(U(austria, prussia00, NOT72))),
+    'g1793': (gdl72.intersection(rus1772_keep).difference(U(G00['gubernia mińska'].difference(U00['nowogródzki']), G00['gubernia wołyńska'], U00['dziśnieński'], U00['wilejski'])), crown72.difference(U(austria, prussia00, PR93, RU93, NOT72))),
 }
 # XIV–XV a.: LDK sudaroma iš tų pačių (vėlesnių) istorinių žemių ribų; už 1619 m. žemėlapio ribų (Aukštutinės Okos
 # kunigaikštystės, pietų stepės) paliekamas ankstesnis apytikslis plotas
@@ -263,14 +271,14 @@ def poly(k, lt):
     fs = [f for f in d[k] if f['properties'].get('lt') == lt]
     return fix(shape(fs[0]['geometry'])) if fs else None
 def part(g, pw, n):
-    g = clean(g, 0.02, 0.15)
+    g = clean(g, 0.004, 0.08)
     return F(g, n=n, lt=4, pw=pw) if not g.is_empty else None
 g67, p67 = poly('g1667', 1), poly('g1667', 2)
 g72, p72 = poly('g1772', 1), poly('g1772', 2)
 g93, p93 = poly('g1793', 1), poly('g1793', 2)
 inf = V72['inflanckie']
 L1 = [part(U(g67.difference(g72), inf), 'ru', 'Atiteko Rusijai (1772)'),
-      part(p67.difference(p72).intersection(austria.buffer(0.05)), 'au', 'Atiteko Austrijai (1772)'),
+      part(U(p67.difference(p72).intersection(austria.buffer(0.05)), V72.get('spiskie')), 'au', 'Atiteko Austrijai (1772; Spišas – 1770)'),
       part(p67.difference(p72).difference(austria.buffer(0.05)), 'pr', 'Atiteko Prūsijai (1772)')]
 lost72 = U(g72, p72).difference(U(g93, p93))
 east = U(G00['gubernia mińska'], G00['gubernia wołyńska'], U00['dziśnieński'], U00['wilejski'], box(25.3, 44, 40, 52.2))
@@ -279,8 +287,10 @@ for k, ls in (('g1772', L1), ('g1793', L2)):
     d[k] = [f for f in d[k] if f['properties'].get('lt') != 4] + [x for x in ls if x]
 # 1795 m. – trečiasis padalijimas: kaip pasidalyta likusi ATR (apytiksliai, pagal vėlesnes gubernijas)
 rest = U(g93, p93)
-pr95 = U(G00['gubernia suwalska'], G00['gubernia łomżyńska'], G00['gubernia płocka'], G00['gubernia warszawska'], U00['białostocki'], U00['bielski'], U00['sokólski'])
-au95 = U(G00['gubernia radomska'], G00['gubernia kielecka'], G00['gubernia lubelska'], G00['gubernia siedlecka'], austria).difference(pr95)
+grod_pr = U(U00['białostocki'], U00['bielski'], U00['sokólski'])
+pr95 = rest.intersection(U(G00['gubernia suwalska'], G00['gubernia łomżyńska'], G00['gubernia płocka'], G00['gubernia warszawska'], G00['gubernia kaliska'],
+                           G00['gubernia piotrkowska'], grod_pr))
+au95 = rest.intersection(U(G00['gubernia radomska'], G00['gubernia kielecka'], G00['gubernia lubelska'], G00['gubernia siedlecka'], austria)).difference(pr95)
 ru95 = rest.difference(U(pr95, au95))
 d['g1795'] = [x for x in [part(rest.intersection(pr95), 'pr', 'Atiteko Prūsijai (1795)'), part(rest.intersection(au95), 'au', 'Atiteko Austrijai (1795)'),
               part(ru95, 'ru', 'Atiteko Rusijai (1795)'), part(V72['Księstwo Kurlandzkie'], 'ru', 'Kuršo kunigaikštystė – Rusijai (1795)')] if x]
