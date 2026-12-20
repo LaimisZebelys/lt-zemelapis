@@ -178,7 +178,11 @@ window.History = (map) => {
     $('#histYear').textContent = label(); $('#histTitle').textContent = e.t; $('#histDesc').textContent = e.d;
     markers.forEach(m => m.remove()); markers = [];
     if (!on) return;
-    const feats = e.k === 'now' ? [] : (data[e.k] || []);
+    // Lenkija rodoma tik tada, kai ją su Lietuva sieja unija ir bendras valdovas:
+    // 1385–1430 (Jogaila; Vytautas – jo vietininkas), 1447–1492 (Kazimieras), nuo 1501 m. (Aleksandras, Žygimantai, ATR)
+    const union = y => (y >= 1385 && y < 1430) || (y >= 1447 && y < 1492) || y >= 1501;
+    const polishOnly = f => f.properties.lt === 2 || (f.properties.lt === 3 && /Lenkijos lenas/.test(f.properties.n || ''));
+    const feats = (e.k === 'now' ? [] : (data[e.k] || [])).filter(f => e.y >= 1795 || union(e.y) || !polishOnly(f));
     setData('hist', feats.filter(f => f.properties.lt));
     setData('hist-nb', showNb() ? feats.filter(f => !f.properties.lt) : []);
     // okupuoti / atskirti kraštai tarpukariu
