@@ -424,9 +424,9 @@ function setContours(show) {
     const dem = new mlcontour.DemSource({ url: C.dem.tiles[0], encoding: C.dem.encoding, maxzoom: Math.min(13, C.dem.maxzoom), worker: true });
     dem.setupMaplibre(maplibregl);
     map.addSource('contours', { type: 'vector', maxzoom: 15, tiles: [dem.contourProtocolUrl({
-      thresholds: { 7: [50, 100], 9: [20, 100], 10: [20, 100], 12: [10, 50], 13: [5, 25], 15: [2, 10] }, elevationKey: 'ele', levelKey: 'level', contourLayer: 'contours' })] });
+      thresholds: { 6: [50, 100], 9: [20, 100], 10: [20, 100], 12: [10, 50], 13: [5, 25], 15: [2, 10] }, elevationKey: 'ele', levelKey: 'level', contourLayer: 'contours' })] });
     const bf = map.getLayer('valstybe-line') ? 'valstybe-line' : undefined;
-    map.addLayer({ id: 'contour-lines', type: 'line', source: 'contours', 'source-layer': 'contours', minzoom: 7,
+    map.addLayer({ id: 'contour-lines', type: 'line', source: 'contours', 'source-layer': 'contours', minzoom: 6,
       paint: { 'line-color': ['case', ['==', ['get', 'level'], 1], 'rgba(120,72,30,0.85)', 'rgba(140,90,45,0.55)'],
         'line-width': ['case', ['==', ['get', 'level'], 1], 1.3, 0.6] } }, bf);
   }
