@@ -1,0 +1,229 @@
+// Teminiai sluoksniai (vektoriniai, iš anksto paruošti iš INSPIRE geoportalo: scripts/teminiai.py → data/tem/).
+// Kiekvienas sluoksnis įdedamas į savo meniu (Gamta, Gyvenimas, Istorija, Statistika), paspaudus rodoma kortelė.
+(function () {
+  const K = (o) => ['match', ['get', 'k'], ...Object.entries(o).flatMap(([k, v]) => [k, v[1]]), '#888'];
+  // saugomos teritorijos
+  const SAUG = { np: ['Nacionalinis parkas', '#1b7f3b'], rp: ['Regioninis parkas', '#5fae3e'], rez: ['Rezervatas', '#0d4f2a'],
+    dr: ['Valstybinis draustinis', '#8bc34a'], drs: ['Savivaldybės draustinis', '#c5e1a5'], bio: ['Biosferos rezervatas ar poligonas', '#26a69a'] };
+  const NAT = { b: ['Buveinių apsaugai svarbi teritorija (BAST)', '#2e86c1'], p: ['Paukščių apsaugai svarbi teritorija (PAST)', '#e67e22'] };
+  const GPO = { bot: ['Medžiai, augalai (botaninis)', '#43a047'], geo: ['Akmenys, atodangos (geologinis)', '#8d6e63'], geom: ['Kalvos, daubos (geomorfologinis)', '#a1887f'],
+    hgeo: ['Šaltiniai (hidrogeologinis)', '#29b6f6'], hidr: ['Upių, ežerų objektai (hidrografinis)', '#1e88e5'], zoo: ['Gyvūnų vietos (zoologinis)', '#ab47bc'] };
+  const FLOOD = { 10: ['Užliejama kartą per 10 metų (didelė tikimybė)', '#08519c'], 100: ['Kartą per 100 metų (vidutinė tikimybė)', '#4292c6'], 1000: ['Kartą per 1000 metų (ekstremalus potvynis)', '#9ecae1'] };
+  const PAV = { pil: ['Piliakalniai, pilys, alkakalniai', '#b71c1c'], baz: ['Bažnyčios, koplyčios, sinagogos', '#6a1b9a'], dvr: ['Dvarai ir rūmai', '#c2185b'],
+    kar: ['Partizanų, sukilėlių, karų, tremties ir Holokausto vietos', '#212121'], kap: ['Kapinės, kapinynai, pilkapiai', '#5d4037'], arc: ['Senovės gyvenvietės, akmenys, šventvietės', '#ef6c00'],
+    pam: ['Paminklai, kryžiai, koplytstulpiai', '#00838f'], ind: ['Malūnai, tiltai, tvirtovės, technikos paveldas', '#546e7a'], sod: ['Sodybos, namai, pastatai', '#8d6e63'],
+    urb: ['Miestų, miestelių senosios dalys', '#795548'], prk: ['Parkai ir sodai', '#689f38'], kt: ['Kita', '#9e9e9e'] };
+  const IST = { dar: ['Darželis', '#f9a825'], mok: ['Mokykla', '#1565c0'], nef: ['Neformalusis švietimas (meno, sporto mokyklos ir kt.)', '#7e57c2'], prof: ['Profesinė mokykla', '#00897b'],
+    aukst: ['Universitetas, kolegija', '#283593'], svp: ['Švietimo pagalba, valdymas', '#90a4ae'],
+    amb: ['Poliklinika, ambulatorija', '#e53935'], lig: ['Ligoninė', '#b71c1c'],
+    ugn: ['Ugniagesių komanda', '#ff5722'], pol: ['Policijos komisariatas', '#0d47a1'], gelb: ['Pajūrio gelbėjimo stotis', '#00acc1'], heli: ['Sraigtasparnių aikštelė', '#607d8b'],
+    min: ['Ministerija, Vyriausybės įstaiga', '#4e342e'], prd: ['Priedanga (kolektyvinės apsaugos statinys)', '#2e7d32'], sir: ['Perspėjimo sirena', '#d84315'] };
+  const EV = { sus: ['Transporto priemonių susidūrimas', '#e53935'], gyv: ['Susidūrimas su gyvūnu', '#8d6e63'], stov: ['Atsitrenkimas į stovinčią transporto priemonę', '#fb8c00'],
+    kl: ['Atsitrenkimas į kliūtį', '#6d4c41'], pes: ['Pėsčiojo partrenkimas', '#8e24aa'], dvi: ['Dviratininko partrenkimas', '#00897b'], moto: ['Su motociklu ar mopedu', '#3949ab'],
+    apv: ['Apvirtimas', '#fdd835'], trau: ['Su traukiniu', '#000'], kt: ['Kiti įvykiai', '#9e9e9e'] };
+  const POP = [[0, '#fff5eb'], [5, '#fee6ce'], [20, '#fdd0a2'], [50, '#fdae6b'], [100, '#fd8d3c'], [300, '#f16913'], [1000, '#d94801'], [3000, '#a63603'], [8000, '#7f2704']];
+
+  // file – data/tem/<file>.json.gz; keys – rodomos rūšys (k), jei vienas failas dalijamas į kelis sluoksnius
+  const DEFS = [
+    { menu: '#geoPanel', group: 'Saugomos teritorijos', items: [
+      { id: 'saug', file: 'saugomos', label: 'Parkai, rezervatai, draustiniai', hint: '1 085 teritorijos', type: 'fill', classes: SAUG, color: K(SAUG),
+        about: 'Valstybės saugomos teritorijos: nacionaliniai ir regioniniai parkai, rezervatai, draustiniai. Juose galioja ūkinės veiklos ir statybos apribojimai.' },
+      { id: 'nat', file: 'natura', label: 'Natura 2000', hint: 'BAST ir PAST', type: 'fill', classes: NAT, color: K(NAT), pattern: true,
+        about: 'Europos Sąjungos saugomų teritorijų tinklas: BAST saugo retas buveines ir augalų bei gyvūnų rūšis, PAST – paukščius. Planuojant veiklą šalia gali reikėti poveikio reikšmingumo įvertinimo.' },
+      { id: 'gpo', file: 'gamtos-paveldas', label: 'Gamtos paveldo objektai', hint: 'ąžuolai, akmenys, šaltiniai, atodangos', type: 'circle', classes: GPO, color: K(GPO),
+        about: 'Valstybės ir savivaldybių saugomi gamtos paveldo objektai: seni medžiai, dideli akmenys, šaltiniai, atodangos ir kt.' },
+      { id: 'unesco', file: 'unesco', label: 'UNESCO pasaulio paveldas', hint: 'Kuršių nerija, Kernavė, Vilniaus senamiestis…', type: 'fill', classes: { u: ['UNESCO pasaulio paveldo vietovė', '#f5b700'] }, color: '#f5b700',
+        about: 'UNESCO pasaulio paveldo sąrašo vietovės Lietuvoje (pagal saugomų teritorijų kadastrą).' }
+    ] },
+    { menu: '#geoPanel', group: 'Vanduo ir pavojai', items: [
+      { id: 'flood', file: 'potvyniai', noLine: true, label: 'Potvynių grėsmė', hint: 'užliejamos teritorijos', type: 'fill', classes: FLOOD, color: ['match', ['get', 'r'], 10, FLOOD[10][1], 100, FLOOD[100][1], FLOOD[1000][1]],
+        about: 'Teritorijos, kurias gali užlieti upių (pavasario, liūčių) ar jūros ir marių potvyniai. „Kartą per 100 metų“ reiškia 1 % tikimybę kasmet. Duomenys – Aplinkos apsaugos agentūros potvynių grėsmės žemėlapiai.' },
+      { id: 'bath', file: 'maudyklos', label: 'Maudyklos', hint: '121 oficiali maudykla', type: 'circle', classes: { m: ['Maudykla', '#00b4d8'] }, color: '#00b4d8', radius: 6,
+        about: 'Oficialios maudyklos, kurių vandens kokybę maudymosi sezonu tikrina visuomenės sveikatos specialistai.' }
+    ] },
+    // chips – rūšys, kurias galima junginėti atskirai (mygtukai vienoje eilutėje); [raktas, trumpas pavadinimas]
+    { menu: '#lifePanel', group: 'Švietimas', items: [
+      { id: 'edu', file: 'istaigos', chips: [['dar', 'Darželiai'], ['mok', 'Mokyklos'], ['aukst', 'Universitetai']], label: 'Darželiai, mokyklos, universitetai', type: 'circle', classes: IST, color: K(IST),
+        about: 'Švietimo įstaigos pagal Švietimo ir mokslo institucijų registrą (ŠMIR).' },
+      { id: 'edu2', file: 'istaigos', chips: [['prof', 'Profesinės'], ['nef', 'Neformalusis'], ['svp', 'Pagalba']], label: 'Profesinės mokyklos, neformalusis švietimas, švietimo pagalba', type: 'circle', classes: IST, color: K(IST),
+        about: 'Profesinės mokyklos; neformaliojo švietimo įstaigos (meno, muzikos, sporto mokyklos ir kt.); švietimo pagalbos tarnybos ir švietimo valdymo įstaigos.' }
+    ] },
+    { menu: '#lifePanel', group: 'Sveikata', items: [
+      { id: 'health', file: 'istaigos', chips: [['lig', 'Ligoninės'], ['amb', 'Poliklinikos, ambulatorijos']], label: 'Ligoninės ir poliklinikos', type: 'circle', classes: IST, color: K(IST), radius: 5,
+        about: 'Sveikatos priežiūros įstaigos (Higienos instituto duomenys).' }
+    ] },
+    { menu: '#lifePanel', group: 'Saugumas ir civilinė sauga', items: [
+      { id: 'resc', file: 'istaigos', chips: [['ugn', 'Ugniagesiai'], ['pol', 'Policija'], ['gelb', 'Gelbėtojai']], label: 'Ugniagesiai, policija, gelbėtojai', type: 'circle', classes: IST, color: K(IST), radius: 5 },
+      { id: 'shel', file: 'istaigos', chips: [['prd', 'Priedangos'], ['sir', 'Sirenos'], ['heli', 'Sraigtasparniams']], label: 'Priedangos, sirenos, sraigtasparnių aikštelės', type: 'circle', classes: IST, color: K(IST),
+        about: 'Kolektyvinės apsaugos statiniai (priedangos), kuriuose galima pasislėpti ekstremaliosios situacijos ar karo atveju (6 396), perspėjimo sirenos (1 157) ir sraigtasparnių nusileidimo aikštelės. Duomenys – PAGD, SSVA. Kaip pasiruošti – lt72.lt.' },
+      { id: 'gov', file: 'istaigos', chips: [['min', 'Ministerijos ir Vyriausybės įstaigos']], label: 'Ministerijos', type: 'circle', classes: IST, color: K(IST), radius: 6 }
+    ] },
+    { menu: '#lifePanel', group: 'Eismas', items: [
+      { id: 'acc', file: 'eismas', label: 'Eismo įvykiai 2023 m.', hint: '24 142 įvykiai; toli – tankio žemėlapis', type: 'circle', heat: true, classes: EV, color: K(EV),
+        about: 'Visi policijos užregistruoti 2023 m. eismo įvykiai. Nutolinus rodoma, kur jų daugiausia; priartinus – kiekvienas įvykis (didesnis taškas – žuvo ar buvo sužeista žmonių).' }
+    ] },
+    { menu: '#histDrop', group: 'Kultūros paveldas (dabar saugomas)', items: [
+      { id: 'pv1', file: 'paveldas', chips: [['pil', 'Piliakalniai, pilys'], ['arc', 'Senovės gyvenvietės, akmenys'], ['kap', 'Kapinės, pilkapiai']], label: 'Senovė', type: 'circle', classes: PAV, color: K(PAV),
+        about: 'Piliakalniai – kalvos, kuriose I tūkstantmetyje – XIV a. stovėjo medinės pilys. Duomenys – Kultūros vertybių registras.' },
+      { id: 'pv2', file: 'paveldas', chips: [['baz', 'Bažnyčios, sinagogos'], ['dvr', 'Dvarai, rūmai'], ['prk', 'Parkai']], label: 'Bažnyčios ir dvarai', type: 'circle', classes: PAV, color: K(PAV) },
+      { id: 'pv3', file: 'paveldas', chips: [['kar', 'Partizanai, karai, Holokaustas'], ['pam', 'Paminklai, kryžiai']], label: 'Atmintis', type: 'circle', classes: PAV, color: K(PAV) },
+      { id: 'pv4', file: 'paveldas', chips: [['sod', 'Sodybos, namai'], ['ind', 'Technika, tvirtovės'], ['urb', 'Senamiesčiai'], ['kt', 'Kita']], label: 'Pastatai', type: 'circle', classes: PAV, color: K(PAV) }
+    ] },
+    // be meniu eilutės – įjungiama iš Statistika → Gyventojai → „Tankis detaliau“
+    { menu: null, group: 'Gyventojai tiksliau', items: [
+      { id: 'pop', file: 'gyventojai-1km', label: 'Gyventojų skaičius 1 km² gardelėje', hint: '2021 m. surašymas', type: 'fill', steps: POP, opacity: 0.7,
+        classes: Object.fromEntries(POP.map(([v, c], i) => [v, [(POP[i + 1] ? `${v}–${POP[i + 1][0] - 1}` : `${v} ir daugiau`) + ' gyv.', c]])),
+        about: 'Kiek žmonių gyvena kiekviename 1 × 1 km kvadrate (2021 m. visuotinis surašymas, Valstybės duomenų agentūra). Tušti kvadratai – negyvenami.' }
+    ] }
+  ];
+  function pick(o, ks) { return Object.fromEntries(ks.map(k => [k, o[k]])); }
+  const ALL = DEFS.flatMap(g => g.items);
+  const fmtN = n => Number(n).toLocaleString('lt-LT');
+
+  window.Themes = function ({ map, esc, showCard, pointRows, beforeLayer }) {
+    const data = {}, on = new Set();
+    const gz = async url => { const r = await fetch(url); if (!r.ok) throw new Error(r.status); return JSON.parse(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text()); };
+    const load = file => data[file] ||= gz(`data/tem/${file}.json.gz?v=${window.APP_V || ''}`).catch(e => { delete data[file]; throw e; });
+    // meniu
+    const chipBtns = l => `<div class="tem-chips">${l.chips.map(([k, t]) => `<button type="button" class="tem-chip" data-chip="${l.id}" data-k="${k}"><i style="background:${l.classes[k][1]}"></i>${esc(t)}</button>`).join('')}</div>`;
+    for (const g of DEFS) {
+      const host = g.menu && document.querySelector(g.menu); if (!host) continue;
+      let box = host.querySelector(':scope > .tem-box');
+      if (!box) { box = document.createElement('div'); box.className = 'tem-box'; const op = host.querySelector(':scope > .geo-op'); op ? host.insertBefore(box, op) : host.append(box); }
+      box.insertAdjacentHTML('beforeend', `<details class="geo-grp tem-grp"${g.open ? ' open' : ''}><summary>${esc(g.group)} <span class="geo-n"></span></summary>${g.items.map(l => l.chips ? chipBtns(l) :
+        `<label class="row"><input type="checkbox" data-tem="${l.id}"> ${esc(l.label)}${l.hint ? ` <small>${esc(l.hint)}</small>` : ''}</label>`).join('')}<p class="note tem-note" hidden></p></details>`);
+    }
+    document.addEventListener('change', e => {
+      const id = e.target.dataset?.tem; if (!id) return;
+      const l = ALL.find(x => x.id === id); set(l, e.target.checked, e.target);
+    });
+    document.addEventListener('click', e => {
+      const b = e.target.closest?.('.tem-chip'); if (!b) return;
+      e.stopPropagation();
+      const l = ALL.find(x => x.id === b.dataset.chip); l.active ||= new Set();
+      const k = b.dataset.k; l.active.has(k) ? l.active.delete(k) : l.active.add(k);
+      b.classList.toggle('on', l.active.has(k));
+      set(l, l.active.size > 0, b);
+    });
+    const lid = l => 'tem-' + l.id;
+    const keysOf = l => l.chips ? l.chips.map(c => c[0]) : null;
+    const filt = l => l.chips ? ['in', ['get', 'k'], ['literal', [...(l.active || [])]]] : null;
+    async function set(l, show, input) {
+      const grp = input?.closest('.tem-grp'); const note = grp?.querySelector('.tem-note');
+      if (show) {
+        on.add(l);
+        if (!map.getSource(lid(l))) {
+          if (note) { note.hidden = false; note.textContent = 'Kraunama…'; }
+          let fc; try { fc = await load(l.file); } catch { if (note) note.textContent = 'Nepavyko įkelti duomenų.'; return; }
+          if (note) note.hidden = true;
+          if (!on.has(l) || map.getSource(lid(l))) return;
+          if (l.chips) { const ks = keysOf(l); fc = { type: 'FeatureCollection', features: fc.features.filter(f => ks.includes(f.properties.k)) }; }
+          map.addSource(lid(l), { type: 'geojson', data: fc, generateId: true });
+          addLayers(l);
+        }
+        for (const id of layerIds(l)) if (map.getLayer(id)) { map.setLayoutProperty(id, 'visibility', 'visible'); if (l.chips && !id.endsWith('-h')) map.setFilter(id, filt(l)); }
+      } else {
+        on.delete(l);
+        for (const id of layerIds(l)) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'none');
+      }
+      if (grp) grp.querySelector('.geo-n').textContent = grp.querySelectorAll('input:checked, .tem-chip.on').length || '';
+      legend(l, show);
+    }
+    const layerIds = l => l.type === 'fill' ? [lid(l) + '-f', lid(l) + '-l'] : l.heat ? [lid(l) + '-h', lid(l) + '-c'] : [lid(l) + '-c'];
+    const before = () => map.getLayer(beforeLayer) ? beforeLayer : undefined;
+    function addLayers(l) {
+      const src = lid(l), f = filt(l);
+      const w = x => f ? { ...x, filter: f } : x;
+      if (l.type === 'fill') {
+        const color = l.steps ? ['step', ['get', 'v'], l.steps[0][1], ...l.steps.slice(1).flat()] : l.color;
+        map.addLayer(w({ id: src + '-f', type: 'fill', source: src, paint: { ...(l.noLine ? { 'fill-antialias': false } : {}), 'fill-color': color, 'fill-opacity': l.opacity ?? ['interpolate', ['linear'], ['zoom'], 7, 0.35, 13, 0.25] } }), before());
+        if (!l.noLine) map.addLayer(w({ id: src + '-l', type: 'line', source: src, paint: { 'line-color': l.steps ? 'rgba(120,60,20,0.25)' : color, 'line-width': ['interpolate', ['linear'], ['zoom'], 7, 0.6, 14, 1.8],
+          ...(l.pattern ? { 'line-dasharray': [3, 2] } : {}) }, ...(l.steps ? { minzoom: 10 } : {}) }), before());
+        return;
+      }
+      if (l.heat) {
+        map.addLayer({ id: src + '-h', type: 'heatmap', source: src, maxzoom: 12, paint: {
+          'heatmap-weight': ['+', 0.3, ['*', 0.4, ['coalesce', ['get', 'i'], 0]], ['*', 2, ['coalesce', ['get', 'f'], 0]]],
+          'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 6, 4, 11, 14], 'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 6, 0.6, 11, 1.5],
+          'heatmap-opacity': ['interpolate', ['linear'], ['zoom'], 10, 0.85, 12, 0],
+          'heatmap-color': ['interpolate', ['linear'], ['heatmap-density'], 0, 'rgba(0,0,0,0)', 0.15, '#ffffb2', 0.4, '#fecc5c', 0.65, '#fd8d3c', 0.85, '#f03b20', 1, '#bd0026'] } }, before());
+      }
+      const r = l.radius || 4;
+      const rad = l.heat ? ['interpolate', ['linear'], ['zoom'], 10, ['case', ['has', 'f'], 5, ['has', 'i'], 3.5, 2.5], 16, ['case', ['has', 'f'], 10, ['has', 'i'], 7, 5]]
+        : ['interpolate', ['linear'], ['zoom'], 6, r * 0.45, 10, r * 0.8, 15, r * 1.6];
+      map.addLayer(w({ id: src + '-c', type: 'circle', source: src, ...(l.heat ? { minzoom: 10 } : {}), paint: {
+        'circle-color': l.color, 'circle-radius': rad, 'circle-stroke-color': '#fff', 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 8, 0.3, 14, 1.2],
+        ...(l.heat ? { 'circle-opacity': ['interpolate', ['linear'], ['zoom'], 10, 0, 11, 1] } : {}) } }), before());
+    }
+    function legend(l, show) {
+      if (!window.LegendDock) return;
+      const key = 'tem:' + l.id;
+      if (!show) { LegendDock.remove(key); return; }
+      const cls = l.chips ? l.chips.filter(c => l.active?.has(c[0])).map(c => l.classes[c[0]]) : Object.values(l.classes);
+      const html = `<ul class="geo-sw">${cls.map(([t, c]) => `<li><i style="background:${c}${l.type === 'circle' ? ';border-radius:50%' : ''}"></i>${esc(t)}</li>`).join('')}</ul>`;
+      LegendDock.set(key, { title: l.chips ? l.chips.filter(c => l.active?.has(c[0])).map(c => c[1]).join(', ') : l.label, html, about: l.about });
+    }
+
+    // ---------- kortelės ----------
+    const row = (k, v) => v == null || v === '' ? '' : `<div class="kv"><span>${esc(k)}</span><b>${v}</b></div>`;
+    const ex = t => t ? `<p class="geo-ex">${esc(t)}</p>` : '';
+    const card = {
+      saug: p => `<h3>${esc(p.n)}</h3>${row('Rūšis', esc(SAUG[p.k]?.[0] || ''))}${row('Įsteigta', p.y)}${p.d ? `<p class="geo-ex"><b>Tikslas:</b> ${esc(p.d)}</p>` : ''}${p.t ? `<p class="hint">${esc(p.t)}</p>` : ''}`,
+      nat: p => `<h3>${esc(p.n)}</h3>${row('Rūšis', esc(NAT[p.k]?.[0] || ''))}${row('Kodas', esc(p.c || ''))}${p.d ? `<p class="geo-ex"><b>${p.k === 'p' ? 'Saugomi paukščiai' : 'Saugoma'}:</b> ${esc(p.d)}</p>` : ''}
+        ${p.c ? `<p class="hint"><a href="https://natura2000.eea.europa.eu/Natura2000/SDF.aspx?site=${encodeURIComponent(p.c)}" target="_blank" rel="noopener">Teritorijos aprašas (EEA) ↗</a></p>` : ''}`,
+      gpo: p => `<h3>${esc(p.n)}</h3>${row('Rūšis', esc(GPO[p.k]?.[0] || ''))}${row('Saugo', p.s === 'v' ? 'valstybė' : 'savivaldybė')}${row('Paskelbta', p.y)}${p.d ? ex(p.d) : ''}`,
+      unesco: p => `<h3>${esc(p.n)}</h3>${ex(p.d)}`,
+      bath: p => `<h3>${esc(p.n)} – maudykla</h3><p class="hint">Vandens kokybė tikrinama maudymosi sezonu (birželio–rugpjūčio mėn.).</p>`,
+      acc: p => `<h3>${esc(EV[p.k]?.[0] || 'Eismo įvykis')}</h3>${row('Laikas', esc(p.t || ''))}${row('Žuvo', p.f)}${row('Sužeista', p.i)}${!p.f && !p.i ? '<p class="hint">Be žuvusių ir sužeistų.</p>' : ''}`,
+      pop: p => `<h3>${fmtN(p.v)} gyv.</h3><p class="hint">Gyventojų šiame 1 × 1 km kvadrate (2021 m. surašymas).</p>`
+    };
+    const istCard = p => `<h3>${esc(p.n || IST[p.k]?.[0] || '')}</h3>${row('Rūšis', esc(IST[p.k]?.[0] || ''))}`;
+    const pvCard = p => `<h3>${esc(p.n)}</h3>${row('Grupė', esc(PAV[p.k]?.[0] || ''))}${row('Unikalus kodas', esc(p.c || ''))}
+      ${p.c ? `<p class="hint"><a href="https://kvr.kpd.lt/heritage/Pages/KVRDetail.aspx?lang=lt&MC=${encodeURIComponent(p.c)}" target="_blank" rel="noopener">Kultūros vertybių registre ↗</a></p>` : ''}`;
+    const SRC = { saug: 'VSTT saugomų teritorijų kadastras', nat: 'VSTT, Natura 2000', gpo: 'VSTT saugomų teritorijų kadastras', unesco: 'VSTT saugomų teritorijų kadastras',
+      flood: 'Aplinkos apsaugos agentūra', bath: 'Higienos institutas', acc: 'Policijos departamentas (EIIS)', pop: 'Valstybės duomenų agentūra' };
+    const title = l => l.file === 'paveldas' ? 'Kultūros paveldas' : DEFS.find(g => g.items.includes(l)).group;
+    const visibleIds = () => [...on].flatMap(l => layerIds(l).filter(id => !id.endsWith('-h') && map.getLayer(id)));
+    function hits(pt) {
+      const ids = visibleIds(); if (!ids.length) return [];
+      const box = [[pt.x - 4, pt.y - 4], [pt.x + 4, pt.y + 4]];
+      return map.queryRenderedFeatures(box, { layers: ids });
+    }
+    function click(e) {
+      const hs = hits(e.point); if (!hs.length) return false;
+      const seen = new Set(), byL = new Map();
+      for (const h of hs) {
+        const l = ALL.find(x => h.layer.id.startsWith(lid(x) + '-') && h.layer.id.length - lid(x).length === 2);
+        if (!l) continue;
+        const key = l.id + ':' + h.id; if (seen.has(key)) continue; seen.add(key);
+        (byL.get(l) || byL.set(l, []).get(l)).push(h.properties);
+      }
+      for (const [l, ps] of byL) {
+        let body;
+        if (l.id === 'flood') {
+          const r = Math.min(...ps.map(p => p.r)), coast = ps.some(p => p.c);
+          body = `<h3>${esc(FLOOD[r][0])}</h3><p class="hint">${coast ? 'Jūros ar marių' : 'Upių'} potvynio grėsmės zona. ${r === 10 ? 'Tai dažniausiai užliejama vieta.' : r === 100 ? 'Kasmet tikimybė apie 1 %.' : 'Užlieja tik retas, ekstremalus potvynis.'}</p>`;
+        } else {
+          const f = l.file === 'istaigos' ? istCard : l.file === 'paveldas' ? pvCard : card[l.id];
+          const list = ps.slice(0, 5).map(f);
+          body = list.join('<hr class="geo-hr">') + (ps.length > 5 ? `<p class="hint">Ir dar ${ps.length - 5} šalia – priartink.</p>` : '');
+        }
+        const src = l.file === 'istaigos' ? 'ŠMIR, Higienos institutas, PAGD, Vidaus reikalų ministerija' : l.file === 'paveldas' ? 'Kultūros paveldo departamentas (KVR)' : SRC[l.id];
+        showCard(`<p class="eyebrow">${esc(title(l))}</p>${body}<p class="src">Šaltinis: ${esc(src)}, per INSPIRE geoportalą.</p>`);
+      }
+      return byL.size > 0;
+    }
+    function hover(e, tip) {
+      const h = hits(e.point)[0]; if (!h) return false;
+      const p = h.properties, l = ALL.find(x => h.layer.id.startsWith(lid(x) + '-'));
+      const t = l?.id === 'pop' ? `${fmtN(p.v)} gyv./km²` : l?.id === 'flood' ? FLOOD[p.r]?.[0] : l?.id === 'acc' ? `${EV[p.k]?.[0] || ''} · ${p.t || ''}` : p.n || l?.classes?.[p.k]?.[0];
+      if (!t) return false;
+      tip.textContent = t; tip.style.transform = `translate(${e.point.x + 14}px, ${e.point.y + 14}px)`; tip.hidden = false;
+      map.getCanvas().style.cursor = 'pointer';
+      return true;
+    }
+    // įjungti / išjungti iš kito meniu (pvz. Statistika → „Tankis detaliau“)
+    function toggle(id, show) { const l = ALL.find(x => x.id === id); if (l && show !== on.has(l)) set(l, show); }
+    return { click, hover, toggle, active: () => on.size > 0 };
+  };
+})();

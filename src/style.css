@@ -609,3 +609,40 @@ body.hist-on #legendDock{display:none}
   #histPanel h3{font-size:14.5px;margin-bottom:4px}
   #histPanel #histDesc{font-size:12.5px}
 }
+/* teminiai sluoksniai ir paslaugos */
+.tem-box{margin-top:8px}
+.tem-grp .note{margin:4px 0 0}
+details.serv{border-top:1px solid var(--line);padding:6px 0}
+details.serv summary{cursor:pointer;font-weight:600}
+details.serv ol{margin:6px 0 2px 18px;padding:0;font-size:13px;line-height:1.45}
+details.serv li{margin:3px 0}
+.tem-chips{display:flex;flex-wrap:wrap;gap:6px;padding:6px 0}
+.tem-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:transparent;color:inherit;font:inherit;font-size:12.5px;cursor:pointer;line-height:1.2}
+.tem-chip i{width:9px;height:9px;border-radius:50%;flex:none;opacity:.55}
+.tem-chip.on{background:rgba(255,255,255,.1);border-color:currentColor}
+.tem-chip.on i{opacity:1;box-shadow:0 0 0 2px rgba(255,255,255,.25)}
+.geo-overlay img{transform-origin:0 0}
+
+.hist-label.vas{font:italic 600 11.5px var(--font);color:#8a4f06;text-shadow:0 0 3px #fff,0 0 3px #fff}
+
+/* istorinis režimas: įskaitomi užrašai ant palydovo, tamsūs iššokantys langeliai */
+.hist-label{text-shadow:0 0 2px #fff,0 0 3px #fff,0 0 5px #fff,0 0 8px rgba(255,255,255,.9)}
+.hist-label.vas{color:#5c3300;text-shadow:0 0 2px #fff,0 0 3px #fff,0 0 5px #fff,0 0 8px rgba(255,255,255,.9)}
+.hist-label.unit{color:#3a2600}
+.hist-pop .maplibregl-popup-content{background:#24211e;color:#f1ece4;border-radius:10px;padding:12px 14px 10px;box-shadow:0 6px 24px rgba(0,0,0,.45)}
+.hist-pop .maplibregl-popup-content h4{margin:2px 0 6px;font-size:15px;color:#fff}
+.hist-pop .maplibregl-popup-content p{margin:0 0 6px;font-size:13px;line-height:1.45;color:#e4ddd2}
+.hist-pop .maplibregl-popup-content .eyebrow{color:#c9b27a;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+.hist-pop .hp-wiki a{color:#f2c94c;font-weight:600}
+.hist-pop .maplibregl-popup-close-button{color:#cfc6b8;font-size:18px;padding:2px 7px}
+.hist-pop.maplibregl-popup-anchor-bottom .maplibregl-popup-tip,.hist-pop.maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip,.hist-pop.maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip{border-top-color:#24211e}
+.hist-pop.maplibregl-popup-anchor-top .maplibregl-popup-tip,.hist-pop.maplibregl-popup-anchor-top-left .maplibregl-popup-tip,.hist-pop.maplibregl-popup-anchor-top-right .maplibregl-popup-tip{border-bottom-color:#24211e}
+.hist-pop.maplibregl-popup-anchor-left .maplibregl-popup-tip{border-right-color:#24211e}
+.hist-pop.maplibregl-popup-anchor-right .maplibregl-popup-tip{border-left-color:#24211e}
+
+.hist-label.part{font:600 12px var(--font);text-shadow:0 0 2px #fff,0 0 3px #fff,0 0 5px #fff,0 0 8px rgba(255,255,255,.9)}
+.hist-label.part.ru{color:#8e0000}.hist-label.part.pr{color:#263238}.hist-label.part.au{color:#7a5300}
+.hist-label.up{font:italic 700 12px var(--font);color:#1b5e20;text-shadow:0 0 2px #fff,0 0 3px #fff,0 0 5px #fff,0 0 8px rgba(255,255,255,.9)}
+.hist-jump{display:flex;justify-content:space-between;gap:8px;margin:6px 0 2px}
+.hist-jump button{border:1px solid var(--line);background:rgba(255,255,255,.06);color:inherit;font:inherit;font-size:12.5px;padding:5px 10px;border-radius:999px;cursor:pointer}
+.hist-jump button.next{background:#f2b705;color:#2a1f00;border-color:#f2b705;font-weight:600;margin-left:auto}

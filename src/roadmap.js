@@ -2,14 +2,14 @@
 // menu – esamo meniu mygtuko tekstas; naujiems skyriams (dar nėra meniu) – null.
 window.ROADMAP = [
   { name: 'Reljefas ir 3D', menu: 'Reljefas', items: [
-    ['Tikslus LiDAR reljefas (0,5 m)', 'pradedant bandymu Kaune'], ['Horizontalės', 'kas 0,25–1 m'],
+    ['Tikslus LiDAR reljefas (0,5 m)', 'pradedant bandymu Kaune'], ['Tikslios horizontalės iš LiDAR', 'kas 0,25–1 m'],
     ['Pastatai su tikra stogo forma (LOD2)', 'iš lazerinio skenavimo'], ['Medžiai', 'aukštis ir laja'], ['Saulės potencialas ant stogų', '']] },
   { name: 'Ribos ir sklypai', menu: 'Ribos', items: [
     ['Paieška pagal adresą', ''], ['Kadastro vietovės', ''], ['Žemės ir NT verčių zonos', 'Registrų centro masinis vertinimas'],
     ['NT sandorių kainų tendencijos', 'pagal vietoves']] },
   { name: 'Gamta ir aplinka', menu: 'Gamta', items: [
-    ['Saugomos teritorijos ir Natura 2000', ''], ['Upės, ežerai ir jų apsaugos zonos', ''], ['Potvynių grėsmė', ''],
-    ['Miškų kirtimai', 'VMT leidimai'], ['Oro kokybė realiu laiku', 'AAA stotys'], ['Triukšmo žemėlapiai', ''], ['Maudyklų vandens kokybė', ''],
+    ['Upės, ežerai ir jų apsaugos zonos', ''],
+    ['Miškų kirtimai', 'VMT leidimai'], ['Oro kokybė realiu laiku', 'AAA stotys'], ['Triukšmo žemėlapiai', ''], ['Maudyklų vandens tyrimų rezultatai', ''],
     ['Klimatas', 'temperatūra, krituliai, sniegas, saulė'], ['Pažintiniai takai, kempingai, medžioklės plotai', '']] },
   { name: 'Tinklai ir transportas', menu: 'Tinklai', items: [
     ['Keliai su kategorijomis ir apsaugos zonomis', ''], ['Viešasis transportas', 'maršrutai ir stotelės'], ['Geležinkeliai ir Rail Baltica', ''],
@@ -17,9 +17,9 @@ window.ROADMAP = [
   { name: 'Planai ir statyba', menu: 'Planai', items: [
     ['Rengiami planai ir jų viešinimas', '„Kas planuojama šalia“'], ['3D leistini aukščiai', ''], ['Apribojimai', 'paveldas, specialiosios sąlygos (SŽNS)'],
     ['Statybos leidimai šalia', 'Infostatyba'], ['Raudonosios linijos', 'kur pasiekiama']] },
-  { name: 'Gyvenimas', menu: 'Gyvenimas', soon: true, items: [
-    ['Mokyklos ir darželiai', 'su brandos egzaminų rezultatais'], ['Sveikata', 'poliklinikos, ligoninės, vaistinės'],
-    ['Civilinė sauga', 'priedangos ir sirenos'], ['Eismo įvykiai ir pavojingos vietos', ''], ['Vidutinio greičio matavimo ruožai', ''],
+  { name: 'Gyvenimas', menu: 'Gyvenimas', items: [
+    ['Brandos egzaminų rezultatai mokyklose', ''], ['Vaistinės ir šeimos gydytojai', ''],
+    ['Pavojingiausi kelių ruožai ir ankstesnių metų eismo įvykiai', ''], ['Vidutinio greičio matavimo ruožai', ''],
     ['Nusikalstamumas', 'pagal seniūnijas'], ['„Ar gera čia gyventi“ indeksas', 'mokyklos, transportas, triukšmas, oras, paslaugos']] },
   { name: 'Statistika ir ekonomika', menu: 'Statistika', items: [
     ['Įmonės pagal adresą', 'Registrų centras'], ['Atlyginimai įmonėse', 'Sodros atviri duomenys'], ['ES investicijų projektai', ''],
@@ -29,17 +29,17 @@ window.ROADMAP = [
     ['2014–2015 m. ir senesni rinkimai', ''], ['Apygardų ribų pokyčiai', '']] },
   { name: 'Istorija ir kultūra', menu: 'Istorija', items: [
     ['Tikslesnės istorinės sienos', ''], ['Etnografiniai regionai', 'Aukštaitija, Žemaitija, Dzūkija, Suvalkija, Mažoji Lietuva'],
-    ['Tarmės ir patarmės', ''], ['Etninė sudėtis', '2021 m. ir istoriniai surašymai'], ['Piliakalniai, dvarai, bažnyčios, muziejai, UNESCO', ''],
-    ['Partizanai, tremtis, Holokausto vietos', ''], ['Išnykę kaimai', ''], ['Seni žemėlapiai sluoksniu', '1930-ųjų ir sovietiniai'],
+    ['Tarmės ir patarmės', ''], ['Etninė sudėtis', '2021 m. ir istoriniai surašymai'], ['Muziejai', ''],
+    ['Partizanų apygardos, tremties keliai', ''], ['Išnykę kaimai', ''], ['Seni žemėlapiai sluoksniu', '1930-ųjų ir sovietiniai'],
     ['Istorinės savivaldybių ribos', '1990–2000 m.']] },
-  { name: 'Valstybės paslaugos', menu: 'Paslaugos', soon: true, items: [
-    ['Paslaugos pagal gyvenimo situacijas', '„Perku sklypą“, „Statau namą“, „Kuriu įmonę“…'], ['Įstaigos žemėlapyje', 'Sodra, VMI, Regitra, seniūnijos ir kt.'],
+  { name: 'Valstybės paslaugos', menu: 'Paslaugos', items: [
+    ['Daugiau gyvenimo situacijų', 'su žingsniais ir terminais'], ['Įstaigos žemėlapyje', 'Sodra, VMI, Regitra, seniūnijos ir kt.'],
     ['„Ką daryti su šiuo sklypu“', 'nuorodos į reikiamas paslaugas']] },
   { name: 'Braižymas ir eksportas', menu: null, items: [
     ['Aplankai brėžiniams', ''], ['Sujungimas su Google Disku', ''], ['GLB ir LandXML eksportas', ''], ['Savo 3D modelio įkėlimas', 'IFC, GLB'],
     ['„Sklypo paketas“ profesionalams', 'reglamentai, tikslus reljefas, ataskaita']] },
   { name: 'Svetainė', menu: 'Apie', items: [
-    ['Apie, šaltiniai ir atsakomybė', ''], ['Pranešti apie klaidą', ''], ['Kas naujo', ''], ['Anglų kalba', ''], ['Patogesnė telefono versija', '']] }];
+    ['Anglų kalba', ''], ['Patogesnė telefono versija', '']] }];
 
 (() => {
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

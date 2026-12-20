@@ -162,7 +162,7 @@
   window.GeoLayers = function ({ map, root, esc, showCard, pointRows }) {
     const on = new Set(); let opacity = +(localStorage.getItem('ltz-geo-opacity') || 0.75);
     const local = {}; // id → Promise({fields, values, features})
-    root.innerHTML = `<h2>Žemė ir gelmės</h2>
+    root.innerHTML = `<h2>Gamta, žemė ir gelmės</h2>
       ${GROUPS.map(g => `<details class="geo-grp"><summary>${g.title} <span class="geo-n"></span></summary>` + g.layers.map(l => `
         <label class="row"><input type="checkbox" data-geo="${l.id}"> ${l.label}${l.hint || l.minzoom ? ` <small>${[l.hint, l.minzoom ? `matoma priartinus (nuo ${l.minzoom} mastelio)` : ''].filter(Boolean).join(' · ')}</small>` : ''}</label>`).join('') + '</details>').join('')}
       <div class="geo-op"><label for="geoOp">Ryškumas</label><input type="range" id="geoOp" min="0.2" max="1" step="0.05" value="${opacity}"><output>${Math.round(opacity * 100)} %</output></div>
@@ -174,30 +174,21 @@
     const box = document.createElement('div'); box.className = 'geo-overlay';
     map.getCanvasContainer().insertBefore(box, map.getCanvas().nextSibling);
     const imgs = new Map(); // id → {el, bbox}
-    function place(o) {
-      if (!o.bbox) return;
-      const [x0, y0, x1, y1] = o.bbox;
-      const a = map.project(unmerc(x0, y1)), b = map.project(unmerc(x1, y0));
-      Object.assign(o.el.style, { left: a.x + 'px', top: a.y + 'px', width: (b.x - a.x) + 'px', height: (b.y - a.y) + 'px' });
-    }
-    const flat = () => Math.abs(map.getPitch()) < 0.5 && Math.abs(map.getBearing()) < 0.5;
+    const place = o => OverlayWarp.place(map, o.el, o.bbox, o.css);
     const note = (txt, err) => { const n = $('#geoNote'); n.hidden = !txt; n.textContent = txt || ''; n.dataset.err = err ? 1 : ''; };
     let reqT;
     function refresh() {
       clearTimeout(reqT);
       reqT = setTimeout(() => {
         if (!on.size) return;
-        if (!flat()) { box.hidden = true; note('Žemės sluoksniai rodomi tik žiūrint tiesiai iš viršaus (be pakreipimo ir pasukimo).'); return; }
         box.hidden = false; if (!$('#geoNote').dataset.err) note('');
-        const c = map.getCanvas(), w = c.clientWidth, h = c.clientHeight, k = Math.min(2, window.devicePixelRatio || 1);
-        const b = map.getBounds(), [x0, y0] = merc(b.getWest(), b.getSouth()), [x1, y1] = merc(b.getEast(), b.getNorth());
-        const bbox = [x0, y0, x1, y1];
+        const v = OverlayWarp.view(map), { bbox, W, H } = v;
         for (const l of on) {
           const o = imgs.get(l.id);
           if (l.minzoom && map.getZoom() < l.minzoom) { o.el.hidden = true; continue; }
-          const url = l.arc ? `${l.arc}/export?bbox=${bbox.join(',')}&bboxSR=3857&imageSR=3857&size=${Math.round(w * k)},${Math.round(h * k)}&dpi=${Math.round(96 * k)}&format=png32&transparent=true&layers=show:${l.show}&f=image` : `${BASE}${l.ws}/wms?service=WMS&version=1.1.1&request=GetMap&layers=${l.name}&styles=&format=image/png&transparent=true&srs=EPSG:3857&bbox=${bbox.join(',')}&width=${Math.round(w * k)}&height=${Math.round(h * k)}` + (STYLES[l.name] && !l.arc ? '&SLD_BODY=' + qenc(sld(l.name)) : '');
+          const url = l.arc ? `${l.arc}/export?bbox=${bbox.join(',')}&bboxSR=3857&imageSR=3857&size=${W},${H}&dpi=${v.dpi}&format=png32&transparent=true&layers=show:${l.show}&f=image` : `${BASE}${l.ws}/wms?service=WMS&version=1.1.1&request=GetMap&layers=${l.name}&styles=&format=image/png&transparent=true&srs=EPSG:3857&bbox=${bbox.join(',')}&width=${W}&height=${H}` + (STYLES[l.name] && !l.arc ? '&SLD_BODY=' + qenc(sld(l.name)) : '');
           const im = new Image();
-          im.onload = () => { if (!on.has(l)) return; o.el.src = im.src; o.bbox = bbox; o.el.hidden = false; place(o); };
+          im.onload = () => { if (!on.has(l)) return; o.el.src = im.src; o.bbox = bbox; o.css = v.css; o.el.hidden = false; place(o); };
           im.onerror = () => note(`„${l.label}“: geoportalas vaizdo negrąžino – gali būti laikinai neprieinamas.`, true);
           im.src = url;
         }
