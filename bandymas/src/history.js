@@ -37,6 +37,7 @@ window.History = (map) => {
     { y: 1377, k: 'g1377', t: 'Jogaila – didysis kunigaikštis', d: 'Mirus Algirdui, valdžią paveldėjo Jogaila. 1381–1382 m. – kova su Kęstučiu, Kęstutis nužudytas Krėvos pilyje.' },
     { y: 1440, k: 'g1430', t: 'Kazimieras Jogailaitis', d: 'LDK didysis kunigaikštis (nuo 1440), nuo 1447 m. ir Lenkijos karalius. Valdė daugiau kaip 50 metų.' },
     { y: 1506, k: 'g1503', t: 'Žygimantas Senasis', d: 'LDK didysis kunigaikštis ir Lenkijos karalius. Renesanso epocha, karai su Maskva.' },
+    { y: 1561, k: 'g1561', t: 'Livonija ir Kuršas – LDK globoje', d: 'Livonijos ordinas, spaudžiamas Maskvos, pasidavė Žygimantui Augustui (Vilniaus sutartis, 1561 m.): Pardaugavio Livonija tapo LDK valda, Kuršo ir Žiemgalos kunigaikštystė – LDK vasalu. Šiaurės Estija atiteko Švedijai.' },
     { y: 1548, k: 'g1522', t: 'Žygimantas Augustas', d: 'Paskutinis Jogailaitis. Valakų reforma (1557). Jo laikais sudaryta Liublino unija.' },
     { y: 1576, k: 'g1569', t: 'Steponas Batoras', d: 'Išrinktas ATR valdovu. Laimėjo karą su Maskva dėl Livonijos; 1579 m. suteikė teises Vilniaus universitetui.' },
     { y: 1587, k: 'g1569', t: 'Vazų dinastija', d: 'Valdovu išrinktas Zigmantas Vaza (1587–1632). Karai su Švedija ir Maskva.' },
@@ -153,8 +154,8 @@ window.History = (map) => {
     map.addLayer({ id: 'hist-nb-case', type: 'line', source: 'hist-nb', filter: ['has', 'edge'], paint: { 'line-color': '#ffffff', 'line-width': 3.5, 'line-opacity': 0.6 } });
     map.addLayer({ id: 'hist-nb-line', type: 'line', source: 'hist-nb', filter: ['has', 'edge'], paint: { 'line-color': '#3d4252', 'line-width': 1.4 } });
     map.addLayer({ id: 'hist-case', type: 'line', source: 'hist', paint: { 'line-color': '#ffffff', 'line-width': 5, 'line-opacity': 0.55 } });
-    map.addLayer({ id: 'hist-fill', type: 'fill', source: 'hist', paint: { 'fill-color': ['case', ['==', ['get', 'lt'], 2], '#b5524f', '#f2b705'], 'fill-opacity': ['case', ['==', ['get', 'lt'], 2], 0.18, 0.3] } });
-    map.addLayer({ id: 'hist-line', type: 'line', source: 'hist', paint: { 'line-color': ['case', ['==', ['get', 'lt'], 2], '#8e3431', '#b8860b'], 'line-width': ['case', ['==', ['get', 'lt'], 2], 2, 2.6] } });
+    map.addLayer({ id: 'hist-fill', type: 'fill', source: 'hist', paint: { 'fill-color': ['match', ['get', 'lt'], 2, '#b5524f', 3, '#d98c1f', '#f2b705'], 'fill-opacity': ['match', ['get', 'lt'], 2, 0.18, 3, 0.14, 0.3] } });
+    map.addLayer({ id: 'hist-line', type: 'line', source: 'hist', paint: { 'line-color': ['match', ['get', 'lt'], 2, '#8e3431', 3, '#a8650c', '#b8860b'], 'line-width': ['match', ['get', 'lt'], 2, 2, 3, 1.6, 2.6], 'line-dasharray': ['match', ['get', 'lt'], 3, ['literal', [4, 2]], ['literal', [1, 0]]] } });
     map.addSource('hist-units', { type: 'geojson', data: fc });
     map.addLayer({ id: 'hist-units-case', type: 'line', source: 'hist-units', paint: { 'line-color': '#fffbe8', 'line-width': 4, 'line-opacity': 0.75 } });
     map.addLayer({ id: 'hist-units-line', type: 'line', source: 'hist-units', paint: { 'line-color': '#6b3f00', 'line-width': 1.8, 'line-dasharray': [3, 2] } });
@@ -187,7 +188,9 @@ window.History = (map) => {
     for (const l of ['seniunijos', 'savivaldybes', 'apskritys']) for (const s of ['-line', '-fill']) if (past && map.getLayer(l + s)) map.setLayoutProperty(l + s, 'visibility', 'none');
     if (!past) window.syncAdminVisibility?.();
     if (map.getLayer('valstybe-line')) {
-      map.setLayoutProperty('valstybe-line', 'visibility', past || $('#lyr-valstybe').checked ? 'visible' : 'none');
+      // iki 1918 m. dabartinė siena nerodoma – kad nebūtų painiojama su to meto sienomis
+      const early = past && e.y < 1918;
+      map.setLayoutProperty('valstybe-line', 'visibility', early ? 'none' : past || $('#lyr-valstybe').checked ? 'visible' : 'none');
       map.setPaintProperty('valstybe-line', 'line-dasharray', past ? [2, 3] : [1, 0]);
       map.setPaintProperty('valstybe-line', 'line-opacity', past ? 0.55 : 0.95);
       map.setPaintProperty('valstybe-line', 'line-width', past ? 1.2 : ['interpolate', ['linear'], ['zoom'], 6, 2.6, 12, 5]);
@@ -198,7 +201,7 @@ window.History = (map) => {
       if (f.properties.edge || (!f.properties.lt && (!showNb() || turf.area(f) < 4e10))) continue;
       const n = f.properties.n === 'LDK' ? (e.y < 1251 ? 'Lietuva' : e.y < 1263 ? 'Lietuvos karalystė' : e.y >= 1569 ? 'LDK (Abiejų Tautų Respublikoje)' : 'Lietuvos Didžioji Kunigaikštystė') : f.properties.n === 'Lenkijos Karalystė' ? (e.y < 1320 ? 'Lenkijos kunigaikštystės (susiskaldžiusi Lenkija)' : e.y >= 1569 ? 'Lenkijos Karūna (ATR)' : 'Lenkijos Karalystė') : f.properties.n === 'Poland-Lithuania' && e.y >= 1569 ? 'Abiejų Tautų Respublika' : f.properties.n === 'Poland-Lithuania' && e.y >= 1385 ? 'Lietuva ir Lenkija (unija)' : (NAMES[f.properties.n] || f.properties.n);
       const c = turf.pointOnFeature(f).geometry.coordinates;
-      addMarker(esc(n), c, 'hist-label' + (f.properties.lt === 1 ? ' lt' : f.properties.lt === 2 ? ' pl' : ''));
+      addMarker(esc(n), c, 'hist-label' + (f.properties.lt === 1 ? ' lt' : f.properties.lt === 2 ? ' pl' : f.properties.lt === 3 ? ' vas' : ''));
     }
     for (const f of occ) addMarker(esc(f.properties.n), turf.pointOnFeature(f).geometry.coordinates, 'hist-label occ');
     // vidiniai vienetai

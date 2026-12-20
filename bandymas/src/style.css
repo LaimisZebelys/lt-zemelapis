@@ -622,3 +622,5 @@ details.serv li{margin:3px 0}
 .tem-chip.on{background:rgba(255,255,255,.1);border-color:currentColor}
 .tem-chip.on i{opacity:1;box-shadow:0 0 0 2px rgba(255,255,255,.25)}
 .geo-overlay img{transform-origin:0 0}
+
+.hist-label.vas{font:italic 600 11.5px var(--font);color:#8a4f06;text-shadow:0 0 3px #fff,0 0 3px #fff}

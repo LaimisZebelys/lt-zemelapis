@@ -160,8 +160,52 @@ lida, disna, vileyka = U00['lidzki'], U00['dziśnieński'], U00['wilejski']
 aug16 = K16['Suwałki']  # Augustavo vaivadija (centras Suvalkai)
 d['_gub1795'] = [gfeat(U(kov, vil).difference(U(disna, vileyka, lida)), 'Lietuvos (nuo 1801 m. Vilniaus) gubernija'),
                  gfeat(U(gro, lida), 'Gardino gubernija'), gfeat(U(mi, disna, vileyka), 'Minsko gubernija'),
-                 gfeat(aug16, 'Užnemunė (iki 1807 Prūsija, vėliau Varšuvos kunigaikštystė, nuo 1815 Lenkijos Karalystė)'),
+                 gfeat(aug16, 'Užnemunė'),
                  gfeat(courland.difference(kov), 'Kuršo gubernija')] + prus('_gub1795')
+
+
+# ---------- Mindaugo laikų Lietuva (XIII a.) – iš XIX a. apskričių, o ne iš dabartinių ribų ----------
+# Lietuvos žemės (Aukštaitija, Deltuva, Nalšia, Upytė), Žemaitija ir Juodoji Rusia; be Sūduvos (Užnemunės), Žiemgalos ir Klaipėdos krašto.
+M13 = {'Žemaitija': ['rossienski', 'telszewski', 'szawelski'],
+       'Lietuvos žemė (Aukštaitija)': ['kowienski', 'wiłkomierski', 'poniewski', 'nowoaleksandrowski', 'wileński', 'trocki', 'święciański', 'oszmiański', 'lidzki'],
+       'Juodoji Rusia': ['grodzieński', 'nowogródzki', 'słonimski', 'wołkowyski']}
+lt13 = clean(nomemel(U(*[U00[u] for us in M13.values() for u in us])), 0.005, 0.005)
+old = d['g1263']
+d['g1263'] = [F(lt13, n='LDK', lt=1, src='af')] + [F(clean(fix(shape(f['geometry'])).difference(lt13)), **f['properties']) for f in old if f['properties'].get('lt') == 2] + [f for f in old if f['properties'].get('lt') == 0]
+d['u_g1263'] = [F(clean(nomemel(U(*[U00[u] for u in us])), 0.005, 0.005), n=n) for n, us in M13.items()]
+
+# ---------- 1918–1920 m.: šiaurinė siena dar ne dabartinė (1921 m. arbitražas su Latvija), Palanga – Latvijos ----------
+from shapely.geometry import box
+NORTH = box(20.5, 55.75, 26.0, 57.0)
+for k in ('1918', '1920'):
+    for f in d[k]:
+        if f['properties'].get('lt') == 1:
+            g = fix(shape(f['geometry']))
+            g = U(g.difference(NORTH), kov.intersection(NORTH))
+            g = clean(nomemel(g), 0.003, 0.003)
+            f['geometry'] = F(g)['geometry']
+            f['properties']['note'] = (f['properties'].get('note', '') + ' Šiaurinė siena – kaip Kauno ir Kuršo gubernijų (iki 1921 m. arbitražo su Latvija), Palanga dar Latvijos.').strip()
+
+# ---------- LDK ir Lenkijos valdovui pavaldžios kunigaikštystės Latvijoje ir Estijos pietuose ----------
+cour19 = P19['Księstwo Kurlandii i Semigalii']
+liv19 = U(V19['wendeńskie'], V19['parnawskie'], V19['doprackie'])
+prus19 = P19['Prusy Książęce']
+COUR = 'Kuršo ir Žiemgalos kunigaikštystė (vasalas)'
+VAS = {
+    'g1522': [(prus19, 'Prūsijos kunigaikštystė (Lenkijos lenas nuo 1525 m.)')],
+    'g1561': [(cour19, 'Kuršo ir Žiemgalos kunigaikštystė (LDK vasalas)'), (liv19, 'Livonijos kunigaikštystė (LDK valda)'), (prus19, 'Prūsijos kunigaikštystė (Lenkijos lenas)')],
+    'g1569': [(cour19, COUR), (liv19, 'Livonijos kunigaikštystė (bendra LDK ir Lenkijos valda)'), (prus19, 'Prūsijos kunigaikštystė (Lenkijos lenas)')],
+    'g1618': [(cour19, COUR), (V72['inflanckie'], 'Inflantai – Livonijos dalis (bendra valda, po 1629 m.)'), (prus19, 'Prūsijos kunigaikštystė (Lenkijos lenas iki 1657 m.)')],
+    'g1667': [(V72['Księstwo Kurlandzkie'], COUR), (V72['ziemia piltyńska'], 'Piltenės kraštas (ATR)'), (V72['inflanckie'], 'Inflantų vaivadija (bendra LDK ir Lenkijos valda)')],
+    'g1772': [(V72['Księstwo Kurlandzkie'], COUR), (V72['ziemia piltyńska'], 'Piltenės kraštas (ATR)')],
+    'g1793': [(V72['Księstwo Kurlandzkie'], COUR), (V72['ziemia piltyńska'], 'Piltenės kraštas (ATR)')],
+}
+import copy
+d['g1561'] = copy.deepcopy(d['g1522']); d['u_g1561'] = copy.deepcopy(d['u_g1522'])
+for k, vs in VAS.items():
+    taken = U(*[fix(shape(f['geometry'])) for f in d[k] if f['properties'].get('lt') in (1, 2)])
+    d[k] = [f for f in d[k] if f['properties'].get('lt') != 3]
+    d[k] += [F(clean(nomemel(g).difference(taken), 0.005, 0.01), n=n, lt=3) for g, n in vs]
 
 json.dump(d, open(PATH, 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':'))
 for k in list(STATES) + ['_gub1795', '_gub1843', '_gub1867']:
