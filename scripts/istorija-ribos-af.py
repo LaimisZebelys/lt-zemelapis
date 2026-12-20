@@ -15,6 +15,7 @@ import json, sys
 from shapely.geometry import shape, mapping
 from shapely.ops import unary_union
 import shapely
+from shapely.geometry import box
 
 SRC, PATH = sys.argv[1], sys.argv[2]
 d = json.load(open(PATH, encoding='utf8'))
@@ -68,7 +69,7 @@ STATES = {
     'g1618': (U(gdl19, V19['smoleńskie']), U(*[V19[k] for k in CROWN19])),
     'g1667': (gdl72, crown72),
     'g1772': (gdl72.intersection(rus1772_keep), crown72.difference(U(austria, prussia00))),
-    'g1793': (gdl72.intersection(lt1793), crown72.intersection(U(congress, G00['gubernia grodzieńska'], U00['włodzimierski'], U00['łucki'], U00['kowelski'])).difference(U(austria, prussia00))),
+    'g1793': (gdl72.intersection(rus1772_keep).difference(U(G00['gubernia mińska'], G00['gubernia wołyńska'], U00['dziśnieński'], U00['wilejski'])), crown72.intersection(U(congress, G00['gubernia grodzieńska'], U00['włodzimierski'], U00['łucki'], U00['kowelski'])).difference(U(austria, prussia00))),
 }
 # XIV–XV a.: LDK sudaroma iš tų pačių (vėlesnių) istorinių žemių ribų; už 1619 m. žemėlapio ribų (Aukštutinės Okos
 # kunigaikštystės, pietų stepės) paliekamas ankstesnis apytikslis plotas
@@ -98,6 +99,10 @@ def clean(g, w=0.015, minarea=0.03):
     g = fix(g).buffer(-w).buffer(w)
     parts = [q for q in getattr(g, 'geoms', [g]) if q.geom_type == 'Polygon' and q.area >= minarea]
     return fix(unary_union(parts)) if parts else g
+def adjoin(pol, gdl, gdl_s, w=0.03):
+    # kur Lenkija liečiasi su LDK, užpildomas tarpas iki supaprastintos LDK ribos
+    touch = pol.buffer(w).intersection(gdl.buffer(w))
+    return fix(U(pol, touch).difference(gdl_s))
 def F(g, **p):
     g = shapely.set_precision(fix(g).simplify(TOL, preserve_topology=True), 1e-4)
     return {'type': 'Feature', 'geometry': mapping(g), 'properties': p}
@@ -107,12 +112,13 @@ for k, (gdl, pol) in STATES.items():
     keep = [f for f in old if f['properties'].get('lt') == 0]
     gdl = clean(nomemel(gdl), 0.005, 0.005)
     feats = [F(gdl, n='LDK', lt=1, src='af')]
+    gdl_s = shape(feats[0]['geometry'])
     if pol is not None:
-        feats.append(F(clean(pol.difference(gdl)), n='Lenkijos Karalystė', lt=2, src='af'))
+        feats.append(F(adjoin(clean(pol.difference(gdl)), gdl, gdl_s, 0.06), n='Lenkijos Karalystė', lt=2, src='af'))
     else:
         oldpl = [f for f in old if f['properties'].get('lt') == 2]
         for f in oldpl:  # ankstesnė (apytikslė) Lenkija – be LDK ploto
-            feats.append(F(clean(fix(shape(f['geometry'])).difference(gdl)), **f['properties']))
+            feats.append(F(adjoin(clean(fix(shape(f['geometry'])).difference(gdl)), gdl, gdl_s, 0.18), **f['properties']))
     d[k] = feats + keep
 
 # ---------- LDK vidiniai padaliniai ----------
@@ -164,18 +170,28 @@ d['_gub1795'] = [gfeat(U(kov, vil).difference(U(disna, vileyka, lida)), 'Lietuvo
                  gfeat(courland.difference(kov), 'Kuršo gubernija')] + prus('_gub1795')
 
 
-# ---------- Mindaugo laikų Lietuva (XIII a.) – iš XIX a. apskričių, o ne iš dabartinių ribų ----------
-# Lietuvos žemės (Aukštaitija, Deltuva, Nalšia, Upytė), Žemaitija ir Juodoji Rusia; be Sūduvos (Užnemunės), Žiemgalos ir Klaipėdos krašto.
-M13 = {'Žemaitija': ['rossienski', 'telszewski', 'szawelski'],
-       'Lietuvos žemė (Aukštaitija)': ['kowienski', 'wiłkomierski', 'poniewski', 'nowoaleksandrowski', 'wileński', 'trocki', 'święciański', 'oszmiański', 'lidzki'],
-       'Juodoji Rusia': ['grodzieński', 'nowogródzki', 'słonimski', 'wołkowyski']}
+# ---------- Mindaugo laikų Lietuva (XIII a. vidurys) ----------
+# Pagal VLE (E. Gudavičius „Mindaugas“, „Mindaugo Lietuva“, „Nalšia“): Mindaugo valdžią pripažino Nalšios, Deltuvos, Upytės,
+# Neries žemės ir dalis žemaičių; Juodoji Rusia (Naugardukas, Gardinas, Valkaviskas, Slanimas) – jo sūnaus Vaišvilko ir vasalų valda;
+# įtakoje – Sūduva, Nadruva, Skalva (1253 m. jų dalis ir Vakarų Žemaitija užrašytos Livonijos ordinui).
+# XIII a. žemių ribos nežinomos tiksliai – rodomos pagal XIX a. apskritis (Atlas Fontium, ~1900), ne pagal dabartines ribas.
+M13 = {'Lietuvos žemė (Mindaugo domenas)': ['kowienski', 'trocki', 'wileński', 'lidzki'],
+       'Deltuva': ['wiłkomierski'], 'Upytė': ['poniewski'], 'Nalšia': ['święciański', 'oszmiański', 'nowoaleksandrowski'],
+       'Žemaitija (dalis pavaldi)': ['rossienski', 'telszewski', 'szawelski'],
+       'Juodoji Rusia (Vaišvilko ir vasalų valda)': ['grodzieński', 'nowogródzki', 'słonimski', 'wołkowyski']}
 lt13 = clean(nomemel(U(*[U00[u] for us in M13.values() for u in us])), 0.005, 0.005)
 old = d['g1263']
-d['g1263'] = [F(lt13, n='LDK', lt=1, src='af')] + [F(clean(fix(shape(f['geometry'])).difference(lt13)), **f['properties']) for f in old if f['properties'].get('lt') == 2] + [f for f in old if f['properties'].get('lt') == 0]
+d['g1263'] = [F(lt13, n='LDK', lt=1, src='af')]
+d['g1263'] += [F(clean(fix(shape(f['geometry'])).difference(lt13)), **f['properties']) for f in old if f['properties'].get('lt') == 2]
+sud = U(*[U00[u] for u in ['kalwaryjski', 'maryampolski', 'władysławowski', 'wiłkowyszki', 'sejneński', 'suwalski']])
+nadr = G00['rejencja gąbińska'].intersection(box(20.9, 54.3, 23.5, 55.4)).difference(memel) if memel is not None else None
+d['g1263'] += [F(clean(sud.difference(lt13), 0.005, 0.01), n='Sūduva (Mindaugo įtakoje)', lt=3)]
+if nadr is not None:
+    d['g1263'] += [F(clean(nadr.difference(lt13), 0.005, 0.01), n='Nadruva ir Skalva (Mindaugo įtakoje)', lt=3)]
+d['g1263'] += [f for f in old if f['properties'].get('lt') == 0]
 d['u_g1263'] = [F(clean(nomemel(U(*[U00[u] for u in us])), 0.005, 0.005), n=n) for n, us in M13.items()]
 
 # ---------- 1918–1920 m.: šiaurinė siena dar ne dabartinė (1921 m. arbitražas su Latvija), Palanga – Latvijos ----------
-from shapely.geometry import box
 NORTH = box(20.5, 55.75, 26.0, 57.0)
 for k in ('1918', '1920'):
     for f in d[k]:
