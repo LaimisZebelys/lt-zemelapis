@@ -6,7 +6,7 @@ window.History = (map) => {
   // k – ribų rinkinys; w – kokių metų mūšiai ir įvykiai rodomi šiame kadre
   // Kadrai – svarbiausi valstybės momentai (sienų pokyčiai, karai, unijos); k – ribų rinkinys (artimiausias turimas žemėlapis)
   const EP = [
-    { y: 1236, k: 'g1263', t: 'Saulės mūšis', d: 'Žemaičiai ir žiemgaliai sumušė Kalavijuočių ordiną. Lietuvių žemės jungiasi į vieną valstybę. Žemėlapyje – XIII a. vidurio Mindaugo valdos (pagal VLE, E. Gudavičius): Lietuvos žemė, Nalšia, Deltuva, Upytė, dalis Žemaitijos ir Juodoji Rusia; Sūduva, Nadruva ir Skalva – jo įtakoje. Žemių ribos – apytikslės.' },
+    { y: 1236, k: 'g1263', t: 'Saulės mūšis', d: 'Žemaičiai ir žiemgaliai sumušė Kalavijuočių ordiną. Lietuvių žemės jungiasi į vieną valstybę. Žemėlapyje – XIII a. vidurio Mindaugo valdos (pagal VLE, E. Gudavičius): Lietuvos žemė, Nalšia, Deltuva, Upytė, dalis Žemaitijos ir Juodoji Rusia; Sūduva (pažymėta šviesiai), Nadruva ir Skalva – jo įtakoje. Žemių ribos – apytikslės.' },
     { y: 1253, k: 'g1263', t: 'Mindaugas – Lietuvos karalius', d: 'Mindaugas apsikrikštijo (1251) ir buvo karūnuotas – vienintelis Lietuvos karalius. Valstybė pripažinta Europoje.' },
     { y: 1260, k: 'g1263', t: 'Durbės mūšis', d: 'Žemaičiai sutriuškino Livonijos ordiną. Netrukus kuršiai ir prūsai sukilo prieš ordinus.' },
     { y: 1263, k: 'g1263', t: 'Mindaugo nužudymas', d: 'Mindaugas nužudytas, Lietuva grįžo prie pagonybės. Prasidėjo vidaus kovos, vėliau – Traidenio valdymas.' },
@@ -154,7 +154,7 @@ window.History = (map) => {
     map.addLayer({ id: 'hist-nb-case', type: 'line', source: 'hist-nb', filter: ['has', 'edge'], paint: { 'line-color': '#ffffff', 'line-width': 3.5, 'line-opacity': 0.6 } });
     map.addLayer({ id: 'hist-nb-line', type: 'line', source: 'hist-nb', filter: ['has', 'edge'], paint: { 'line-color': '#3d4252', 'line-width': 1.4 } });
     map.addLayer({ id: 'hist-case', type: 'line', source: 'hist', paint: { 'line-color': '#ffffff', 'line-width': 5, 'line-opacity': 0.55 } });
-    map.addLayer({ id: 'hist-fill', type: 'fill', source: 'hist', paint: { 'fill-color': ['match', ['get', 'lt'], 2, '#b5524f', 3, '#d98c1f', '#f2b705'], 'fill-opacity': ['match', ['get', 'lt'], 2, 0.18, 3, 0.14, 0.3] } });
+    map.addLayer({ id: 'hist-fill', type: 'fill', source: 'hist', paint: { 'fill-color': ['match', ['get', 'lt'], 2, '#b5524f', 3, '#d98c1f', '#f2b705'], 'fill-opacity': ['match', ['get', 'lt'], 2, 0.16, 3, 0.12, 0.24] } });
     map.addLayer({ id: 'hist-line', type: 'line', source: 'hist', paint: { 'line-color': ['match', ['get', 'lt'], 2, '#8e3431', 3, '#a8650c', '#b8860b'], 'line-width': ['match', ['get', 'lt'], 2, 2, 3, 1.6, 2.6], 'line-dasharray': ['match', ['get', 'lt'], 3, ['literal', [4, 2]], ['literal', [1, 0]]] } });
     map.addSource('hist-units', { type: 'geojson', data: fc });
     map.addLayer({ id: 'hist-units-case', type: 'line', source: 'hist-units', paint: { 'line-color': '#fffbe8', 'line-width': 4, 'line-opacity': 0.75 } });
@@ -167,7 +167,7 @@ window.History = (map) => {
   function addMarker(html, ll, cls, popup) {
     const el = document.createElement('div'); el.className = cls; el.innerHTML = html;
     const m = new maplibregl.Marker({ element: el }).setLngLat(ll);
-    if (popup) m.setPopup(new maplibregl.Popup({ offset: 10, maxWidth: '280px' }).setHTML(popup));
+    if (popup) m.setPopup(new maplibregl.Popup({ offset: 12, maxWidth: '300px', className: 'hist-pop' }).setHTML(popup));
     markers.push(m.addTo(map));
   }
   function draw() {
@@ -221,7 +221,7 @@ window.History = (map) => {
                               : (once ? (p.from >= e.w[0] && p.from < e.w[1]) : (p.from < e.w[1] && p.to >= e.w[0]));
         if (!vis) continue;
         const yrs = once ? `${p.from} m.` : `${p.from}–${p.to >= 2100 ? 'dabar' : p.to} m.`;
-        addMarker(POI_ICON[p.t], p.ll, 'hist-poi ' + p.t, `<p class="eyebrow">${POI_NAME[p.t]} · ${yrs}</p><h4>${esc(p.n)}</h4><p>${esc(p.d)}</p>`);
+        addMarker(POI_ICON[p.t], p.ll, 'hist-poi ' + p.t, `<p class="eyebrow">${POI_NAME[p.t]} · ${yrs}</p><h4>${esc(p.n)}</h4><p>${esc(p.d)}</p><p class="hp-wiki"><a href="https://lt.wikipedia.org/w/index.php?search=${encodeURIComponent(p.w || p.n)}" target="_blank" rel="noopener">Skaityti Vikipedijoje ↗</a></p>`);
       }
     }
     $('#histPanel').hidden = false; document.body.classList.add('hist-on');

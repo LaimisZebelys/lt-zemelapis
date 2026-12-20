@@ -78,8 +78,8 @@ EARLY = {
     'g1316': CORE,
     'g1341': CORE + ['podlaskie', 'wołyńskie'],
     'g1356': CORE + ['podlaskie', 'wołyńskie', 'mścisławskie'],
-    'g1362': CORE + ['podlaskie', 'wołyńskie', 'mścisławskie', 'kijowskie', 'czernihowskie'],
-    'g1377': CORE + ['podlaskie', 'wołyńskie', 'mścisławskie', 'kijowskie', 'czernihowskie', 'bracławskie', 'podolskie'],
+    'g1362': CORE + ['podlaskie', 'wołyńskie', 'mścisławskie', 'kijowskie', 'czernihowskie', 'bełskie'],
+    'g1377': CORE + ['podlaskie', 'wołyńskie', 'mścisławskie', 'kijowskie', 'czernihowskie', 'bracławskie', 'podolskie', 'bełskie'],
     'g1392': CORE + ['podlaskie', 'wołyńskie', 'mścisławskie', 'kijowskie', 'czernihowskie', 'bracławskie', 'podolskie', 'smoleńskie'],
     'g1430': CORE + ['podlaskie', 'wołyńskie', 'mścisławskie', 'kijowskie', 'czernihowskie', 'bracławskie', 'smoleńskie'],
 }
@@ -92,6 +92,30 @@ for k, names in EARLY.items():
 old92 = [f for f in d['g1492'] if f['properties'].get('lt') == 1]
 if old92:
     STATES['g1492'] = (U(STATES['g1492'][0], fix(shape(old92[0]['geometry'])).difference(foot19.buffer(0.02))), None)
+
+# Pietų stepės – tik į rytus nuo Dniestro (pagal upę, Natural Earth 10m, viešas domenas), ne tiesia linija
+from shapely.geometry import Polygon
+from shapely.ops import linemerge
+riv = json.load(open(f'{SRC}/../rivers.geojson', encoding='utf8'))['features']
+dn = linemerge(unary_union([shape(f['geometry']) for f in riv if f['properties'].get('name') == 'Dniester']))
+dn = max(getattr(dn, 'geoms', [dn]), key=lambda l: l.length)
+cs = list(dn.coords)
+if cs[0][1] < cs[-1][1]: cs = cs[::-1]          # nuo aukštupio (šiaurės vakarų) iki žiočių
+west_dn = fix(Polygon(cs + [(cs[-1][0] - 0.3, cs[-1][1] - 1.5), (20, 44), (20, 52), (cs[0][0], 52)]))
+for k in list(EARLY) + ['g1492']:
+    gdl, pol = STATES[k]
+    south = box(20, 44, 33, 48.6)
+    STATES[k] = (fix(gdl.difference(west_dn.intersection(south))), pol)
+
+# Lenkijos Karalystė XIV–XVI a. – iš tų pačių 1619 m. vaivadijų (be Mazovijos lenų, Ordino Prūsijos ir LDK žemių)
+PBASE = ['krakowskie', 'sandomierskie', 'lubelskie', 'łęczyckie', 'sieradzkie', 'kaliskie', 'poznańskie', 'inowrocławskie', 'brzeskie kujawskie', 'ziemia dobrzyńska', 'ruskie']
+RPRUS = ['pomorskie', 'chełmińskie', 'malborskie', 'warmińskie']
+MAZ = ['mazowieckie', 'płockie', 'rawskie']
+POL = {'g1362': PBASE, 'g1377': PBASE, 'g1392': PBASE + ['bełskie'], 'g1430': PBASE + ['bełskie', 'podolskie', 'starostwo spiskie'],
+       'g1492': PBASE + ['bełskie', 'podolskie', 'starostwo spiskie'] + RPRUS, 'g1503': PBASE + ['bełskie', 'podolskie', 'starostwo spiskie'] + RPRUS,
+       'g1522': PBASE + ['bełskie', 'podolskie', 'starostwo spiskie'] + RPRUS + MAZ}
+for k, names in POL.items():
+    STATES[k] = (STATES[k][0], U(*[V19[n] for n in names]))
 
 TOL = 0.002
 def clean(g, w=0.015, minarea=0.03):
@@ -141,7 +165,7 @@ def units(src, names, extent):
         if g.area > 0.3 * src[k].area or g.area > 0.6: out.append(F(g, n=n))
     return out
 
-EARLYN = dict(OLDN, wileńskie='Vilniaus kunigaikštystė', trockie='Trakų kunigaikštystė', żmudzkie='Žemaitija',
+EARLYN = dict(OLDN, bełskie='Belzo žemė', wileńskie='Vilniaus kunigaikštystė', trockie='Trakų kunigaikštystė', żmudzkie='Žemaitija',
               podolskie='Podolė', mścisławskie='Mstislavlio kunigaikštystė', smoleńskie='Smolensko kunigaikštystė')
 for k in EARLY:
     d['u_' + k] = units(V19, EARLYN if int(k[1:]) < 1413 else dict(OLDN, podolskie='Podolė'), shape(d[k][0]['geometry']).buffer(0.005))
@@ -186,8 +210,6 @@ d['g1263'] += [F(clean(fix(shape(f['geometry'])).difference(lt13)), **f['propert
 sud = U(*[U00[u] for u in ['kalwaryjski', 'maryampolski', 'władysławowski', 'wiłkowyszki', 'sejneński', 'suwalski']])
 nadr = G00['rejencja gąbińska'].intersection(box(20.9, 54.3, 23.5, 55.4)).difference(memel) if memel is not None else None
 d['g1263'] += [F(clean(sud.difference(lt13), 0.005, 0.01), n='Sūduva (Mindaugo įtakoje)', lt=3)]
-if nadr is not None:
-    d['g1263'] += [F(clean(nadr.difference(lt13), 0.005, 0.01), n='Nadruva ir Skalva (Mindaugo įtakoje)', lt=3)]
 d['g1263'] += [f for f in old if f['properties'].get('lt') == 0]
 d['u_g1263'] = [F(clean(nomemel(U(*[U00[u] for u in us])), 0.005, 0.005), n=n) for n, us in M13.items()]
 
@@ -207,7 +229,9 @@ cour19 = P19['Księstwo Kurlandii i Semigalii']
 liv19 = U(V19['wendeńskie'], V19['parnawskie'], V19['doprackie'])
 prus19 = P19['Prusy Książęce']
 COUR = 'Kuršo ir Žiemgalos kunigaikštystė (vasalas)'
+MAZV = (U(*[V19[n] for n in MAZ]), 'Mazovijos kunigaikštystė (Lenkijos lenas, iki 1526 m.)')
 VAS = {
+    'g1362': [MAZV], 'g1377': [MAZV], 'g1392': [MAZV], 'g1430': [MAZV], 'g1492': [MAZV], 'g1503': [MAZV],
     'g1522': [(prus19, 'Prūsijos kunigaikštystė (Lenkijos lenas nuo 1525 m.)')],
     'g1561': [(cour19, 'Kuršo ir Žiemgalos kunigaikštystė (LDK vasalas)'), (liv19, 'Livonijos kunigaikštystė (LDK valda)'), (prus19, 'Prūsijos kunigaikštystė (Lenkijos lenas)')],
     'g1569': [(cour19, COUR), (liv19, 'Livonijos kunigaikštystė (bendra LDK ir Lenkijos valda)'), (prus19, 'Prūsijos kunigaikštystė (Lenkijos lenas)')],

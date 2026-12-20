@@ -350,7 +350,7 @@ function syncAdminVisibility() {
   const off = $('#lyr-official').checked;
   for (const [key, url] of Object.entries(C.official)) {
     if (off && !map.getSource('off-' + key)) { // įkeliama tik įjungus
-      map.addSource('off-' + key, { type: 'vector', url: 'pmtiles://' + url, attribution: '© Registrų centras (CC BY 4.0)' });
+      map.addSource('off-' + key, { type: 'vector', url: 'pmtiles://' + new URL(url, document.baseURI).href, attribution: '© Registrų centras (CC BY 4.0)' });
       map.addLayer({ id: 'off-' + key, type: 'line', source: 'off-' + key, 'source-layer': key,
         paint: { 'line-color': '#c1121f', 'line-width': key === 'counties' ? 2 : key === 'municipalities' ? 1.3 : 0.6, 'line-dasharray': [3, 2] } }, 'sel-line');
     }

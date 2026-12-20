@@ -624,3 +624,18 @@ details.serv li{margin:3px 0}
 .geo-overlay img{transform-origin:0 0}
 
 .hist-label.vas{font:italic 600 11.5px var(--font);color:#8a4f06;text-shadow:0 0 3px #fff,0 0 3px #fff}
+
+/* istorinis režimas: įskaitomi užrašai ant palydovo, tamsūs iššokantys langeliai */
+.hist-label{text-shadow:0 0 2px #fff,0 0 3px #fff,0 0 5px #fff,0 0 8px rgba(255,255,255,.9)}
+.hist-label.vas{color:#5c3300;text-shadow:0 0 2px #fff,0 0 3px #fff,0 0 5px #fff,0 0 8px rgba(255,255,255,.9)}
+.hist-label.unit{color:#3a2600}
+.hist-pop .maplibregl-popup-content{background:#24211e;color:#f1ece4;border-radius:10px;padding:12px 14px 10px;box-shadow:0 6px 24px rgba(0,0,0,.45)}
+.hist-pop .maplibregl-popup-content h4{margin:2px 0 6px;font-size:15px;color:#fff}
+.hist-pop .maplibregl-popup-content p{margin:0 0 6px;font-size:13px;line-height:1.45;color:#e4ddd2}
+.hist-pop .maplibregl-popup-content .eyebrow{color:#c9b27a;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+.hist-pop .hp-wiki a{color:#f2c94c;font-weight:600}
+.hist-pop .maplibregl-popup-close-button{color:#cfc6b8;font-size:18px;padding:2px 7px}
+.hist-pop.maplibregl-popup-anchor-bottom .maplibregl-popup-tip,.hist-pop.maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip,.hist-pop.maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip{border-top-color:#24211e}
+.hist-pop.maplibregl-popup-anchor-top .maplibregl-popup-tip,.hist-pop.maplibregl-popup-anchor-top-left .maplibregl-popup-tip,.hist-pop.maplibregl-popup-anchor-top-right .maplibregl-popup-tip{border-bottom-color:#24211e}
+.hist-pop.maplibregl-popup-anchor-left .maplibregl-popup-tip{border-right-color:#24211e}
+.hist-pop.maplibregl-popup-anchor-right .maplibregl-popup-tip{border-left-color:#24211e}

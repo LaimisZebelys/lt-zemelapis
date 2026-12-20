@@ -21,11 +21,12 @@ window.CONFIG = {
   dem: { tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], maxzoom: 15, encoding: 'terrarium',
          attribution: 'Aukščiai: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Mapzen / AWS Terrain Tiles</a>' },
 
-  // Oficialios Registrų centro ribos (govlt/national-boundaries, CC BY 4.0)
+  // Oficialios Registrų centro ribos (govlt/national-boundaries, CC BY 4.0). Laikomos pas mus (data/rc/), nes
+  // boundaries.startupgov.lt naršyklėje neatsakydavo; atnaujinti: GitHub releases/latest/download/<vardas>.pmtiles
   official: {
-    counties: 'https://boundaries.startupgov.lt/pmtiles/counties.pmtiles',
-    municipalities: 'https://boundaries.startupgov.lt/pmtiles/municipalities.pmtiles',
-    elderships: 'https://boundaries.startupgov.lt/pmtiles/elderships.pmtiles'
+    counties: 'data/rc/counties.pmtiles',
+    municipalities: 'data/rc/municipalities.pmtiles',
+    elderships: 'data/rc/elderships.pmtiles'
   },
 
   // Sklypai: PMTiles dalys + meta.json (žr. scripts/sklypai-dalinti.py)
