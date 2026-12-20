@@ -426,11 +426,30 @@ function setContours(show) {
     map.addSource('contours', { type: 'vector', maxzoom: 15, tiles: [dem.contourProtocolUrl({
       thresholds: { 6: [50, 100], 9: [20, 100], 10: [20, 100], 12: [10, 50], 13: [5, 25], 15: [2, 10] }, elevationKey: 'ele', levelKey: 'level', contourLayer: 'contours' })] });
     const bf = map.getLayer('valstybe-line') ? 'valstybe-line' : undefined;
+    // tamsus apvadas po linijomis – kad matytųsi ant ortofoto (įjungiamas tik ten)
+    map.addLayer({ id: 'contour-casing', type: 'line', source: 'contours', 'source-layer': 'contours', minzoom: 6,
+      paint: { 'line-color': 'rgba(0,0,0,0.55)', 'line-width': ['case', ['==', ['get', 'level'], 1], 3.2, 2] } }, bf);
     map.addLayer({ id: 'contour-lines', type: 'line', source: 'contours', 'source-layer': 'contours', minzoom: 6,
-      paint: { 'line-color': ['case', ['==', ['get', 'level'], 1], 'rgba(120,72,30,0.85)', 'rgba(140,90,45,0.55)'],
-        'line-width': ['case', ['==', ['get', 'level'], 1], 1.3, 0.6] } }, bf);
+      paint: { 'line-width': ['case', ['==', ['get', 'level'], 1], 1.3, 0.6] } }, bf);
+    contourTheme();
   }
   map.setLayoutProperty('contour-lines', 'visibility', show ? 'visible' : 'none');
+  contourTheme();
+}
+// horizontalių spalvos pagal pagrindą: šviesiems – ruda, tamsiam – šviesiai smėlinė, ortofoto – šviesiai geltona su tamsiu apvadu
+const CONTOUR_COLORS = {
+  sat:   { main: '#fff1b8', minor: 'rgba(255,241,184,0.8)', casing: true },
+  dark:  { main: '#f0c98e', minor: 'rgba(240,201,142,0.55)' },
+  light: { main: 'rgba(120,72,30,0.9)', minor: 'rgba(140,90,45,0.55)' },
+  osm:   { main: 'rgba(110,60,20,0.95)', minor: 'rgba(130,80,35,0.65)' },
+  topo:  { main: 'rgba(90,50,20,0.9)', minor: 'rgba(100,60,25,0.6)' }
+};
+function contourTheme(base = $('#baseSeg button.on')?.dataset.base) {
+  if (!map.getLayer('contour-lines')) return;
+  const c = CONTOUR_COLORS[base] || CONTOUR_COLORS.light;
+  map.setPaintProperty('contour-lines', 'line-color', ['case', ['==', ['get', 'level'], 1], c.main, c.minor]);
+  map.setPaintProperty('contour-lines', 'line-width', ['case', ['==', ['get', 'level'], 1], c.casing ? 1.6 : 1.3, c.casing ? 0.9 : 0.6]);
+  map.setLayoutProperty('contour-casing', 'visibility', contourOn && c.casing ? 'visible' : 'none');
 }
 function contourHover(e) {
   if (!contourOn || !map.getLayer('contour-lines')) return false;
@@ -812,7 +831,7 @@ function bindUI() {
     $$('#baseSeg button').forEach(x => x.classList.toggle('on', x === b));
     for (const id of Object.keys(C.basemaps)) setVis('base-' + id, id === b.dataset.base);
     setVis('topo-relief', b.dataset.base === 'topo'); setVis('topo-hill', b.dataset.base === 'topo');
-    themeLines(b.dataset.base);
+    themeLines(b.dataset.base); contourTheme(b.dataset.base);
     if (window.hist?.active()) window.hist.redraw();
     syncReliefLegend();
   });
