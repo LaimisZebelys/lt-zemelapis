@@ -70,6 +70,10 @@
       { id: 'pv4', file: 'paveldas', chips: [['sod', 'Sodybos, namai'], ['ind', 'Technika, tvirtovės'], ['urb', 'Senamiesčiai'], ['kt', 'Kita']], label: 'Pastatai', type: 'circle', classes: PAV, color: K(PAV) }
     ] },
     // be meniu eilutės – įjungiama iš Statistika → Gyventojai → „Tankis detaliau“
+    { menu: '#ribosPanel', group: 'Nekilnojamojo turto kadastras', open: true, items: [
+      { id: 'kv', file: 'kadastro-vietoves', label: 'Kadastro vietovės', hint: '1 423 · pagal sklypų numerius', type: 'fill', classes: { v: ['Kadastro vietovė', '#7b2cbf'] }, color: '#7b2cbf', opacity: 0.05,
+        about: 'Kadastro vietovė – teritorija, pagal kurią numeruojami žemės sklypai: pirmi 4 sklypo kadastro numerio skaitmenys yra vietovės kodas (pvz. 4400-1234-5678 → 4400). Ribos atkurtos iš visų sklypų (~30 m tikslumu), tarpai tarp sklypų priskirti artimiausiai vietovei.' }
+    ] },
     { menu: null, group: 'Gyventojai tiksliau', items: [
       { id: 'pop', file: 'gyventojai-1km', label: 'Gyventojų skaičius 1 km² gardelėje', hint: '2021 m. surašymas', type: 'fill', steps: POP, opacity: 0.7,
         classes: Object.fromEntries(POP.map(([v, c], i) => [v, [(POP[i + 1] ? `${v}–${POP[i + 1][0] - 1}` : `${v} ir daugiau`) + ' gyv.', c]])),
@@ -175,19 +179,22 @@
       unesco: p => `<h3>${esc(p.n)}</h3>${ex(p.d)}`,
       bath: p => `<h3>${esc(p.n)} – maudykla</h3><p class="hint">Vandens kokybė tikrinama maudymosi sezonu (birželio–rugpjūčio mėn.).</p>`,
       acc: p => `<h3>${esc(EV[p.k]?.[0] || 'Eismo įvykis')}</h3>${row('Laikas', esc(p.t || ''))}${row('Žuvo', p.f)}${row('Sužeista', p.i)}${!p.f && !p.i ? '<p class="hint">Be žuvusių ir sužeistų.</p>' : ''}`,
+      kv: p => `<h3>Kadastro vietovė ${esc(p.kodas)}</h3>${row('Savivaldybė', esc(p.sav || ''))}${row('Žemės sklypų', fmtN(p.n))}${row('Sklypų plotas', fmtN(p.ha) + ' ha')}
+        <p class="hint">Sklypų kadastro numeriai šioje vietovėje prasideda <b>${esc(p.kodas)}-</b>. Ribos apytikslės – atkurtos iš sklypų.</p>`,
       pop: p => `<h3>${fmtN(p.v)} gyv.</h3><p class="hint">Gyventojų šiame 1 × 1 km kvadrate (2021 m. surašymas).</p>`
     };
     const istCard = p => `<h3>${esc(p.n || IST[p.k]?.[0] || '')}</h3>${row('Rūšis', esc(IST[p.k]?.[0] || ''))}`;
     const pvCard = p => `<h3>${esc(p.n)}</h3>${row('Grupė', esc(PAV[p.k]?.[0] || ''))}${row('Unikalus kodas', esc(p.c || ''))}
       ${p.c ? `<p class="hint"><a href="https://kvr.kpd.lt/heritage/Pages/KVRDetail.aspx?lang=lt&MC=${encodeURIComponent(p.c)}" target="_blank" rel="noopener">Kultūros vertybių registre ↗</a></p>` : ''}`;
     const SRC = { saug: 'VSTT saugomų teritorijų kadastras', nat: 'VSTT, Natura 2000', gpo: 'VSTT saugomų teritorijų kadastras', unesco: 'VSTT saugomų teritorijų kadastras',
-      flood: 'Aplinkos apsaugos agentūra', bath: 'Higienos institutas', acc: 'Policijos departamentas (EIIS)', pop: 'Valstybės duomenų agentūra' };
+      flood: 'Aplinkos apsaugos agentūra', kv: 'Registrų centras (sklypai, CC BY 4.0), apdorota', bath: 'Higienos institutas', acc: 'Policijos departamentas (EIIS)', pop: 'Valstybės duomenų agentūra' };
     const title = l => l.file === 'paveldas' ? 'Kultūros paveldas' : DEFS.find(g => g.items.includes(l)).group;
     const visibleIds = () => [...on].flatMap(l => layerIds(l).filter(id => !id.endsWith('-h') && map.getLayer(id)));
     function hits(pt) {
       const ids = visibleIds(); if (!ids.length) return [];
       const box = [[pt.x - 4, pt.y - 4], [pt.x + 4, pt.y + 4]];
-      return map.queryRenderedFeatures(box, { layers: ids });
+      const pts = ids.filter(id => id.endsWith('-c')), fills = ids.filter(id => !id.endsWith('-c'));
+      return [...(pts.length ? map.queryRenderedFeatures(box, { layers: pts }) : []), ...(fills.length ? map.queryRenderedFeatures(pt, { layers: fills }) : [])];
     }
     function click(e) {
       const hs = hits(e.point); if (!hs.length) return false;

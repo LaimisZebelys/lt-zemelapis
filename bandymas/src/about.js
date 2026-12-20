@@ -5,6 +5,7 @@
   const CONTACT_EMAIL = ['lt.zemelapis', 'gmail.com'].join('@');
   const DONATE_URL = '';      // aukų nuoroda (Contribee, Buy Me a Coffee ir pan.) – kai bus sukurta paskyra
   const NEWS = [
+    ['2026-12-20', 'Adresų paieška (1,13 mln. Registrų centro adresų, klavišas /); skyriuje „Ribos“ – gyvenamosios vietovės, gatvės ir 1 423 kadastro vietovės; meniu juosta nebesispaudžia – slenkama į šonus'],
     ['2026-12-20', 'Istorinės LDK, Lenkijos ir gubernijų sienos perbraižytos pagal Lenkijos mokslų akademijos „Atlas Fontium“ istorinius GIS duomenis, o ne pagal dabartines ribas; pridėtos vasalinės Kuršo, Livonijos ir Prūsijos kunigaikštystės; 1918–1920 m. šiaurinė siena – iki arbitražo su Latvija'],
     ['2026-12-20', 'Nauji sluoksniai: saugomos teritorijos, Natura 2000, gamtos paveldas, UNESCO, potvynių grėsmė, maudyklos; skyrius „Gyvenimas“ (mokyklos, gydymo įstaigos, priedangos, sirenos, 2023 m. eismo įvykiai); 21 tūkst. kultūros paveldo objektų; gyventojai 1 km² gardelėje; horizontalės; skyrius „Paslaugos“'],
     ['2026-12-20', 'Nauja meniu tvarka, skyriai „Ruošiama“ ir „Apie“; istorinių sienų pataisymai (Klaipėdos kraštas, ankstyvoji LDK, 1939–1940 m.)'],
@@ -18,7 +19,8 @@
     ['2026-12-17', 'Visi VRK rinkimai nuo 2016 m.; 1 219 statistikos rodiklių; merai kortelėse'],
     ['2026-12-16', 'Pirmoji versija: pagrindai, reljefas, administracinės ribos, braižymas ir matavimai']];
   const SRC = [
-    ['Administracinės ribos, žemės sklypai', 'Registrų centras (per govlt/national-boundaries)', 'CC BY 4.0'],
+    ['Administracinės ribos, gyvenamosios vietovės, gatvės, žemės sklypai, kadastro vietovės', 'Registrų centras (per govlt/national-boundaries)', 'CC BY 4.0'],
+    ['Adresai (paieška)', 'Registrų centro adresų registras per INSPIRE geoportalą', 'CC BY 4.0'],
     ['Statistika, savivaldybių biudžetai, viešieji finansai, gyventojai', 'Valstybės duomenų agentūra, Lietuvos duomenų portalas', 'CC BY 4.0'],
     ['Rinkimai, tarybos, Seimas', 'Vyriausioji rinkimų komisija (vrk.lt)', 'vieši duomenys'],
     ['Pastatų kontūrai, inžineriniai tinklai, geologija, dirvožemiai, žemės danga', 'INSPIRE geoportalas (NŽT, Lietuvos geologijos tarnyba, AAA, ŽŪDC ir kt.)', 'pagal teikėjų sąlygas'],

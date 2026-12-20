@@ -28,6 +28,9 @@ window.CONFIG = {
     municipalities: 'data/rc/municipalities.pmtiles',
     elderships: 'data/rc/elderships.pmtiles'
   },
+  // gyvenamosios vietovės ir gatvės (tas pats šaltinis)
+  residential: 'data/rc/residential-areas.pmtiles',
+  streets: 'data/rc/streets.pmtiles',
 
   // Sklypai: PMTiles dalys + meta.json (žr. scripts/sklypai-dalinti.py)
   // sklypai ir pastatai – Cloudflare R2 (atlaisvina vietą GitHub'e); jei R2 nepasiekiamas – vietinė kopija
