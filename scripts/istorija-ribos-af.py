@@ -86,12 +86,12 @@ EARLY = {
 foot19 = U(*V19.values(), *P19.values())
 for k, names in EARLY.items():
     old = [f for f in d[k] if f['properties'].get('lt') == 1]
-    outside = fix(shape(old[0]['geometry'])).difference(foot19.buffer(0.02)) if old else None
+    outside = fix(shape(old[0]['geometry'])).difference(foot19) if old else None
     STATES[k] = (U(*[V19[n] for n in names], outside), None)
 # 1492 m. – dar ir Aukštutinės Okos kunigaikštystės (iš ankstesnio apytikslio ploto)
 old92 = [f for f in d['g1492'] if f['properties'].get('lt') == 1]
 if old92:
-    STATES['g1492'] = (U(STATES['g1492'][0], fix(shape(old92[0]['geometry'])).difference(foot19.buffer(0.02))), None)
+    STATES['g1492'] = (U(STATES['g1492'][0], fix(shape(old92[0]['geometry'])).difference(foot19)), None)
 
 # Pietų stepės – tik į rytus nuo Dniestro (pagal upę, Natural Earth 10m, viešas domenas), ne tiesia linija
 from shapely.geometry import Polygon
@@ -102,10 +102,19 @@ dn = max(getattr(dn, 'geoms', [dn]), key=lambda l: l.length)
 cs = list(dn.coords)
 if cs[0][1] < cs[-1][1]: cs = cs[::-1]          # nuo aukštupio (šiaurės vakarų) iki žiočių
 west_dn = fix(Polygon(cs + [(cs[-1][0] - 0.3, cs[-1][1] - 1.5), (20, 44), (20, 52), (cs[0][0], 52)]))
+land = U(*[shape(f['geometry']).buffer(0) for f in json.load(open(f'{SRC}/../land.geojson', encoding='utf8'))['features']
+          if shape(f['geometry']).intersects(box(20, 44, 40, 60))]).intersection(box(20, 44, 40, 60))
 for k in list(EARLY) + ['g1492']:
     gdl, pol = STATES[k]
     south = box(20, 44, 33, 48.6)
-    STATES[k] = (fix(gdl.difference(west_dn.intersection(south))), pol)
+    gdl = fix(gdl.difference(west_dn.intersection(south)))
+    # jei LDK siekė Juodąją jūrą – pietinė stepė iki pat Dniestro (be tiesios linijos)
+    if gdl.intersects(box(30.2, 46.3, 31.2, 46.9)):
+        steppe = box(28.3, 45.8, 31.4, 48.3).difference(west_dn).difference(foot19).intersection(land)
+        gdl = U(gdl, steppe)
+    g2 = fix(gdl.buffer(0.01).buffer(-0.01))
+    g2 = U(*[Polygon(q.exterior, [r for r in q.interiors if Polygon(r).area > 0.02]) for q in getattr(g2, 'geoms', [g2])])
+    STATES[k] = (g2, pol)
 
 # Lenkijos Karalystė XIV–XVI a. – iš tų pačių 1619 m. vaivadijų (be Mazovijos lenų, Ordino Prūsijos ir LDK žemių)
 PBASE = ['krakowskie', 'sandomierskie', 'lubelskie', 'łęczyckie', 'sieradzkie', 'kaliskie', 'poznańskie', 'inowrocławskie', 'brzeskie kujawskie', 'ziemia dobrzyńska', 'ruskie']
@@ -227,7 +236,7 @@ for k in ('1918', '1920'):
 # ---------- LDK ir Lenkijos valdovui pavaldžios kunigaikštystės Latvijoje ir Estijos pietuose ----------
 cour19 = P19['Księstwo Kurlandii i Semigalii']
 liv19 = U(V19['wendeńskie'], V19['parnawskie'], V19['doprackie'])
-prus19 = P19['Prusy Książęce']
+prus19 = U(P19['Prusy Książęce'], memel) if memel is not None else P19['Prusy Książęce']
 COUR = 'Kuršo ir Žiemgalos kunigaikštystė (vasalas)'
 MAZV = (U(*[V19[n] for n in MAZ]), 'Mazovijos kunigaikštystė (Lenkijos lenas, iki 1526 m.)')
 VAS = {
@@ -245,7 +254,7 @@ d['g1561'] = copy.deepcopy(d['g1522']); d['u_g1561'] = copy.deepcopy(d['u_g1522'
 for k, vs in VAS.items():
     taken = U(*[fix(shape(f['geometry'])) for f in d[k] if f['properties'].get('lt') in (1, 2)])
     d[k] = [f for f in d[k] if f['properties'].get('lt') != 3]
-    d[k] += [F(clean(nomemel(g).difference(taken), 0.005, 0.01), n=n, lt=3) for g, n in vs]
+    d[k] += [F(clean((g if 'Prūsijos' in n else nomemel(g)).difference(taken), 0.005, 0.01), n=n, lt=3) for g, n in vs]
 
 json.dump(d, open(PATH, 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':'))
 for k in list(STATES) + ['_gub1795', '_gub1843', '_gub1867']:
