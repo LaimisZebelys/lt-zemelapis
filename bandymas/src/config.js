@@ -35,6 +35,10 @@ window.CONFIG = {
   // 3D pastatai: PMTiles pagal apskritis + meta.json (žr. scripts/pastatai.py)
   buildings: 'data/pastatai/',
 
+  // Dideli duomenys (LiDAR ir kt.) – Cloudflare R2 kibiras „lt-zemelapis“. Laikinas viešas adresas (r2.dev, ribotas srautas);
+  // prijungus domeną bus https://duomenys.lt-zemelapis.lt
+  r2: 'https://pub-ec4e03d0d5b84dc0b9758cc9cd53d4d3.r2.dev/',
+
   // Statistikos duomenų aplankas (žr. scripts/stat-update.py). Pagrindinių rodiklių kategorijos – src/stat-presets.js.
   statBase: 'data/stat/'
 };
