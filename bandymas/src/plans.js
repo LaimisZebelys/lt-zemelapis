@@ -77,6 +77,7 @@
         <label class="row"><input type="checkbox" data-plan="${l.id}"> ${l.label}${l.hint || l.minzoom ? ` <small>${[l.hint, l.minzoom ? `matoma priartinus` : ''].filter(Boolean).join(' · ')}</small>` : ''}</label>`).join('') + '</details>').join('')}
       <div class="geo-op"><label for="planOp">Ryškumas</label><input type="range" id="planOp" min="0.2" max="1" step="0.05" value="${opacity}"><output>${Math.round(opacity * 100)} %</output></div>
       <p class="note" id="planNote" hidden></p>
+      <p class="note" id="planEmpty" hidden></p>
       <p class="note plan-load" id="planLoad" hidden></p>
       <p class="hint">Paspaudus žemėlapį – zonos reglamentas ir visi toje vietoje galiojantys planai su nuorodomis. Šaltinis – <a href="${TPDR_MAP}" target="_blank" rel="noopener">Teritorijų planavimo dokumentų registras (TPDR)</a>.</p>`;
     const $ = s => root.querySelector(s);
@@ -85,18 +86,25 @@
     const box = document.createElement('div'); box.className = 'geo-overlay plan-overlay';
     map.getCanvasContainer().insertBefore(box, map.getCanvas().nextSibling);
     const imgs = new Map(); // paslauga → { el, bbox } – vienas paveikslėlis visiems tos paslaugos sluoksniams
-    const imgFor = svc => { if (!imgs.has(svc)) { const el = document.createElement('img'); el.alt = ''; el.hidden = true; el.style.opacity = opacity; box.append(el); imgs.set(svc, { el, bbox: null }); } return imgs.get(svc); };
-    function place(o) {
-      if (!o.bbox) return;
-      const [x0, y0, x1, y1] = o.bbox;
-      const a = map.project(unmerc(x0, y1)), b = map.project(unmerc(x1, y0));
-      Object.assign(o.el.style, { left: a.x + 'px', top: a.y + 'px', width: (b.x - a.x) + 'px', height: (b.y - a.y) + 'px' });
-    }
-    const flat = () => Math.abs(map.getPitch()) < 0.5 && Math.abs(map.getBearing()) < 0.5;
+    const imgFor = svc => { if (!imgs.has(svc)) { const el = document.createElement('img'); el.alt = ''; el.hidden = true; el.style.opacity = opacity; box.append(el); imgs.set(svc, { el, bbox: null, css: null }); } return imgs.get(svc); };
+    const place = o => OverlayWarp.place(map, o.el, o.bbox, o.css);
+    const hideAll = () => imgs.forEach(o => { o.el.hidden = true; o.bbox = null; });
     const note = txt => { const n = $('#planNote'); n.hidden = !txt; n.textContent = txt || ''; };
     // TPDR sluoksnių matomumo masteliai (minScale/maxScale) – kad nesiųstume užklausų, kurios grąžina tuščią vaizdą
     let scales = null;
-    getJSON(`${SVC.spr}/layers?f=json`).then(j => { scales = new Map((j.layers || []).map(L => [L.id, [L.minScale || 0, L.maxScale || 0]])); refresh(); }).catch(() => {});
+    // sluoksnio matomumas priklauso ir nuo jo grupių (pvz. vietovės lygmens planai – tik nuo 1:100 000)
+    getJSON(`${SVC.spr}/layers?f=json`).then(j => {
+      const by = new Map((j.layers || []).map(L => [L.id, L]));
+      scales = new Map([...by.values()].map(L => {
+        let mn = 0, mx = 0;
+        for (let x = L; x; x = x.parentLayer ? by.get(x.parentLayer.id) : null) {
+          if (x.minScale) mn = mn ? Math.min(mn, x.minScale) : x.minScale;
+          if (x.maxScale) mx = Math.max(mx, x.maxScale);
+        }
+        return [L.id, [mn, mx]];
+      }));
+      refresh();
+    }).catch(() => {});
     const visAt = (id, sc) => { const r = scales?.get(id); if (!r) return true; const [mn, mx] = r; return (!mn || sc <= mn) && (!mx || sc >= mx); };
     const minScaleOf = ids => Math.max(...ids.map(id => scales?.get(id)?.[0] || 0));
     const SAV_MINZOOM = 9;   // savivaldybių planai visai Lietuvai – per sunku serveriui; be pasirinktos savivaldybės – tik priartinus
@@ -106,19 +114,32 @@
       const ids = ls.filter(l => l.sav).flatMap(l => l.ids); if (!ids.length) return '';
       return '&layerDefs=' + encodeURIComponent(JSON.stringify(Object.fromEntries(ids.map(i => [i, w]))));
     }
+    // ar įjungti sluoksniai matomame plote iš viso turi objektų (kad tuščias vaizdas nebūtų palaikytas klaida)
+    let lastEmpty = '';
+    const emptyNote = txt => { lastEmpty = txt || ''; for (const n of [$('#planEmpty'), legendBox.querySelector('.plan-emptyl')]) if (n) { n.hidden = !txt; n.textContent = lastEmpty; } };
+    let emptyGen = 0;
+    async function checkEmpty(grp, v) {
+      const my = ++emptyGen; emptyNote('');
+      if (!grp) return;
+      const [x0, y0, x1, y1] = v.bbox, c = map.getCanvas();
+      const url = `${SVC.spr}/identify?geometry=${encodeURIComponent(JSON.stringify({ xmin: x0, ymin: y0, xmax: x1, ymax: y1, spatialReference: { wkid: 3857 } }))}` +
+        `&geometryType=esriGeometryEnvelope&sr=3857&layers=all:${[...new Set(grp.ids)].join(',')}${layerDefs(grp.ls)}&tolerance=0&mapExtent=${x0},${y0},${x1},${y1}` +
+        `&imageDisplay=${c.clientWidth},${c.clientHeight},96&returnGeometry=false&returnFieldName=false&f=json`;
+      try {
+        const j = await getJSON(url); if (my !== emptyGen) return;
+        const have = new Set((j.results || []).map(r => r.layerId));
+        const empty = grp.ls.filter(l => !l.ids.some(id => have.has(id))).map(l => `„${l.label}“`);
+        if (empty.length) emptyNote(`Šiame žemėlapio plote nėra: ${empty.join(', ')}. Šie planai parengti ne visur – pabandyk nutolinti ar pasislinkti.`);
+      } catch { /* TPDR neleidžia užklausos iš naršyklės – nieko nerodome */ }
+    }
     const loading = $('#planLoad');
     let reqT, gen = 0;
     function refresh() {
       clearTimeout(reqT);
       reqT = setTimeout(() => {
-        if (!on.size) { loading.hidden = true; return; }
-        if (!flat()) { box.hidden = true; note('Planai rodomi tik žiūrint tiesiai iš viršaus (be pakreipimo ir pasukimo).'); return; }
+        if (!on.size) { loading.hidden = true; hideAll(); note(''); emptyNote(''); return; }
         box.hidden = false;
-        const c = map.getCanvas(), w = c.clientWidth, h = c.clientHeight, k = Math.min(2, window.devicePixelRatio || 1);
-        const b = map.getBounds(), [x0, y0] = merc(b.getWest(), b.getSouth()), [x1, y1] = merc(b.getEast(), b.getNorth());
-        const bbox = [x0, y0, x1, y1];
-        const W = Math.min(4096, Math.round(w * k)), H = Math.min(4096, Math.round(h * k));
-        const scale = (x1 - x0) / w * 96 / 0.0254;           // ArcGIS mastelis, kurį serveris naudos
+        const v = OverlayWarp.view(map), { bbox, W, H, scale } = v;   // scale – ArcGIS mastelis, kurį serveris naudos
         const z = map.getZoom(), hidden = [], bySvc = new Map();
         for (const l of on) {
           if (l.minzoom && z < l.minzoom) { hidden.push(l.label); continue; }
@@ -129,16 +150,17 @@
           bySvc.get(svc).ids.push(...ids); bySvc.get(svc).ls.push(l);
         }
         imgs.forEach((o, svc) => { if (!bySvc.has(svc)) { o.el.hidden = true; o.bbox = null; } });
+        checkEmpty(bySvc.get('spr'), v);
         note(hidden.length ? `Priartink, kad matytum: ${hidden.join(', ')}.` : '');
         const my = ++gen; let pending = bySvc.size;
         loading.hidden = !pending; loading.textContent = 'Kraunami planai…';
         const done = () => { if (my === gen && --pending <= 0) loading.hidden = true; };
         for (const [svc, { ids, ls }] of bySvc) {
           const o = imgFor(svc);
-          const url = `${SVC[svc]}/export?bbox=${bbox.join(',')}&bboxSR=3857&imageSR=3857&size=${W},${H}&dpi=${Math.round(96 * W / w)}&format=png32&transparent=true&layers=show:${[...new Set(ids)].join(',')}${svc === 'spr' ? layerDefs(ls) : ''}&f=image`;
+          const url = `${SVC[svc]}/export?bbox=${bbox.join(',')}&bboxSR=3857&imageSR=3857&size=${W},${H}&dpi=${v.dpi}&format=png32&transparent=true&layers=show:${[...new Set(ids)].join(',')}${svc === 'spr' ? layerDefs(ls) : ''}&f=image`;
           const im = new Image();
           const to = setTimeout(() => { if (my !== gen) return; im.src = ''; loading.hidden = false; loading.textContent = 'TPDR serveris neatsakė per 25 s – pabandyk priartinti arba vėliau.'; }, 25000);
-          im.onload = () => { clearTimeout(to); if (my !== gen) return; o.el.src = im.src; o.bbox = bbox; o.el.hidden = false; place(o); done(); };
+          im.onload = () => { clearTimeout(to); if (my !== gen) return; o.el.src = im.src; o.bbox = bbox; o.css = v.css; o.el.hidden = false; place(o); done(); };
           im.onerror = () => { clearTimeout(to); if (my !== gen) return; loading.hidden = false; loading.textContent = 'TPDR vaizdo negrąžino – paslauga gali būti laikinai neprieinama.'; };
           im.src = url;
         }
@@ -186,7 +208,7 @@
       if (!on.size) return;
       const head = `<div class="leg-head"><b>Teritorijų planavimas</b><button type="button" class="iconbtn plan-x" aria-label="Išjungti planus">×</button></div>
         ${focus ? `<p class="src plan-for">Tik ${esc(focus.name.replace(/savivaldybė$/, 'savivaldybės'))} bendrasis planas · <button type="button" class="se-link" data-act="unfocus">visa Lietuva</button></p>` : ''}
-        <div class="geo-op plan-opl"><label for="planOpL">Ryškumas</label><input type="range" id="planOpL" min="0.2" max="1" step="0.05" value="${opacity}"><output></output></div>`;
+        <p class="note plan-emptyl"${lastEmpty ? '' : ' hidden'}>${esc(lastEmpty)}</p><div class="geo-op plan-opl"><label for="planOpL">Ryškumas</label><input type="range" id="planOpL" min="0.2" max="1" step="0.05" value="${opacity}"><output></output></div>`;
       legendBox.innerHTML = head + '<div class="plan-leg"><p class="hint">Įkeliama legenda…</p></div>';
       const ld = await loadLegend();
       const pl = legendBox.querySelector('.plan-leg'); if (!pl) return;
