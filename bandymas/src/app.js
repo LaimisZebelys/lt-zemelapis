@@ -1121,9 +1121,11 @@ function bindUI() {
       try { u = fs.length === 1 ? turf.feature(fs[0]) : turf.union(turf.featureCollection(fs.map(g => turf.feature(g)))); } catch (err) { console.warn('sudėjimas', err); }
       if (!u) return null;
       // mažytės skylės ir trupiniai tarp gretimų sklypų – lauk
+      // mažytės skylės ir trupiniai tarp gretimų teritorijų – lauk (riba didėja su plotu: sklypams ~2 m², seniūnijoms ~100 m²)
+      const lim = Math.max(2, turf.area(u) * 1e-6);
       const polys = (u.geometry.type === 'Polygon' ? [u.geometry.coordinates] : u.geometry.coordinates)
-        .map(rings => [rings[0], ...rings.slice(1).filter(r => turf.area(turf.polygon([r])) > 2)])
-        .filter(rings => turf.area(turf.polygon([rings[0]])) > 2);
+        .map(rings => [rings[0], ...rings.slice(1).filter(r => turf.area(turf.polygon([r])) > lim)])
+        .filter(rings => turf.area(turf.polygon([rings[0]])) > lim);
       if (!polys.length) return null;
       return polys.length === 1 ? { type: 'Polygon', coordinates: polys[0] } : { type: 'MultiPolygon', coordinates: polys };
     };
@@ -1136,8 +1138,19 @@ function bindUI() {
       const g = vis('gyv-fill') && map.queryRenderedFeatures(e.point, { layers: ['gyv-fill'] })[0];
       if (g) { const u = unionOf(sameParts(['gyv-fill'], 'code', g.properties.code)); if (u) return { key: 'g:' + g.properties.code, name: g.properties.name, geometry: u }; }
       const hit = pick(e.point);
-      if (hit) { const f = data[hit.source].features[hit.id]; return { key: hit.source + ':' + f.properties.name, name: f.properties.name, geometry: f.geometry }; }
+      if (hit) { const f = data[hit.source].features[hit.id]; return { key: hit.source + ':' + f.properties.name, name: f.properties.name, geometry: f.geometry, lvl: hit.source }; }
       return null;
+    }
+    // administraciniams vienetams – detalios ribos (tokios pat, kokios rodomos priartinus), įkeliamos tik prireikus
+    const detCache = {};
+    async function detailed(t) {
+      if (!t?.lvl) return t;
+      try {
+        detCache[t.lvl] ||= fetch(`data/rc/detalios-${t.lvl}.json.gz?v=${window.APP_V || ''}`).then(async r => { if (!r.ok) throw 0; return JSON.parse(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text()); })
+          .then(fc => new Map(fc.features.map(f => [f.properties.n, f.geometry])));
+        const g = (await detCache[t.lvl]).get(t.name); if (g) return { ...t, geometry: g };
+      } catch { delete detCache[t.lvl]; }
+      return t;
     }
     function draw0() {
       const fs = [...parts.values()].map(x => ({ type: 'Feature', geometry: x.geometry, properties: { part: 1 } }));
@@ -1161,9 +1174,10 @@ function bindUI() {
         <div class="btnrow"><button class="primary" data-mrg="save">${base && parts.has('d:' + base) ? 'Atnaujinti brėžinį' : 'Išsaugoti kaip brėžinį'}</button><button data-mrg="clear">Išvalyti</button></div>`
         : '<p class="hint">Dar nieko nepridėta.</p>'}`;
     }
-    function toggle(t) {
+    async function toggle(t) {
       if (!t) return;
-      if (parts.has(t.key)) parts.delete(t.key); else parts.set(t.key, t);
+      if (parts.has(t.key)) parts.delete(t.key);
+      else { parts.set(t.key, t); const d = await detailed(t); if (parts.get(t.key) === t) parts.set(t.key, d); }
       if (t.drawing && !base) base = t.drawing;
       draw0();
     }
@@ -1189,7 +1203,7 @@ function bindUI() {
         const name = lvl === 'parcel' ? 'Sklypas ' + (f.properties.cadastral_number || '') : f.properties.name;
         if (!drawOpen) openDraw(true, true);
         if (tool !== 'merge') setTool('merge');
-        if (!parts.has(key)) toggle({ key, name, geometry: f.geometry }); else info();
+        if (!parts.has(key)) toggle({ key, name, geometry: f.geometry, lvl: lvl === 'parcel' ? null : lvl }); else info();
       }
     };
   })();

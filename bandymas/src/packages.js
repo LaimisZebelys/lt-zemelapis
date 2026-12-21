@@ -45,7 +45,7 @@ window.Packages = function (A) {
 
   // ---------- ataskaitos langas ----------
   const CSS = `
-    @page{size:A4;margin:16mm 14mm}
+    @page{size:A4 portrait;margin:14mm 13mm 16mm}
     *{box-sizing:border-box} body{font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1f1e1c;background:#f3f2ef;margin:0}
     .page{max-width:860px;margin:0 auto;background:#fff;padding:32px 40px 48px;min-height:100vh}
     header{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;border-bottom:2px solid #1f1e1c;padding-bottom:12px;margin-bottom:20px}
@@ -85,7 +85,18 @@ window.Packages = function (A) {
     @media print{details:not([open])>*:not(summary){display:block}}
     footer{margin-top:28px;padding-top:10px;border-top:1px solid #e3e0da;color:#7a756c;font-size:11.5px}
     a{color:#0b5cad}
-    @media print{body{background:#fff}.page{padding:0;max-width:none}.tools,.files,.noprint{display:none!important}}
+    .printonly{display:none}
+    @media print{
+      html,body{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+      body{background:#fff;font-size:12.5px} .page{padding:0;max-width:none;min-height:0}
+      .tools,.files,.noprint{display:none!important} .printonly{display:block}
+      /* skyriai gali persikelti į kitą puslapį dalimis – kad neliktų tuščių puslapių; neskaidomi tik smulkūs blokai */
+      section{break-inside:auto;margin-bottom:16px} h2,h3{break-after:avoid} header{break-after:avoid}
+      .vis,.map,.kv,tr,.donut,.chart,.fsum,.ftrend,.fbar,.note,img,svg{break-inside:avoid}
+      .vis img,.map img{max-height:85mm;object-fit:cover}
+      .hint,.src,.kv small,header .brand,.sub{color:#4d4943} .kv span,th{color:#2f2c28}
+      a{color:#1f1e1c;text-decoration:none}
+    }
     @media(max-width:640px){.page{padding:20px 16px}.grid2,.map{grid-template-columns:1fr}}`;
   const row = (k, v) => v == null || v === '' ? '' : `<div class="kv"><span>${k}</span><b>${v}</b></div>`;
   const pct = (a, tot) => tot ? fmt(a / tot * 100, a / tot < 0.1 ? 1 : 0) + ' %' : '–';
@@ -323,9 +334,9 @@ window.Packages = function (A) {
     filesSection(w, poly, meta);
   }
   function filesSection(w, poly, meta) {
-    const s = w.document.createElement('section'); s.className = 'noprint';
-    s.innerHTML = `<h2>3D failai</h2><p class="hint">Reljefas su horizontalėmis, sklypo kontūras ir aplinkiniai pastatai (jei žemėlapyje įjungti „3D pastatai“). Koordinatės LKS94, aukščiai LAS07.</p>
-      <div class="files"><button data-k="ifc">IFC (Revit, ArchiCAD)</button><button data-k="dxf">DXF (AutoCAD, Civil 3D)</button><button data-k="obj">OBJ (Blender)</button></div><p class="hint" id="fprog"></p>`;
+    const s = w.document.createElement('section');
+    s.innerHTML = `<h2>3D failai</h2><p class="hint noprint">Reljefas su horizontalėmis, sklypo kontūras ir aplinkiniai pastatai (jei žemėlapyje įjungti „3D pastatai“). Koordinatės LKS94, aukščiai LAS07.</p>
+      <p class="printonly hint">3D modelius (IFC – Revit, ArchiCAD; DXF – AutoCAD, Civil 3D; OBJ – Blender) su reljefu, horizontalėmis, ploto kontūru ir pastatais atsisiųsi svetainėje lt-zemelapis.lt – atsidarius šią ataskaitą, jos apačioje. PDF faile jų nėra.</p><div class="files"><button data-k="ifc">IFC (Revit, ArchiCAD)</button><button data-k="dxf">DXF (AutoCAD, Civil 3D)</button><button data-k="obj">OBJ (Blender)</button></div><p class="hint" id="fprog"></p>`;
     w.document.getElementById('m').appendChild(s);
     s.querySelector('.files').onclick = e => { const k = e.target.closest('[data-k]')?.dataset.k; if (k) A.exportFile(k, { ...poly, properties: { ...(poly.properties || {}), name: meta.fileName || meta.name } }, s.querySelector('#fprog')); };
   }
