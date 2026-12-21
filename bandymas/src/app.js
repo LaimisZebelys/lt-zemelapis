@@ -177,6 +177,7 @@ async function init() {
   map.addLayer({ id: 'sel-line', type: 'line', source: 'sel', paint: { 'line-color': '#ff6a00', 'line-width': 3.5 } });
 
   initDraw();
+  map.on('styledata', () => { if (!stacking) restackSoon(); });
   geo = GeoLayers({ map, root: $('#geoPanel'), beforeLayer: 'seniunijos-fill', esc, pointRows, showCard: html => { cardFeature = null; setSel(null); showCard(html); } });
   buildings = Buildings({ map, base: C.buildings, baseLocal: C.buildingsLocal, legendBox: $('#bldLegend'), esc, fmt, pointRows, showCard: html => { cardFeature = null; setSel(null); showCard(html); },
     before: () => map.getLayer('sel-line') ? 'sel-line' : undefined });
@@ -188,6 +189,10 @@ async function init() {
   nets.init();
   { const box = document.createElement('div'); box.className = 'osm-box'; $('#netPanel').append(box);
     osmNets = OsmNetworks({ map, root: box, esc, fmt, pointRows, beforeLayer: 'dr-hit', showCard: html => { cardFeature = null; setSel(null); showCard(html); } }); }
+  try {
+    pkgs = Packages({ map, esc, fmt, fmtArea, fmtLen, data, geo, buildings, plans, populationIn, parentOf, demTiles: C.dem.tiles,
+      senPop: loadSenPop, highlight: f => setSel(f), exportFile: (k, f, prog) => exportCurrent(k, f, prog) });
+  } catch (e) { console.warn('paketai', e); }
   try { AddressSearch({ map, esc, pointRows, button: $('#addrBtn'), showCard: html => { cardFeature = null; setSel(null); showCard(html); } }); } catch (e) { console.warn('adresai', e); }
   try { themes = Themes({ map, esc, pointRows, beforeLayer: 'dr-hit', showCard: html => { cardFeature = null; setSel(null); showCard(html); } }); } catch (e) { console.warn('temos', e); }
   bindUI();
@@ -420,6 +425,26 @@ function syncAdminVisibility() {
     setVis('off-' + key, off);
   }
 }
+// ---------- sluoksnių tvarka: plotai apačioje, linijos virš jų, taškai ir užrašai viršuje ----------
+// Naudotojas legendoje gali kelti (▲) ar nuleisti (▼) sluoksnių grupę – tai turi viršų prieš automatinę tvarką.
+const STACK_SKIP = /^(bg|base-|topo-|relief$|hillshade$)/, STACK_TOP = /^(sel-line|dr-|td-)/;
+const TIER = { fill: 0, raster: 0, heatmap: 0, 'fill-extrusion': 0, 'color-relief': 0, hillshade: 0, line: 1, circle: 2, symbol: 2 };
+let stacking = false, stackT = 0;
+function restack() {
+  if (stacking || !map.isStyleLoaded?.()) return;
+  const all = map.getStyle().layers, top = all.filter(l => STACK_TOP.test(l.id)).map(l => l.id);
+  const mid = all.filter(l => !STACK_SKIP.test(l.id) && !STACK_TOP.test(l.id));
+  const key = l => { const r = window.LegendDock?.rankOf(l) || 0; const t = /^hist-/.test(l.id) ? 0.5 : (TIER[l.type] ?? 1); return r > 0 ? 10 + r : r < 0 ? -1 + t / 10 : t; };
+  const want = mid.map((l, i) => [l, key(l), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(x => x[0].id);
+  const cur = mid.map(l => l.id);
+  if (want.every((id, i) => id === cur[i])) return;
+  stacking = true;
+  try { for (let i = want.length - 1; i >= 0; i--) map.moveLayer(want[i], want[i + 1] || top[0]); } catch (e) { console.warn('restack', e); }
+  stacking = false;
+}
+const restackSoon = () => { clearTimeout(stackT); stackT = setTimeout(restack, 60); };
+document.addEventListener('legend-order', restackSoon);
+
 // Gyvenamosios vietovės ir gatvės (RC adresų registras per govlt/national-boundaries)
 function toggleRcExtra() {
   const gv = $('#lyr-gyvvietes').checked, gt = $('#lyr-gatves').checked;
@@ -670,6 +695,7 @@ function adminCard(lvl, f, lngLat) {
       ${edited ? '<button data-act="reset">Grąžinti originalą</button>' : ''}
       <a class="btn" href="https://lt.wikipedia.org/wiki/${encodeURIComponent(p.name.replace(/ /g, '_'))}" target="_blank" rel="noopener">Vikipedija</a>
     </div>
+    ${pkgs ? pkgs.buttons('admin', 'data-act-pkg') : ''}
     <p class="prog" id="prog"></p>`);
   if (lvl === 'savivaldybes' && window.Government) Government.load().then(() => {
     const box = $('#govBox'); if (!box || cardFeature?.f !== f) return;
@@ -715,7 +741,7 @@ function parcelCard(f, lngLat) {
       <button data-act="ifc" title="Revit, ArchiCAD – sklypo reljefas ir pastatai su LKS94">3D modelis IFC</button>
       <button data-act="dxf" title="AutoCAD, Civil 3D – LKS94 koordinatės">3D modelis DXF</button>
       <button data-act="obj" title="Blender, žaidimų varikliai">3D reljefas (.obj)</button>
-    </div><p class="prog" id="prog"></p>
+    </div>${pkgs ? pkgs.buttons('parcel', 'data-act-pkg') : ''}<p class="prog" id="prog"></p>
     <p class="src">Šaltinis: Registrų centras, atviri duomenys (CC BY 4.0).</p>`);
   return parcelFeature(f);
 }
@@ -725,7 +751,9 @@ function parcelFeature(f) {
   const parts = map.queryRenderedFeatures({ layers: [f.layer.id] }).filter(x => (x.properties.unique_number ?? x.properties.cadastral_number) === id);
   let g = f;
   if (parts.length > 1) { try { g = turf.union(turf.featureCollection(parts.map(x => turf.feature(x.geometry)))) || f; } catch {} }
-  return { type: 'Feature', geometry: g.geometry, properties: { name: 'sklypas ' + String(f.properties.cadastral_number || id || '').replace(/[:/]/g, '-') } };
+  const P = f.properties, purpose = P.purpose_id != null && LAND_PURPOSE[P.purpose_id] ? `${landGroup(+P.purpose_id)}${LAND_PURPOSE[P.purpose_id] !== landGroup(+P.purpose_id) ? ' – ' + LAND_PURPOSE[P.purpose_id] : ''}` : null;
+  return { type: 'Feature', geometry: g.geometry, properties: { name: 'sklypas ' + String(P.cadastral_number || id || '').replace(/[:/]/g, '-'),
+    cadastral_number: P.cadastral_number, unique_number: P.unique_number, area_ha: P.area_ha, purpose } };
 }
 
 const HINTS = {
@@ -785,16 +813,16 @@ async function exportCurrent(kind, f = cardFeature?.f, prog = $('#prog')) {
       res.info.bld = b.list.length; res.info.bldNote = b.note;
     }
     if (kind === 'obj') download(base + '.obj', res.obj + extra, 'text/plain');
-    else if (kind === 'ifc') { prog.textContent = 'Kuriamas IFC…'; download(base + '.ifc', modelExport.ifc({ mesh: res.mesh, buildings: blist, ground: res.ground, name: base, useName: u => buildings?.useName(u), srcName: x => buildings?.srcName(x) }), 'application/x-step'); }
-    else if (kind === 'dxf') { prog.textContent = 'Kuriamas DXF…'; download(base + '.dxf', modelExport.dxf({ mesh: res.mesh, buildings: blist, ground: res.ground }), 'application/dxf'); }
+    else if (kind === 'ifc') { prog.textContent = 'Kuriamas IFC…'; download(base + '.ifc', modelExport.ifc({ mesh: res.mesh, buildings: blist, ground: res.ground, name: base, useName: u => buildings?.useName(u), srcName: x => buildings?.srcName(x), boundary: f.geometry?.type === 'Polygon' ? f : null, props: f.properties || {} }), 'application/x-step'); }
+    else if (kind === 'dxf') { prog.textContent = 'Kuriamas DXF…'; download(base + '.dxf', modelExport.dxf({ mesh: res.mesh, buildings: blist, ground: res.ground, boundary: f.geometry?.type === 'Polygon' ? f : null, props: f.properties || {}, name: base, useName: u => buildings?.useName(u) }), 'application/dxf'); }
     else download(`${base}_${i.cols}x${i.rows}.r16`, res.r16, 'application/octet-stream');
-    const coordNote = kind === 'ifc' ? ' Koordinatės: LKS94 (EPSG:3346) per IfcMapConversion, aukščiai LAS07.' : kind === 'dxf' ? ' Koordinatės: LKS94 (EPSG:3346), metrai.' : '';
+    const coordNote = kind === 'ifc' ? ' Sluoksniai: reljefas, horizontalės, riba, pastatai (su savybėmis). LKS94 per IfcMapConversion, aukščiai LAS07. Revit: geriau atidaryti per „Open → IFC“, ne susieti.' : kind === 'dxf' ? ' Sluoksniai: RELJEFAS, HORIZONTALES, HORIZ_ZYMES, SKLYPO_RIBA, PASTATAI, PASTATU_AUKSCIAI, INFO. LKS94, metrai.' : '';
     prog.textContent = `Paruošta: ${i.cols}×${i.rows} taškų, žingsnis ${fmt(i.step, 1)} m, aukščiai ${fmt(i.rawMin, 0)}–${fmt(i.rawMax, 0)} m.` + (i.bld != null ? ` Pastatų: ${fmt(i.bld)}${i.bldNote ? ' (' + i.bldNote + ')' : ''}.` : (model ? ' Įjunk „3D pastatai“, kad pastatai būtų įtraukti.' : '')) + coordNote;
   } catch (e) { prog.textContent = 'Nepavyko: ' + e.message; }
 }
 
 // ---------- braižymas ----------
-let draw, drawings, tool = 'static', editing = null, drawOpen = false;
+let draw, drawings, tool = 'static', editing = null, drawOpen = false, pkgs = null;
 function initDraw() {
   const T = window.terraDraw;
   // visos figūros tempimas – tik palaikius pelę (žr. drawings.js), kad netyčia nepastumtum
@@ -818,7 +846,9 @@ function initDraw() {
     map, draw, esc, fmt, fmtArea, fmtLen, download, measureRows, showCard, hideCard, UNITS,
     setTool, panelOpen: () => drawOpen, openPanel: () => { if (!drawOpen) openDraw(true, true); },
     clearInfo: () => { $('#drawInfo').innerHTML = ''; },
-    exportTerrain: (kind, f, prog) => exportCurrent(kind, f, prog)
+    exportTerrain: (kind, f, prog) => exportCurrent(kind, f, prog),
+    openPackage: (k, f) => pkgs?.open(k, f, { name: f.properties?.name || 'Nubraižytas plotas', fileName: f.properties?.name }),
+    pkgButtons: () => pkgs ? pkgs.buttons('drawing', 'data-dr-pkg') : ''
   });
   const DRAW_MODES = ['point', 'linestring', 'polygon', 'rectangle', 'circle', 'freehand'];
   draw.on('change', ids => { liveMeasure(ids); drawings.liveGeom(ids); });
@@ -972,6 +1002,13 @@ function bindUI() {
   $('#editCancel').onclick = () => drawings.isGeom() ? drawings.endGeom(false) : endEdit(false);
   $('#cardClose').onclick = () => { hideCard(); if (!drawOpen) drawings.deselect(); };
   $('#cardBody').addEventListener('click', e => {
+    const pk = e.target.closest('[data-act-pkg]')?.dataset.actPkg;
+    if (pk && cardFeature && pkgs) {
+      const { lvl, f } = cardFeature;
+      if (lvl === 'parcel') pkgs.open(pk, f, { name: 'Sklypas ' + (f.properties.cadastral_number || ''), props: f.properties, fileName: f.properties.name });
+      else pkgs.open(pk, f, { name: f.properties.name, lvl, parent: lvl === 'seniunijos' ? parentOf(f, 'savivaldybes')?.properties.name : lvl === 'savivaldybes' ? parentOf(f, 'apskritys')?.properties.name : '' });
+      return;
+    }
     const a = e.target.closest('[data-act]')?.dataset.act; if (!a) return;
     if (a === 'edit') startEdit();
     if (a === 'bp') {

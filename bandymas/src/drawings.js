@@ -184,7 +184,7 @@
           ${it.geometry.type !== 'Point' ? '<button data-dr="undo" title="Grąžinti formą, kokia buvo pasirinkus">Atšaukti formos pakeitimus</button>' : ''}<button data-dr="zoom">Rodyti</button><button data-dr="kmz">Atsisiųsti KMZ</button>
           ${g === 'Polygon' ? '<button data-dr="ifc" title="Revit, ArchiCAD">3D modelis IFC</button><button data-dr="dxf" title="AutoCAD, Civil 3D">3D modelis DXF</button><button data-dr="obj">3D reljefas (.obj)</button><button data-dr="r16">Aukščių žemėlapis (.r16)</button>' : ''}
           <button class="danger" data-dr="del">Ištrinti</button>
-        </div><p class="prog" id="drProg"></p>`;
+        </div>${g === 'Polygon' && A.pkgButtons ? A.pkgButtons() : ''}<p class="prog" id="drProg"></p>`;
       box.hidden = false;
       if (isNew) { const n = box.querySelector('.dr-name'); n.focus(); n.select(); }
     }
@@ -391,6 +391,7 @@
       const it = byId(selId); if (!it) return;
       const c = e.target.closest('[data-color]')?.dataset.color;
       if (c) { it.style.stroke = c; if (it.geometry.type === 'Polygon') it.style.fill = c; changed(it); editor(it.id); return; }
+      const pk = e.target.closest('[data-dr-pkg]')?.dataset.drPkg; if (pk) { A.openPackage?.(pk, feat(it)); return; }
       const a = e.target.closest('[data-dr]')?.dataset.dr; if (!a) return;
       if (a === 'close' || a === 'ok') { closeNew(true); select(null); }
       if (a === 'discard') { closeNew(false); select(null); }

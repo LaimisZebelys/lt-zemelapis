@@ -698,3 +698,13 @@ details.serv li{margin:3px 0}
 .report-box .btnrow{margin-top:8px}
 .maplibregl-canvas-container.dr-moving,.maplibregl-canvas-container.dr-moving canvas{cursor:move!important}
 #topbar h1 .beta{display:inline-block;vertical-align:middle;margin-left:6px;padding:3px 7px;border:0;border-radius:999px;background:#f2b705;font:700 11px/1 var(--font);letter-spacing:.06em;text-transform:uppercase;color:#1f1e1c;cursor:help;position:relative;top:-2px}
+/* informaciniai paketai kortelėse */
+.pkg-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0 2px;padding-top:8px;border-top:1px solid var(--line)}
+.pkg-lbl{font-size:12px;color:var(--muted);width:100%}
+.pkg-row button{border:1px solid var(--accent);color:var(--ink);background:transparent;border-radius:8px;padding:6px 10px;cursor:pointer;font:500 13px var(--font)}
+.pkg-row button:hover{background:var(--accent);color:#fff}
+/* legenda: sluoksnio kėlimas / nuleidimas */
+.ld-sec>summary{display:flex;align-items:center;gap:6px}
+.ld-ord{margin-left:auto;display:inline-flex;gap:2px}
+.ld-ord button{border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:5px;width:20px;height:18px;padding:0;font-size:9px;line-height:1;cursor:pointer}
+.ld-ord button:hover{color:var(--ink);border-color:var(--ink)}

@@ -165,7 +165,7 @@
       if (!show) { LegendDock.remove(key); return; }
       const cls = l.chips ? l.chips.filter(c => l.active?.has(c[0])).map(c => l.classes[c[0]]) : Object.values(l.classes);
       const html = `<ul class="geo-sw">${cls.map(([t, c]) => `<li><i style="background:${c}${l.type === 'circle' ? ';border-radius:50%' : ''}"></i>${esc(t)}</li>`).join('')}</ul>`;
-      LegendDock.set(key, { title: l.chips ? l.chips.filter(c => l.active?.has(c[0])).map(c => c[1]).join(', ') : l.label, html, about: l.about });
+      LegendDock.set(key, { match: `^tem-${l.id}(-|$)`, title: l.chips ? l.chips.filter(c => l.active?.has(c[0])).map(c => c[1]).join(', ') : l.label, html, about: l.about });
     }
 
     // ---------- kortelės ----------

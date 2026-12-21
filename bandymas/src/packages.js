@@ -1,0 +1,362 @@
+// Informaciniai paketai: paspaudus teritoriją ar sklypą – išsami ataskaita naujame lange (spausdinama / PDF per naršyklę).
+//   design   – projektuotojo paketas (sklypas ar nubraižytas plotas): vieta, kontūras ir LKS94 kampai, reljefas,
+//              gruntai ir dirvožemis, apribojimai (saugomos teritorijos, Natura 2000, potvyniai, paveldas), pastatai,
+//              planavimo dokumentai, 3D failai
+//   nature   – gamtos ir žemės paketas (bet kuris plotas): žemės danga, gruntai, dirvožemis, požeminis vanduo,
+//              saugomos teritorijos, potvyniai, gamtos paveldas
+//   overview – teritorijos apžvalga (savivaldybė, seniūnija, apskritis): gyventojai, pagrindiniai statistikos rodikliai
+//              su vieta tarp kitų, seniūnijos, valdžia ir biudžetas, 2024 m. Seimo rinkimai, gamta
+window.Packages = function (A) {
+  const { map, esc, fmt, fmtArea, fmtLen } = A;
+  const TITLES = { design: 'Projektuotojo paketas', nature: 'Gamtos ir žemės paketas', overview: 'Teritorijos apžvalga' };
+
+  // ---------- duomenys ----------
+  const gzCache = new Map();
+  async function gz(url) {
+    if (!gzCache.has(url)) gzCache.set(url, (async () => {
+      const r = await fetch(new URL(url, document.baseURI).href + (url.includes('?') ? '' : '?v=' + (window.APP_V || '')));
+      if (!r.ok) throw new Error(url + ' ' + r.status);
+      const buf = new Uint8Array(await r.arrayBuffer());
+      if (buf[0] === 0x1f && buf[1] === 0x8b) return JSON.parse(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
+      return JSON.parse(new TextDecoder().decode(buf));
+    })().catch(e => { gzCache.delete(url); throw e; }));
+    return gzCache.get(url);
+  }
+  const bboxHit = (a, b) => !(a[2] < b[0] || a[0] > b[2] || a[3] < b[1] || a[1] > b[3]);
+  // kiek ploto (m²) kiekvienas sluoksnio poligonas užima tiriamame plote
+  async function overlaps(file, poly, nameOf) {
+    const d = await gz(`data/tem/${file}.json.gz`), pb = turf.bbox(poly), res = new Map();
+    for (const f of d.features) {
+      if (!f.geometry || !f.geometry.type.includes('Polygon')) continue;
+      const fb = f.bbox || (f.bbox = turf.bbox(f)); if (!bboxHit(pb, fb)) continue;
+      let x = null; try { x = turf.intersect(turf.featureCollection([turf.feature(poly.geometry), turf.feature(f.geometry)])); } catch {}
+      if (!x) continue;
+      const a = turf.area(x); if (a < 1) continue;
+      const k = nameOf(f.properties); res.set(k, (res.get(k) || 0) + a);
+    }
+    return [...res.entries()].sort((a, b) => b[1] - a[1]);
+  }
+  async function pointsNear(file, poly, bufM) {
+    const d = await gz(`data/tem/${file}.json.gz`);
+    const area = bufM ? turf.buffer(poly, bufM / 1000, { units: 'kilometers' }) : poly, pb = turf.bbox(area);
+    return d.features.filter(f => { const c = f.geometry.coordinates; return c[0] >= pb[0] && c[0] <= pb[2] && c[1] >= pb[1] && c[1] <= pb[3] && turf.booleanPointInPolygon(c, area); })
+      .map(f => ({ ...f.properties, inside: turf.booleanPointInPolygon(f.geometry.coordinates, poly), c: f.geometry.coordinates }));
+  }
+
+  // ---------- ataskaitos langas ----------
+  const CSS = `
+    @page{size:A4;margin:16mm 14mm}
+    *{box-sizing:border-box} body{font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1f1e1c;background:#f3f2ef;margin:0}
+    .page{max-width:860px;margin:0 auto;background:#fff;padding:32px 40px 48px;min-height:100vh}
+    header{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;border-bottom:2px solid #1f1e1c;padding-bottom:12px;margin-bottom:20px}
+    header .brand{font:600 12px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#7a756c}
+    h1{font:700 26px/1.2 Lora,Georgia,serif;margin:4px 0 2px} .sub{color:#6b665e;margin:0}
+    .tools{display:flex;gap:8px;flex-wrap:wrap} .tools button,.files button{font:500 13px Inter,sans-serif;border:1px solid #c9c4ba;background:#fff;border-radius:8px;padding:7px 12px;cursor:pointer}
+    .tools button.primary{background:#1f1e1c;color:#fff;border-color:#1f1e1c}
+    section{break-inside:avoid;margin:0 0 22px} h2{font:700 16px Inter,sans-serif;margin:0 0 8px;padding-bottom:4px;border-bottom:1px solid #e3e0da}
+    h3{font:600 13px Inter,sans-serif;margin:12px 0 4px;color:#4a463f}
+    .kv{display:flex;justify-content:space-between;gap:16px;padding:3px 0;border-bottom:1px dotted #e6e3dd} .kv span{color:#5d5850} .kv b{font-weight:600;text-align:right}
+    .kv small{color:#8a857c;font-weight:400}
+    .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 28px}
+    .hint,.src{color:#7a756c;font-size:12px} .note{background:#fff7e0;border:1px solid #f0dca0;border-radius:8px;padding:8px 10px;font-size:13px}
+    table{border-collapse:collapse;width:100%;font-size:12.5px} th,td{text-align:left;padding:4px 6px;border-bottom:1px solid #ebe8e2} th{color:#5d5850;font-weight:600}
+    td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+    .geo-dot{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+    .geo-ex{margin:0 0 4px 16px;color:#7a756c;font-size:12px}
+    .bar{height:8px;background:#ece9e3;border-radius:4px;overflow:hidden} .bar i{display:block;height:100%}
+    .seats{display:flex;flex-wrap:wrap;gap:2px;margin:6px 0} .seats i{width:10px;height:10px;border-radius:2px}
+    details.party summary{display:flex;gap:6px;align-items:center;list-style:none;padding:2px 0} details.party summary i{width:10px;height:10px;border-radius:2px} details.party summary span{flex:1}
+    .el-h{font-weight:600;margin:10px 0 4px}
+    .map{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start} .map img,.map svg{width:100%;border:1px solid #e3e0da;border-radius:8px;background:#fafaf8}
+    .load{color:#9a958c;font-style:italic}
+    .files{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+    footer{margin-top:28px;padding-top:10px;border-top:1px solid #e3e0da;color:#7a756c;font-size:11.5px}
+    a{color:#0b5cad}
+    @media print{body{background:#fff}.page{padding:0;max-width:none}.tools,.files,.noprint{display:none!important}}
+    @media(max-width:640px){.page{padding:20px 16px}.grid2,.map{grid-template-columns:1fr}}`;
+  const row = (k, v) => v == null || v === '' ? '' : `<div class="kv"><span>${k}</span><b>${v}</b></div>`;
+  const pct = (a, tot) => tot ? fmt(a / tot * 100, a / tot < 0.1 ? 1 : 0) + ' %' : '–';
+
+  function openWindow(type, name) {
+    const w = window.open('', '_blank');
+    if (!w) { alert('Naršyklė užblokavo naują langą. Leisk iššokančius langus šiai svetainei ir bandyk dar kartą.'); return null; }
+    const today = new Date().toLocaleDateString('lt-LT');
+    w.document.write(`<!doctype html><html lang="lt"><head><meta charset="utf-8"><title>${esc(TITLES[type])} – ${esc(name)}</title>
+      <meta name="viewport" content="width=device-width,initial-scale=1"><style>${CSS}</style></head><body><div class="page">
+      <header><div><div class="brand">Lietuvos žemėlapis · ${esc(TITLES[type])}</div><h1>${esc(name)}</h1><p class="sub">Parengta ${today} · lt-zemelapis.lt</p></div>
+      <div class="tools"><button class="primary" onclick="print()">Spausdinti / PDF</button></div></header>
+      <main id="m"></main>
+      <footer>Ataskaita sudaryta automatiškai iš atvirų valstybės duomenų (Registrų centras, NŽT, Lietuvos geologijos tarnyba, AAA, VSTT, KPD, VDA, VRK – CC BY 4.0) ir OpenStreetMap (ODbL).
+      Duomenys informaciniai: jie nepakeičia geodezinių matavimų, inžinerinių tyrinėjimų ir oficialių registrų išrašų.</footer></div></body></html>`);
+    w.document.close();
+    return w;
+  }
+  // sekcija: iškart antraštė su „skaičiuojama“, turinys įrašomas, kai paruoštas
+  function section(w, title, fn) {
+    const s = w.document.createElement('section');
+    s.innerHTML = `<h2>${title}</h2><p class="load">Skaičiuojama…</p>`;
+    w.document.getElementById('m').appendChild(s);
+    return (async () => {
+      try { const html = await fn(s); if (html != null) s.innerHTML = `<h2>${title}</h2>` + (html || '<p class="hint">Duomenų nėra.</p>'); }
+      catch (e) { s.innerHTML = `<h2>${title}</h2><p class="hint">Nepavyko: ${esc(e.message || e)}</p>`; }
+    })();
+  }
+
+  // ---------- bendros dalys ----------
+  // kontūro brėžinys (SVG) su mastelio juosta ir šiaurės rodykle, LKS94
+  function outlineSvg(poly) {
+    const rings = (poly.geometry.type === 'Polygon' ? [poly.geometry.coordinates] : poly.geometry.coordinates).map(p => p.map(r => r.map(([lo, la]) => toLKS94(lo, la))));
+    const all = rings.flat(2); const xs = all.map(p => p[0]), ys = all.map(p => p[1]);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), W = 400, H = 300, pad = 30;
+    const s = Math.min((W - 2 * pad) / (x1 - x0 || 1), (H - 2 * pad) / (y1 - y0 || 1));
+    const X = x => pad + (x - x0) * s + ((W - 2 * pad) - (x1 - x0) * s) / 2, Y = y => H - pad - (y - y0) * s - ((H - 2 * pad) - (y1 - y0) * s) / 2;
+    const d = rings.map(p => p.map(r => 'M' + r.map(([x, y]) => `${X(x).toFixed(1)},${Y(y).toFixed(1)}`).join('L') + 'Z').join('')).join('');
+    const nice = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000, 10000, 20000, 50000].find(v => v * s > 60) || 100000;
+    const corners = rings.length === 1 && rings[0].length === 1 && rings[0][0].length <= 41 ? rings[0][0].slice(0, -1) : null;
+    return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="Inter,sans-serif" font-size="10">
+      <path d="${d}" fill="#ffd8c2" fill-opacity=".55" stroke="#d1421b" stroke-width="1.6" fill-rule="evenodd"/>
+      ${corners ? corners.map(([x, y], i) => `<circle cx="${X(x)}" cy="${Y(y)}" r="2.4" fill="#d1421b"/><text x="${X(x) + 4}" y="${Y(y) - 4}" fill="#5d5850">${i + 1}</text>`).join('') : ''}
+      <g transform="translate(${W - 18},${H - 34})"><path d="M0,-14 L6,6 L0,2 L-6,6Z" fill="#1f1e1c"/><text y="18" text-anchor="middle" font-weight="700">Š</text></g>
+      <g transform="translate(${pad},${H - 12})"><rect width="${nice * s}" height="4" fill="#1f1e1c"/><text x="${nice * s + 6}" y="5">${nice >= 1000 ? nice / 1000 + ' km' : nice + ' m'}</text></g></svg>`;
+  }
+  function cornerTable(poly) {
+    if (poly.geometry.type !== 'Polygon') return '';
+    const r = poly.geometry.coordinates[0].slice(0, -1); if (r.length > 40) return `<p class="hint">Kontūras turi ${r.length} taškų – koordinatės pateiktos 3D failuose (DXF, IFC).</p>`;
+    let len = 0;
+    const rows = r.map(([lo, la], i) => {
+      const [E, N] = toLKS94(lo, la), [lo2, la2] = r[(i + 1) % r.length], m = turf.distance([lo, la], [lo2, la2], { units: 'meters' }); len += m;
+      return `<tr><td>${i + 1}</td><td class="n">${fmt(N, 2)}</td><td class="n">${fmt(E, 2)}</td><td class="n">${fmt(m, 2)}</td></tr>`;
+    }).join('');
+    return `<table><tr><th>Taškas</th><th class="n">X (šiaurė), m</th><th class="n">Y (rytai), m</th><th class="n">Iki kito taško, m</th></tr>${rows}</table>
+      <p class="hint">Koordinatės LKS94 (EPSG:3346), apskaičiuotos iš viešų kadastro žemėlapio duomenų – orientacinės, ne geodezinių matavimų.</p>`;
+  }
+  async function snapshot(poly) {
+    try {
+      const cam = { center: map.getCenter(), zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch() };
+      A.highlight?.(poly);
+      map.fitBounds(turf.bbox(poly), { padding: 60, animate: false, bearing: 0, pitch: 0, maxZoom: 18 });
+      await new Promise(r => { map.once('idle', r); setTimeout(r, 6000); });
+      const url = await new Promise(r => { map.once('render', () => { try { r(map.getCanvas().toDataURL('image/jpeg', 0.85)); } catch { r(null); } }); map.triggerRepaint(); });
+      map.jumpTo(cam);
+      return url;
+    } catch { return null; }
+  }
+  function adminPlace(poly) {
+    const c = turf.pointOnFeature(poly).geometry.coordinates;
+    const find = lvl => (A.data[lvl]?.features || []).find(f => turf.booleanPointInPolygon(c, f));
+    return { sav: find('savivaldybes'), sen: find('seniunijos'), aps: find('apskritys'), c };
+  }
+  async function terrainStats(poly) {
+    const res = await window.exportTerrain(poly, { tiles: A.demTiles, maxSide: 90 });
+    const m = res.mesh, i = res.info; let sl = 0, n = 0, maxS = 0;
+    for (let t = 0; t < m.tri.length; t += 3) {
+      const P = k => [m.pos[3 * m.tri[t + k]], m.pos[3 * m.tri[t + k] + 1], m.pos[3 * m.tri[t + k] + 2]];
+      const [a, b, c] = [P(0), P(1), P(2)];
+      const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+      const nx = u[1] * v[2] - u[2] * v[1], ny = u[2] * v[0] - u[0] * v[2], nz = u[0] * v[1] - u[1] * v[0];
+      const s = Math.atan2(Math.hypot(nx, ny), Math.abs(nz)) * 180 / Math.PI; sl += s; n++; maxS = Math.max(maxS, s);
+    }
+    const c = turf.pointOnFeature(poly).geometry.coordinates;
+    return { min: i.rawMin, max: i.rawMax, step: i.step, mean: n ? sl / n : 0, maxS, center: res.ground(c[0], c[1]) };
+  }
+  const PROT = { np: 'Nacionalinis parkas', rp: 'Regioninis parkas', rez: 'Rezervatas', dr: 'Draustinis', bios: 'Biosferos poligonas', kt: 'Kita' };
+  const HER = { pil: 'Piliakalnis', baz: 'Bažnyčia', dvr: 'Dvaras', kar: 'Karinis paveldas', kap: 'Kapinės', arc: 'Archeologija', pam: 'Paminklas', ind: 'Industrinis', sod: 'Sodyba', urb: 'Urbanistika', prk: 'Parkas', kt: 'Kita' };
+  const FLOOD = { 10: 'Kartą per 10 metų', 100: 'Kartą per 100 metų', 1000: 'Kartą per 1000 metų' };
+  async function constraintsHtml(poly, total) {
+    const [prot, nat, fl] = await Promise.all([
+      overlaps('saugomos', poly, p => (PROT[p.k] ? PROT[p.k] + ': ' : '') + p.n), overlaps('natura', poly, p => p.n + (p.c ? ` (${p.c})` : '')),
+      overlaps('potvyniai', poly, p => FLOOD[p.r] || 'Potvynių zona')]);
+    const list = (arr, empty) => arr.length ? arr.map(([k, a]) => row(esc(k), `${pct(a, total)} <small>${fmtArea(a)}</small>`)).join('') : `<p class="hint">${empty}</p>`;
+    const flSorted = fl.sort((a, b) => (a[0].includes('10 ') ? 0 : a[0].includes('100 ') ? 1 : 2) - (b[0].includes('10 ') ? 0 : b[0].includes('100 ') ? 1 : 2));
+    return `<h3>Saugomos teritorijos</h3>${list(prot, 'Nepatenka į saugomas teritorijas.')}
+      <h3>Natura 2000</h3>${list(nat, 'Nepatenka į Natura 2000 teritorijas.')}
+      <h3>Potvynių grėsmė</h3>${list(flSorted, 'Potvynių grėsmės zonų nėra.')}
+      <p class="src">VSTT (saugomos teritorijos, Natura 2000), Aplinkos apsaugos agentūra (potvyniai). Teisinį režimą tikslinti valstybės kadastruose.</p>`;
+  }
+  async function heritageHtml(poly) {
+    const [kp, gp] = await Promise.all([pointsNear('paveldas', poly, 200), pointsNear('gamtos-paveldas', poly, 200)]);
+    const li = (arr, cat, link) => arr.slice(0, 15).map(p => `<tr><td>${esc(p.n)}</td><td>${esc(cat[p.k] || '')}</td><td>${p.inside ? 'plote' : 'iki 200 m'}</td><td>${link(p)}</td></tr>`).join('');
+    if (!kp.length && !gp.length) return '<p class="hint">Kultūros ir gamtos paveldo objektų plote ir 200 m aplink nėra.</p>';
+    return `<table><tr><th>Objektas</th><th>Rūšis</th><th>Vieta</th><th></th></tr>
+      ${li(kp, HER, p => `<a href="https://kvr.kpd.lt/heritage/Pages/KVRDetail.aspx?lang=lt&MC=${esc(p.c)}" target="_blank" rel="noopener">KVR ↗</a>`)}
+      ${li(gp, { bot: 'Botaninis', geo: 'Geologinis', hid: 'Hidrografinis', zoo: 'Zoologinis', kt: 'Gamtos paveldas' }, () => '')}</table>
+      ${kp.length + gp.length > 30 ? `<p class="hint">Iš viso ${kp.length + gp.length} objektų, parodyta dalis.</p>` : ''}
+      <p class="src">Kultūros vertybių registras (KPD), gamtos paveldo objektai (VSTT). Paveldo objektų apsaugos zonas tikslinti KVR.</p>`;
+  }
+  const geoSec = (poly, keys, opt) => async () => {
+    if (!A.geo?.report) return '<p class="hint">Geologijos modulis neįkeltas.</p>';
+    const r = await A.geo.report(poly, keys, opt);
+    return r.map(x => `<h3>${esc(x.label)}</h3>${x.html}`).join('') + '<p class="src">INSPIRE geoportalas: Lietuvos geologijos tarnyba, NMA, NŽT, EEA (CORINE 2018). Dalys apskaičiuotos iš tolygiai išdėstytų taškų – apytikslės.</p>';
+  };
+  function linksHtml(poly, place) {
+    const c = turf.pointOnFeature(poly).geometry.coordinates, [E, N] = toLKS94(c[0], c[1]);
+    return `<div class="kv"><span>Regia (RC žemėlapis)</span><b><a href="https://www.regia.lt/map/regia2?lat=${c[1].toFixed(6)}&lng=${c[0].toFixed(6)}&zoom=16" target="_blank" rel="noopener">atidaryti ↗</a></b></div>
+      <div class="kv"><span>Teritorijų planavimo dokumentai (TPDR)</span><b><a href="https://www.tpdr.lt/" target="_blank" rel="noopener">tpdr.lt ↗</a></b></div>
+      <div class="kv"><span>Geoportalas (žemėlapių naršyklė)</span><b><a href="https://www.geoportal.lt/map/#x=${Math.round(E)}&y=${Math.round(N)}&l=10" target="_blank" rel="noopener">atidaryti ↗</a></b></div>
+      <div class="kv"><span>Kultūros vertybių registras</span><b><a href="https://kvr.kpd.lt/heritage/" target="_blank" rel="noopener">kvr.kpd.lt ↗</a></b></div>
+      ${place?.sav ? `<div class="kv"><span>${esc(place.sav.properties.name)}</span><b><a href="https://lt.wikipedia.org/wiki/${encodeURIComponent(place.sav.properties.name.replace(/ /g, '_'))}" target="_blank" rel="noopener">Vikipedija ↗</a></b></div>` : ''}`;
+  }
+
+  // ---------- paketai ----------
+  async function design(w, poly, meta) {
+    const area = turf.area(poly), place = adminPlace(poly), p = meta.props || {};
+    const c = place.c, [E, N] = toLKS94(c[0], c[1]);
+    const m = w.document.getElementById('m');
+    m.insertAdjacentHTML('beforeend', `<section><h2>Vieta ir kontūras</h2><div class="map"><div id="snap"><p class="load">Ruošiamas žemėlapio vaizdas…</p></div>${outlineSvg(poly)}</div>
+      <div class="grid2" style="margin-top:10px"><div>
+      ${p.cadastral_number ? row('Kadastro numeris', esc(p.cadastral_number)) : ''}${p.unique_number ? row('Unikalus Nr.', esc(p.unique_number)) : ''}
+      ${p.purpose ? row('Pagrindinė paskirtis', esc(p.purpose)) : ''}
+      ${row('Plotas', fmtArea(area) + (p.area_ha ? ` <small>(registre ${esc(p.area_ha)} ha)</small>` : ''))}${row('Perimetras', fmtLen(turf.length(turf.polygonToLine(poly)) * 1000))}
+      </div><div>
+      ${row('Savivaldybė', esc(place.sav?.properties.name || '–'))}${row('Seniūnija', esc(place.sen?.properties.name || '–'))}
+      <div id="kvRow"></div>${row('Centras LKS94', `X ${fmt(N, 1)}, Y ${fmt(E, 1)}`)}${row('Centras WGS84', `${c[1].toFixed(6)}, ${c[0].toFixed(6)}`)}
+      </div></div><h3>Kontūro taškai</h3>${cornerTable(poly)}</section>`);
+    snapshot(poly).then(url => { const el = w.document.getElementById('snap'); if (el) el.innerHTML = url ? `<img src="${url}" alt="Vieta žemėlapyje">` : '<p class="hint">Žemėlapio vaizdo gauti nepavyko.</p>'; });
+    gz('data/tem/kadastro-vietoves.json.gz').then(d => {
+      const kv = d.features.find(f => turf.booleanPointInPolygon(c, f)); const el = w.document.getElementById('kvRow');
+      if (el && kv) el.outerHTML = row('Kadastro vietovė', esc(kv.properties.kodas));
+    }).catch(() => {});
+    await Promise.all([
+      section(w, 'Reljefas', async () => {
+        const t = await terrainStats(poly);
+        return row('Aukštis centre', fmt(t.center, 1) + ' m') + row('Žemiausias / aukščiausias taškas', `${fmt(t.min, 1)} / ${fmt(t.max, 1)} m`) + row('Aukščių skirtumas', fmt(t.max - t.min, 1) + ' m')
+          + row('Vidutinis nuolydis', fmt(t.mean, 1) + '°') + row('Didžiausias nuolydis', fmt(t.maxS, 1) + '°')
+          + `<p class="src">Aukščiai – atviras aukščių modelis (žingsnis ~${fmt(t.step, 1)} m), aukščių sistema LAS07. Tikslesniam projektavimui reikalinga topografinė nuotrauka.</p>`;
+      }),
+      section(w, 'Gruntai, dirvožemis ir žemės danga', geoSec(poly, ['litho', 'geom', 'soil', 'erosion', 'peat', 'corine', 'agri', 'gwb'])),
+      section(w, 'Apribojimai', () => constraintsHtml(poly, area)),
+      section(w, 'Kultūros ir gamtos paveldas', () => heritageHtml(poly)),
+      section(w, 'Esami pastatai', async () => {
+        if (!A.buildings) return '<p class="hint">Pastatų duomenys nepasiekiami.</p>';
+        const b = await A.buildings.within(turf.buffer(poly, 0.05, { units: 'kilometers' }), { maxKm2: 6 });
+        if (!b.list.length) return `<p class="hint">Plote ir 50 m aplink pastatų nėra${b.note ? ' (' + esc(b.note) + ')' : ''}.</p>`;
+        const inside = b.list.filter(x => turf.booleanPointInPolygon(x.c, poly));
+        const hs = b.list.map(x => x.h || 0).sort((a, c2) => a - c2);
+        const by = new Map(); for (const x of b.list) { const u = A.buildings.useName(x.p?.u) || 'Kita'; by.set(u, (by.get(u) || 0) + 1); }
+        return row('Pastatų plote', fmt(inside.length)) + row('Pastatų plote ir 50 m aplink', fmt(b.list.length)) + row('Aukštis', `${fmt(hs[0], 1)}–${fmt(hs[hs.length - 1], 1)} m <small>(mediana ${fmt(hs[hs.length >> 1], 1)} m)</small>`)
+          + [...by.entries()].sort((a, c2) => c2[1] - a[1]).slice(0, 8).map(([u, n]) => row(esc(u), fmt(n))).join('')
+          + '<p class="src">Kontūrai – GRPK (SSVA), aukščiai – ES DBSM, OSM arba įvertis pagal paskirtį. Pastatai įtraukiami į 3D failus.</p>';
+      }),
+      section(w, 'Gyventojai aplink', async () => {
+        const r1 = A.populationIn(turf.buffer(poly, 1, { units: 'kilometers' }));
+        return row('Gyventojai iki 1 km ≈', fmt(Math.round(r1.sum / 10) * 10)) + '<p class="src">Įvertis pagal savivaldybių gyventojų tankį (VDA).</p>';
+      }),
+      section(w, 'Teritorijų planavimas', async s => {
+        s.innerHTML = '<h2>Teritorijų planavimas</h2><div id="bp"><p class="load">Ieškoma galiojančių bendrųjų planų…</p></div><h3>Nuorodos</h3>' + linksHtml(poly, place)
+          + '<p class="src">Detaliųjų ir specialiųjų planų sprendinius ir sklypo reglamentus tikslinti TPDR ir savivaldybėje.</p>';
+        if (A.plans?.fillMunicipalityCard) await A.plans.fillMunicipalityCard(s.querySelector('#bp'), { lng: c[0], lat: c[1] });
+        else s.querySelector('#bp').innerHTML = '';
+        return null;
+      })
+    ]);
+    filesSection(w, poly, meta);
+  }
+  function filesSection(w, poly, meta) {
+    const s = w.document.createElement('section'); s.className = 'noprint';
+    s.innerHTML = `<h2>3D failai</h2><p class="hint">Reljefas su horizontalėmis, sklypo kontūras ir aplinkiniai pastatai (jei žemėlapyje įjungti „3D pastatai“). Koordinatės LKS94, aukščiai LAS07.</p>
+      <div class="files"><button data-k="ifc">IFC (Revit, ArchiCAD)</button><button data-k="dxf">DXF (AutoCAD, Civil 3D)</button><button data-k="obj">OBJ (Blender)</button></div><p class="hint" id="fprog"></p>`;
+    w.document.getElementById('m').appendChild(s);
+    s.querySelector('.files').onclick = e => { const k = e.target.closest('[data-k]')?.dataset.k; if (k) A.exportFile(k, { ...poly, properties: { ...(poly.properties || {}), name: meta.fileName || meta.name } }, s.querySelector('#fprog')); };
+  }
+
+  async function nature(w, poly, meta) {
+    const area = turf.area(poly), big = area > 5e7;
+    w.document.getElementById('m').insertAdjacentHTML('beforeend', `<section><h2>Plotas</h2><div class="map"><div id="snap"><p class="load">Ruošiamas žemėlapio vaizdas…</p></div><div>${row('Plotas', fmtArea(area))}${big ? '<p class="hint">Didelis plotas – sudėtis skaičiuojama iš ~1200 tolygiai išdėstytų taškų.</p>' : ''}</div></div></section>`);
+    snapshot(poly).then(url => { const el = w.document.getElementById('snap'); if (el) el.innerHTML = url ? `<img src="${url}" alt="Vieta žemėlapyje">` : ''; });
+    await Promise.all([
+      section(w, 'Žemės danga', geoSec(poly, big ? ['corine'] : ['corine', 'agri', 'eco'])),
+      section(w, 'Gruntai ir reljefo kilmė', geoSec(poly, ['litho', 'geom', 'bio'])),
+      section(w, 'Dirvožemis', geoSec(poly, big ? ['erosion', 'peat'] : ['soil', 'erosion', 'peat'])),
+      section(w, 'Požeminis vanduo', geoSec(poly, ['gwb', 'aquifer'])),
+      section(w, 'Saugomos teritorijos ir potvyniai', () => constraintsHtml(poly, area)),
+      section(w, 'Gamtos ir kultūros paveldas', () => heritageHtml(poly))
+    ]);
+  }
+
+  // ---------- teritorijos apžvalga ----------
+  const OV = ['gyv', 'pokytisp', 'tankis', 'kaimo', 'mediana', 'd65', 'd14', 'gim1000', 'mir1000', 'netomig', 'du', 'duneto', 'pensija', 'nedarboism', 'pasalpa', 'imones', 'invest', 'trukme'];
+  const PCOL = { LSDP: '#d7191c', 'TS-LKD': '#0b8f8a', NA: '#1f3a93', DSVL: '#7b4fb0', LS: '#f28e1c', 'LVŽS': '#3a9d23', LP: '#e75ca7', 'LLRA-KŠS': '#a0522d' };
+  async function overview(w, f, meta) {
+    const lvl = meta.lvl, p = f.properties, area = turf.area(f);
+    const LT = A.data.savivaldybes.features.reduce((a, x) => ({ pop: a.pop + (x.properties.gyventojai || 0), area: a.area + turf.area(x) }), { pop: 0, area: 0 });
+    let pop = p.gyventojai, popNote = '2024 m.';
+    if (lvl === 'seniunijos') { const sp = await A.senPop(); const i = A.data.seniunijos.features.indexOf(f); pop = p.gap ? p.pop2021 : sp?.[i]; popNote = '2021 m. surašymas'; }
+    if (lvl === 'apskritys') { pop = A.data.savivaldybes.features.filter(x => turf.booleanPointInPolygon(turf.pointOnFeature(x), f)).reduce((a, x) => a + (x.properties.gyventojai || 0), 0); }
+    const dens = pop ? pop / (area / 1e6) : null, ltD = LT.pop / (LT.area / 1e6);
+    w.document.getElementById('m').insertAdjacentHTML('beforeend', `<section><h2>Pagrindiniai duomenys</h2><div class="map"><div id="snap"><p class="load">Ruošiamas žemėlapio vaizdas…</p></div><div>
+      ${row('Plotas', fmt(area / 1e6, 1) + ' km²' + ` <small>(${pct(area, LT.area)} Lietuvos)</small>`)}
+      ${pop ? row('Gyventojai', fmt(Math.round(pop)) + ` <small>(${popNote}; ${pct(pop, LT.pop)} Lietuvos)</small>`) : ''}
+      ${dens ? row('Gyventojų tankis', fmt(dens, 1) + ` gyv./km² <small>(Lietuvoje ${fmt(ltD, 1)})</small>`) : ''}
+      ${meta.parent ? row('Priklauso', esc(meta.parent)) : ''}
+      </div></div></section>`);
+    snapshot(f).then(url => { const el = w.document.getElementById('snap'); if (el) el.innerHTML = url ? `<img src="${url}" alt="Vieta žemėlapyje">` : ''; });
+    const jobs = [];
+    if (lvl !== 'seniunijos') jobs.push(section(w, 'Statistika ir vieta tarp kitų', async () => {
+      if (!window.StatCatalog?.presetValue) return '';
+      const items = (window.STAT_PRESETS || []).flatMap(c => c.items).filter(it => OV.includes(it.id) && (!it.lv || it.lv.includes(lvl)));
+      const key = p._k, out = [];
+      for (const it of items) {
+        try {
+          const r = await StatCatalog.presetValue(it, lvl); const v = r.values.get(key); if (v == null) continue;
+          const sorted = [...r.values.values()].sort((a, b) => b - a), rank = sorted.indexOf(v) + 1;
+          out.push(`<tr><td>${esc(it.label)}</td><td class="n"><b>${fmt(v, Math.abs(v) < 100 && v % 1 ? 1 : 0)}</b> ${esc(it.unit || r.unit || '')}</td><td class="n">${r.lt != null ? fmt(r.lt, Math.abs(r.lt) < 100 && r.lt % 1 ? 1 : 0) : '–'}</td><td class="n">${rank} iš ${sorted.length}</td><td>${esc(r.period || '')}</td></tr>`);
+        } catch {}
+      }
+      return out.length ? `<table><tr><th>Rodiklis</th><th class="n">Čia</th><th class="n">Lietuva</th><th class="n">Vieta*</th><th>Laikotarpis</th></tr>${out.join('')}</table>
+        <p class="src">* Vieta tarp ${lvl === 'apskritys' ? 'apskričių' : 'savivaldybių'}: 1 – didžiausia reikšmė. Valstybės duomenų agentūra (CC BY 4.0).</p>` : '';
+    }));
+    if (lvl === 'savivaldybes') jobs.push(section(w, 'Seniūnijos', async () => {
+      const sp = await A.senPop(), feats = A.data.seniunijos.features;
+      const list = feats.map((s, i) => ({ s, i })).filter(({ s }) => turf.booleanPointInPolygon(turf.pointOnFeature(s), f))
+        .map(({ s, i }) => ({ n: s.properties.name, pop: s.properties.gap ? s.properties.pop2021 : sp?.[i], km2: turf.area(s) / 1e6 })).sort((a, b) => (b.pop || 0) - (a.pop || 0));
+      if (!list.length) return '';
+      return `<table><tr><th>Seniūnija</th><th class="n">Gyventojai (2021)</th><th class="n">Plotas, km²</th><th class="n">Tankis</th></tr>${list.map(x => `<tr><td>${esc(x.n)}</td><td class="n">${x.pop != null ? fmt(Math.round(x.pop)) : '–'}</td><td class="n">${fmt(x.km2, 1)}</td><td class="n">${x.pop ? fmt(x.pop / x.km2, 1) : '–'}</td></tr>`).join('')}</table>
+        <p class="src">Gyventojai – 2021 m. surašymo 1 km gardelė, perskaičiuota seniūnijoms (VDA).</p>`;
+    }));
+    if (lvl === 'savivaldybes' && window.Government) jobs.push(section(w, 'Valdžia ir biudžetas', async () => {
+      await Government.load(); return Government.councilHtml(p.name) + Government.budgetHtml(p.name, p.gyventojai);
+    }));
+    jobs.push(section(w, '2024 m. Seimo rinkimai (daugiamandatė)', async () => {
+      const [r, apl] = await Promise.all([gz('data/rinkimai/2024-seimas.json.gz'), gz('data/rinkimai/apylinkes.json.gz')]);
+      const pb = turf.bbox(f), sum = {}, lt = {}; let n = 0;
+      for (const a of apl.features) {
+        const res = r.apl[a.properties.k]; if (!res?.pl) continue;
+        for (const [k, v] of Object.entries(res.pl)) lt[k] = (lt[k] || 0) + v;
+        let inside;
+        if (lvl === 'savivaldybes') inside = a.properties.sav === p.name;
+        else { const fb = a.bbox || (a.bbox = turf.bbox(a)); inside = bboxHit(pb, fb) && turf.booleanPointInPolygon(turf.pointOnFeature(a), f); }
+        if (!inside) continue; n++;
+        for (const [k, v] of Object.entries(res.pl)) sum[k] = (sum[k] || 0) + v;
+      }
+      const tot = Object.values(sum).reduce((a, b) => a + b, 0), ltTot = Object.values(lt).reduce((a, b) => a + b, 0);
+      if (!tot) return '';
+      return `<table><tr><th>Partija</th><th class="n">Čia</th><th></th><th class="n">Lietuvoje</th></tr>${Object.entries(sum).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, v]) =>
+        `<tr><td><i class="geo-dot" style="background:${PCOL[k] || '#90a4ae'}"></i>${esc(r.partyNames?.[k] || k)}</td><td class="n"><b>${fmt(v / tot * 100, 1)} %</b></td><td style="width:22%"><div class="bar"><i style="width:${v / tot * 100}%;background:${PCOL[k] || '#90a4ae'}"></i></div></td><td class="n">${fmt((lt[k] || 0) / ltTot * 100, 1)} %</td></tr>`).join('')}</table>
+        <p class="src">${n} apylinkių. Vyriausioji rinkimų komisija; balsai už partijų sąrašus.</p>`;
+    }));
+    jobs.push(section(w, 'Žemės danga ir gruntai', geoSec(f, ['corine', 'litho'], { maxPts: 1500 })));
+    jobs.push(section(w, 'Saugomos teritorijos ir potvyniai', () => constraintsHtml(f, area)));
+    if (lvl !== 'apskritys') jobs.push(section(w, 'Nuorodos', async s => {
+      const muni = lvl === 'savivaldybes' ? f : A.parentOf(f, 'savivaldybes');
+      s.innerHTML = '<h2>Nuorodos</h2>' + linksHtml(f, { sav: muni }) + (muni ? '<h3>Galiojantys bendrieji planai</h3><div id="bp"><p class="load">Ieškoma…</p></div>' : '');
+      if (muni && A.plans?.fillMunicipalityCard) { const pt = turf.pointOnFeature(muni).geometry.coordinates; await A.plans.fillMunicipalityCard(s.querySelector('#bp'), { lng: pt[0], lat: pt[1] }); }
+      return null;
+    }));
+    await Promise.all(jobs);
+  }
+
+  // ---------- viešoji dalis ----------
+  // kind: 'parcel' | 'drawing' | 'admin'; meta: { name, props, lvl, parent, fileName }
+  function open(type, feature, meta = {}) {
+    const name = meta.name || feature.properties?.name || 'Teritorija';
+    const w = openWindow(type, name); if (!w) return;
+    const run = type === 'design' ? design : type === 'nature' ? nature : overview;
+    run(w, feature, { ...meta, name }).catch(e => { try { w.document.getElementById('m').insertAdjacentHTML('beforeend', `<p class="note">Klaida: ${esc(e.message)}</p>`); } catch {} });
+  }
+  // mygtukai kortelėje: kokie paketai tinka šiam objektui
+  function buttons(kind, attr = 'data-pkg') {
+    const list = kind === 'admin' ? [['overview', 'Teritorijos apžvalga'], ['nature', 'Gamtos ir žemės paketas']] : [['design', 'Projektuotojo paketas'], ['nature', 'Gamtos ir žemės paketas']];
+    return `<div class="pkg-row"><span class="pkg-lbl">Informacinis paketas:</span>${list.map(([k, l]) => `<button ${attr}="${k}">${l}</button>`).join('')}</div>`;
+  }
+  return { open, buttons, TITLES };
+};
