@@ -369,11 +369,21 @@ function toggleRcExtra() {
   }
   if (gt && !map.getLayer('gat-line')) {
     src('rc-gat', C.streets);
+    map.addLayer({ id: 'gat-case', type: 'line', source: 'rc-gat', 'source-layer': 'streets', minzoom: 12,
+      paint: { 'line-color': 'rgba(0,0,0,.55)', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 2, 17, 5.5] } }, 'sel-line');
     map.addLayer({ id: 'gat-line', type: 'line', source: 'rc-gat', 'source-layer': 'streets', minzoom: 12,
       paint: { 'line-color': '#6a4c93', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 0.8, 17, 3], 'line-opacity': 0.85 } }, 'sel-line');
   }
   for (const id of ['gyv-fill', 'gyv-line']) setVis(id, gv);
-  for (const id of ['gat-line']) setVis(id, gt);
+  for (const id of ['gat-line', 'gat-case']) setVis(id, gt);
+  rcExtraTheme();
+}
+// gatvių ir vietovių spalvos pagal pagrindą: ant ortofoto ir tamsaus – ryškiai geltona su tamsiu apvadu
+function rcExtraTheme(base = window.currentBase?.()) {
+  const dark = base === 'sat' || base === 'dark';
+  if (map.getLayer('gat-line')) { map.setPaintProperty('gat-line', 'line-color', dark ? '#ffd60a' : '#6a4c93'); map.setPaintProperty('gat-line', 'line-opacity', dark ? 1 : 0.85);
+    setVis('gat-case', $('#lyr-gatves').checked && base === 'sat'); }
+  if (map.getLayer('gyv-line')) { map.setPaintProperty('gyv-line', 'line-color', dark ? '#ff9f1c' : '#e76f51'); map.setPaintProperty('gyv-fill', 'fill-color', dark ? '#ffb703' : '#f4a261'); }
 }
 function rcExtraClick(e) {
   const vis = id => map.getLayer(id) && map.getLayoutProperty(id, 'visibility') === 'visible';
@@ -860,7 +870,7 @@ function bindUI() {
     $$('#baseSeg button').forEach(x => x.classList.toggle('on', x === b));
     for (const id of Object.keys(C.basemaps)) setVis('base-' + id, id === b.dataset.base);
     setVis('topo-relief', b.dataset.base === 'topo'); setVis('topo-hill', b.dataset.base === 'topo');
-    themeLines(b.dataset.base); contourTheme(b.dataset.base);
+    themeLines(b.dataset.base); contourTheme(b.dataset.base); rcExtraTheme(b.dataset.base);
     if (window.hist?.active()) window.hist.redraw();
     syncReliefLegend();
   });

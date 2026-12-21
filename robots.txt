@@ -1,0 +1,4 @@
+User-agent: *
+Disallow: /bandymas/
+
+Sitemap: https://lt-zemelapis.lt/sitemap.xml
