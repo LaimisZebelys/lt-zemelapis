@@ -697,4 +697,4 @@ details.serv li{margin:3px 0}
 .report-box textarea{width:100%;box-sizing:border-box;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit;resize:vertical}
 .report-box .btnrow{margin-top:8px}
 .maplibregl-canvas-container.dr-moving,.maplibregl-canvas-container.dr-moving canvas{cursor:move!important}
-#topbar h1 .beta{display:inline-block;vertical-align:middle;margin-left:6px;padding:2px 7px 3px;border:1px solid rgba(255,255,255,.35);border-radius:999px;font:600 11px/1 var(--font);letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.75);cursor:help;position:relative;top:-2px}
+#topbar h1 .beta{display:inline-block;vertical-align:middle;margin-left:6px;padding:3px 7px;border:0;border-radius:999px;background:#f2b705;font:700 11px/1 var(--font);letter-spacing:.06em;text-transform:uppercase;color:#1f1e1c;cursor:help;position:relative;top:-2px}

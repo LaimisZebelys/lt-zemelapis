@@ -205,16 +205,16 @@ window.History = (map) => {
     setData('hist-occ', occ);
     // istoriniais metais dabartinės ribos netrukdo: administracinės ribos paslepiamos, dabartinė siena – plona pilka punktyrinė
     const past = e.k !== 'now' || lssr;
-    for (const l of ['seniunijos', 'savivaldybes', 'apskritys']) for (const s of ['-line', '-fill']) if (past && map.getLayer(l + s)) map.setLayoutProperty(l + s, 'visibility', 'none');
+    for (const l of ['seniunijos', 'savivaldybes', 'apskritys']) for (const s of ['-line', '-dline', '-fill']) if (past && map.getLayer(l + s)) map.setLayoutProperty(l + s, 'visibility', 'none');
     if (!past) window.syncAdminVisibility?.();
-    if (map.getLayer('valstybe-line')) {
+    for (const vid of ['valstybe-line', 'valstybe-dline']) if (map.getLayer(vid)) {
       // iki 1918 m. dabartinė siena nerodoma – kad nebūtų painiojama su to meto sienomis
       const early = (past && e.y < 1918) || lssr;
-      map.setLayoutProperty('valstybe-line', 'visibility', early ? 'none' : past || $('#lyr-valstybe').checked ? 'visible' : 'none');
-      map.setPaintProperty('valstybe-line', 'line-dasharray', past ? [2, 3] : [1, 0]);
-      map.setPaintProperty('valstybe-line', 'line-opacity', past ? 0.55 : 0.95);
-      map.setPaintProperty('valstybe-line', 'line-width', past ? 1.2 : ['interpolate', ['linear'], ['zoom'], 6, 2.6, 12, 5]);
-      if (past) map.setPaintProperty('valstybe-line', 'line-color', '#4a4a4a'); else window.themeLines?.(window.currentBase?.());
+      map.setLayoutProperty(vid, 'visibility', early ? 'none' : past || $('#lyr-valstybe').checked ? 'visible' : 'none');
+      map.setPaintProperty(vid, 'line-dasharray', past ? [2, 3] : [1, 0]);
+      map.setPaintProperty(vid, 'line-opacity', past ? 0.55 : 0.95);
+      map.setPaintProperty(vid, 'line-width', past ? 1.2 : ['interpolate', ['linear'], ['zoom'], 6, 2.6, 12, 5]);
+      if (past) map.setPaintProperty(vid, 'line-color', '#4a4a4a'); else window.themeLines?.(window.currentBase?.());
     }
     // valstybių pavadinimai
     for (const f of feats) {

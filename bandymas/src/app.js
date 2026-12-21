@@ -158,6 +158,19 @@ async function init() {
   map.addSource('valstybe', { type: 'geojson', data: border });
   map.addLayer({ id: 'valstybe-line', type: 'line', source: 'valstybe', layout: { 'line-join': 'round' },
     paint: { 'line-color': '#c1121f', 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 2.6, 12, 5], 'line-opacity': 0.95 } });
+  // priartinus (nuo 9 mastelio) – detalios RC ribos vietoj supaprastintų, kad visi sluoksniai eitų ta pačia linija
+  const DET = { seniunijos: 'elderships', savivaldybes: 'municipalities', apskritys: 'counties' };
+  for (const lvl of ORDER) {
+    const key = DET[lvl], L = LEVELS[lvl];
+    map.addSource('det-' + lvl, { type: 'vector', url: 'pmtiles://' + new URL(C.official[key], document.baseURI).href, minzoom: 9, attribution: '© Registrų centras (CC BY 4.0)' });
+    map.addLayer({ id: lvl + '-dline', type: 'line', source: 'det-' + lvl, 'source-layer': key, minzoom: 9, layout: { visibility: 'none', 'line-join': 'round' },
+      paint: { 'line-color': L.line, 'line-width': ['interpolate', ['linear'], ['zoom'], 6, L.width, 12, L.width * 2], 'line-opacity': 0.85 } });
+    map.setLayerZoomRange(lvl + '-line', 0, 9);
+  }
+  map.addSource('valstybe-det', { type: 'geojson', data: new URL('data/rc/valstybe-detali.json', document.baseURI).href });
+  map.addLayer({ id: 'valstybe-dline', type: 'line', source: 'valstybe-det', minzoom: 9, layout: { 'line-join': 'round' },
+    paint: { 'line-color': '#c1121f', 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 2.6, 12, 5], 'line-opacity': 0.95 } });
+  map.setLayerZoomRange('valstybe-line', 0, 9);
   // oficialios RC ribos (vektorinės plytelės)
   // pažymėtas objektas
   map.addSource('sel', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
@@ -362,8 +375,8 @@ function setVis(id, on) { if (map.getLayer(id)) map.setLayoutProperty(id, 'visib
 function themeLines(base) {
   const darkBg = base === 'sat' || base === 'dark';
   const colors = darkBg ? { seniunijos: '#d9dbe4', savivaldybes: '#ffffff', apskritys: '#ffd23f' } : { seniunijos: '#6b6f80', savivaldybes: '#14110f', apskritys: '#1d2bd8' };
-  for (const l of ORDER) if (map.getLayer(l + '-line')) map.setPaintProperty(l + '-line', 'line-color', colors[l]);
-  if (map.getLayer('valstybe-line')) map.setPaintProperty('valstybe-line', 'line-color', darkBg ? '#ff5a4f' : '#c1121f');
+  for (const l of ORDER) for (const id of [l + '-line', l + '-dline']) if (map.getLayer(id)) map.setPaintProperty(id, 'line-color', colors[l]);
+  for (const id of ['valstybe-line', 'valstybe-dline']) if (map.getLayer(id)) map.setPaintProperty(id, 'line-color', darkBg ? '#ff5a4f' : '#c1121f');
   const pc = parcelColor(base);
   (parcelParts || []).forEach((_, i) => {
     if (map.getLayer('parcels-line-' + i)) map.setPaintProperty('parcels-line-' + i, 'line-color', pc);
@@ -395,8 +408,8 @@ window.syncAdminVisibility = () => syncAdminVisibility();
 window.themeLines = b => themeLines(b);
 window.currentBase = () => document.querySelector('#baseSeg button.on')?.dataset.base;
 function syncAdminVisibility() {
-  setVis('valstybe-line', $('#lyr-valstybe').checked);
-  for (const l of ORDER) { const on = $('#lyr-' + l).checked; setVis(l + '-line', on); setVis(l + '-fill', on); }
+  setVis('valstybe-line', $('#lyr-valstybe').checked); setVis('valstybe-dline', $('#lyr-valstybe').checked);
+  for (const l of ORDER) { const on = $('#lyr-' + l).checked; setVis(l + '-line', on); setVis(l + '-dline', on); setVis(l + '-fill', on); }
   const off = $('#lyr-official').checked;
   for (const [key, url] of Object.entries(C.official)) {
     if (off && !map.getSource('off-' + key)) { // įkeliama tik įjungus
