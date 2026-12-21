@@ -126,6 +126,7 @@ async function init() {
   nets.init();
   { const box = document.createElement('div'); box.className = 'osm-box'; $('#netPanel').append(box);
     osmNets = OsmNetworks({ map, root: box, esc, fmt, pointRows, beforeLayer: 'dr-hit', showCard: html => { cardFeature = null; setSel(null); showCard(html); } }); }
+  try { AddressSearch({ map, esc, pointRows, button: $('#addrBtn'), showCard: html => { cardFeature = null; setSel(null); showCard(html); } }); } catch (e) { console.warn('adresai', e); }
   try { themes = Themes({ map, esc, pointRows, beforeLayer: 'dr-hit', showCard: html => { cardFeature = null; setSel(null); showCard(html); } }); } catch (e) { console.warn('temos', e); }
   bindUI();
   const b0 = C.defaultBase || 'sat';
@@ -356,6 +357,33 @@ function syncAdminVisibility() {
     }
     setVis('off-' + key, off);
   }
+}
+// Gyvenamosios vietovės ir gatvės (RC adresų registras per govlt/national-boundaries)
+function toggleRcExtra() {
+  const gv = $('#lyr-gyvvietes').checked, gt = $('#lyr-gatves').checked;
+  const src = (id, url) => { if (!map.getSource(id)) map.addSource(id, { type: 'vector', url: 'pmtiles://' + new URL(url, document.baseURI).href, attribution: '© Registrų centras (CC BY 4.0)' }); };
+  if (gv && !map.getLayer('gyv-fill')) {
+    src('rc-gyv', C.residential);
+    map.addLayer({ id: 'gyv-fill', type: 'fill', source: 'rc-gyv', 'source-layer': 'residential_areas', paint: { 'fill-color': '#f4a261', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 10, 0.18, 15, 0.06] } }, 'sel-line');
+    map.addLayer({ id: 'gyv-line', type: 'line', source: 'rc-gyv', 'source-layer': 'residential_areas', paint: { 'line-color': '#e76f51', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 0.6, 15, 1.6] } }, 'sel-line');
+  }
+  if (gt && !map.getLayer('gat-line')) {
+    src('rc-gat', C.streets);
+    map.addLayer({ id: 'gat-line', type: 'line', source: 'rc-gat', 'source-layer': 'streets', minzoom: 12,
+      paint: { 'line-color': '#6a4c93', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 0.8, 17, 3], 'line-opacity': 0.85 } }, 'sel-line');
+  }
+  for (const id of ['gyv-fill', 'gyv-line']) setVis(id, gv);
+  for (const id of ['gat-line']) setVis(id, gt);
+}
+function rcExtraClick(e) {
+  const vis = id => map.getLayer(id) && map.getLayoutProperty(id, 'visibility') === 'visible';
+  const g = vis('gyv-fill') ? map.queryRenderedFeatures(e.point, { layers: ['gyv-fill'] })[0] : null;
+  const b = [[e.point.x - 5, e.point.y - 5], [e.point.x + 5, e.point.y + 5]];
+  const st = vis('gat-line') ? map.queryRenderedFeatures(b, { layers: ['gat-line'] })[0] : null;
+  if (st) showCard(`<p class="eyebrow">Gatvė</p><h3>${esc(st.properties.full_name || st.properties.name)}</h3>${g ? `<p class="muted">${esc(g.properties.name)}</p>` : ''}
+    ${row('Gatvės kodas', esc(String(st.properties.code)))}<p class="note">Registrų centro adresų registras</p>`);
+  else if (g) showCard(`<p class="eyebrow">Gyvenamoji vietovė</p><h3>${esc(g.properties.name)}</h3>
+    ${row('Kodas', esc(String(g.properties.code)))}<p class="note">Registrų centro adresų registras. Pavadinimas – kilmininko linksniu, kaip registre.</p>`);
 }
 const visibleLevels = () => ORDER.filter(l => $('#lyr-' + l).checked);
 
@@ -847,6 +875,7 @@ function bindUI() {
   };
   for (const l of ORDER) $('#lyr-' + l).onchange = () => { syncAdminVisibility(); if (!$('#lyr-' + l).checked && $('#statLevel').value === l) clearStats(); };
   $('#lyr-official').onchange = syncAdminVisibility;
+  $('#lyr-gyvvietes').onchange = $('#lyr-gatves').onchange = toggleRcExtra;
   $('#lyr-valstybe').onchange = syncAdminVisibility; // anksčiau neturėjo veiksmo – suveikdavo tik palietus kitą ribą
   $('#lyr-parcels').onchange = e => toggleParcels(e.target.checked);
   map.on('zoomend', () => { if ($('#lyr-parcels').checked) toggleParcels(true); });
@@ -877,13 +906,35 @@ function bindUI() {
   // viršutinis meniu
   const items = $$('.menu-item');
   const closeMenus = except => items.forEach(it => { if (it !== except) { it.classList.remove('open'); it.querySelector('.menu-btn').setAttribute('aria-expanded', 'false'); } });
+  const menu = $('#menu'), arrL = $('.menu-arrow.l'), arrR = $('.menu-arrow.r');
+  // iškrentantis langas – fiksuotas po mygtuku (juosta slenkama, todėl jis negali būti jos viduje „absolute“)
+  function placeDrop(it) {
+    const d = it.querySelector('.drop'); if (!d) return;
+    if (window.innerWidth <= 700) { d.style.left = d.style.right = ''; return; }
+    const b = it.querySelector('.menu-btn').getBoundingClientRect(), w = d.offsetWidth || 340;
+    d.style.left = Math.max(8, Math.min(b.left, window.innerWidth - w - 8)) + 'px';
+  }
   items.forEach(it => it.querySelector('.menu-btn').addEventListener('click', e => {
     e.stopPropagation();
+    if (menuDragged) return;
     const open = !it.classList.contains('open');
     closeMenus(it); it.classList.toggle('open', open);
     e.currentTarget.setAttribute('aria-expanded', String(open));
+    if (open) { it.querySelector('.menu-btn').scrollIntoView({ block: 'nearest', inline: 'nearest' }); requestAnimationFrame(() => placeDrop(it)); setTimeout(() => placeDrop(it), 320); }
   }));
-  document.addEventListener('click', e => { if (!e.target.closest('.menu-item, #scaleEditor')) closeMenus(); });
+  // slinkimas: rodyklės, pelės ratukas, tempimas
+  const arrows = () => { const max = menu.scrollWidth - menu.clientWidth; arrL.hidden = menu.scrollLeft <= 2; arrR.hidden = menu.scrollLeft >= max - 2; };
+  arrL.onclick = e => { e.stopPropagation(); menu.scrollBy({ left: -menu.clientWidth * 0.6 }); };
+  arrR.onclick = e => { e.stopPropagation(); menu.scrollBy({ left: menu.clientWidth * 0.6 }); };
+  menu.addEventListener('scroll', () => { arrows(); const o = $('.menu-item.open'); if (o) placeDrop(o); }, { passive: true });
+  menu.addEventListener('wheel', e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && menu.scrollWidth > menu.clientWidth && !e.target.closest('.drop')) { menu.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
+  let menuDragged = false, dragX = null, dragS = 0;
+  menu.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || e.target.closest('.drop')) return; dragX = e.clientX; dragS = menu.scrollLeft; menuDragged = false; });
+  window.addEventListener('pointermove', e => { if (dragX == null) return; const dx = e.clientX - dragX; if (Math.abs(dx) > 6) { menuDragged = true; menu.classList.add('dragging'); menu.scrollLeft = dragS - dx; } });
+  window.addEventListener('pointerup', () => { if (dragX == null) return; dragX = null; menu.classList.remove('dragging'); setTimeout(() => { menuDragged = false; }, 0); });
+  window.addEventListener('resize', () => { arrows(); const o = $('.menu-item.open'); if (o) placeDrop(o); });
+  arrows(); setTimeout(arrows, 500);
+  document.addEventListener('click', e => { if (!e.target.closest('.menu-item, #scaleEditor, .menu-arrow')) closeMenus(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('.menu-item.open')) closeMenus(); });
   $('#drawList').addEventListener('click', () => closeMenus());
 
@@ -945,7 +996,7 @@ function bindUI() {
     cardStack = { n: 0 };
     let parcel = null;
     try {
-      themes?.click(e); osmNets?.click(e); nets?.click(e);
+      rcExtraClick(e); themes?.click(e); osmNets?.click(e); nets?.click(e);
       const pl = parcelFillIds().filter(id => map.getLayer(id) && map.getLayoutProperty(id, 'visibility') === 'visible');
       if (pl.length) { const p = map.queryRenderedFeatures(e.point, { layers: pl })[0]; if (p) parcel = parcelCard(p, e.lngLat); }
       buildings?.click(e); elections?.click(e);

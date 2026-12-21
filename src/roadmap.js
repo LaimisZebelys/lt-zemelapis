@@ -5,7 +5,7 @@ window.ROADMAP = [
     ['Tikslus LiDAR reljefas (0,5 m)', 'pradedant bandymu Kaune'], ['Tikslios horizontalės iš LiDAR', 'kas 0,25–1 m'],
     ['Pastatai su tikra stogo forma (LOD2)', 'iš lazerinio skenavimo'], ['Medžiai', 'aukštis ir laja'], ['Saulės potencialas ant stogų', '']] },
   { name: 'Ribos ir sklypai', menu: 'Ribos', items: [
-    ['Paieška pagal adresą', ''], ['Kadastro vietovės', ''], ['Žemės ir NT verčių zonos', 'Registrų centro masinis vertinimas'],
+    ['Kadastro vietovių pavadinimai', 'iš RC klasifikatoriaus'], ['Žemės ir NT verčių zonos', 'Registrų centro masinis vertinimas'],
     ['NT sandorių kainų tendencijos', 'pagal vietoves']] },
   { name: 'Gamta ir aplinka', menu: 'Gamta', items: [
     ['Upės, ežerai ir jų apsaugos zonos', ''],
