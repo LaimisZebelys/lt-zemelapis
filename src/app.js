@@ -60,7 +60,8 @@ map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
 // Kaip Google Earth: du kartus spustelėk ir antrą kartą laikyk pelę nuspaudęs – tempiant sukama (į šonus)
 // ir verčiama (aukštyn/žemyn) aplink tą tašką. Paprastas dvigubas spragtelėjimas – priartina, kaip anksčiau.
 (function orbit() {
-  map.doubleClickZoom.disable();
+  // pele – savas dvigubas spragtelėjimas (žr. žemiau); telefone dvigubas bakstelėjimas priartina kaip anksčiau
+  if (map.doubleClickZoom._clickZoom) map.doubleClickZoom._clickZoom.disable(); else map.doubleClickZoom.disable();
   const cv = map.getCanvasContainer();
   let last = null, st = null;
   const busy = () => (typeof tool !== 'undefined' && tool !== 'static') || (typeof editing !== 'undefined' && editing) || drawings?.isGeom?.();
@@ -1030,7 +1031,18 @@ function bindUI() {
     tip.hidden = false;
   });
   map.on('mouseout', () => { $('#hoverTip').hidden = true; });
+  // vienas spragtelėjimas atidaro kortelę tik po trumpos pauzės: jei per ją spaudžiama antrą kartą
+  // (dvigubas spragtelėjimas – priartinimas ar 3D sukimas), kortelė neatidaroma
+  let pendingClick = null;
   map.on('click', e => {
+    const real = e.originalEvent && 'clientX' in e.originalEvent;
+    if (!real || tool !== 'static' || editing || drawings?.isGeom()) return handleClick(e);
+    if (skipClick) { skipClick = false; return; }
+    pendingClick = setTimeout(() => { pendingClick = null; handleClick(e); }, 300);
+  });
+  let skipClick = false;
+  map.getCanvasContainer().addEventListener('mousedown', () => { skipClick = false; if (pendingClick) { clearTimeout(pendingClick); pendingClick = null; skipClick = true; } }, true);
+  function handleClick(e) {
     // istoriniame režime: paspaudus ženkliuką ar užrašą – tik jo aprašymas, be kitų kortelių
     if (e.originalEvent?.target?.closest?.('.maplibregl-marker, .maplibregl-popup')) return;
     if (drawings.isLive()) { if (!drawings.liveClick(e)) return; }
@@ -1085,6 +1097,6 @@ function bindUI() {
     }
     const f = data[hit.source].features[hit.id];
     adminCard(hit.source, f, e.lngLat);
-  });
+  }
 }
 }
