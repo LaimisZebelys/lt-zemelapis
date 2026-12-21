@@ -73,7 +73,7 @@
     return `(${sg * d},${sg * m},${sg * s},${sg * us})`;
   };
 
-  function ifc({ mesh, buildings = [], ground, name = 'reljefas', useName = () => '', srcName = () => '', toLonLat, boundary, props = {} }) {
+  function ifc({ mesh, buildings = [], ground, name = 'reljefas', useName = () => '', srcName = () => '', toLonLat, boundary, props = {}, extras = null }) {
     const L = []; let n = 0;
     const add = e => { L.push(`#${++n}=${e};`); return '#' + n; };
     const origin = add('IFCCARTESIANPOINT((0.,0.,0.))');
@@ -188,6 +188,31 @@
       }
       if (elems.length) add(`IFCRELCONTAINEDINSPATIALSTRUCTURE('${guid()}',$,$,$,(${elems.join(',')}),${storey})`);
     }
+    // aplinka: keliai, geležinkeliai, vanduo (paviršiai) ir kaimyniniai sklypai, kelių ašys (linijos)
+    if (extras) {
+      const xItems = [], stCache = {}, cvCache = {};
+      for (const sf of extras.surfaces) {
+        if (sf.tris.length < 3) continue;
+        const pts = sf.tris.map(pt3), idx = []; for (let i = 0; i < sf.tris.length; i += 3) idx.push(`(${i + 1},${i + 2},${i + 3})`);
+        const fs = add(`IFCTRIANGULATEDFACESET(${add(`IFCCARTESIANPOINTLIST3D((${pts.join(',')}))`)},$,.F.,(${idx.join(',')}),$)`);
+        styled(fs, stCache[sf.layer] ||= style(sf.layer, ...sf.color));
+        const shape = add(`IFCSHAPEREPRESENTATION(${body},'Body','Tessellation',(${fs}))`); (LAYERS[sf.layer] ||= []).push(shape);
+        const pds = add(`IFCPRODUCTDEFINITIONSHAPE($,$,(${shape}))`), pl = add(`IFCLOCALPLACEMENT(${sitePl},${axis})`);
+        const ot = sf.type === 'road' ? 'Kelias' : sf.type === 'rail' ? 'Geležinkelis' : 'Vanduo';
+        const el = sf.type === 'water' ? add(`IFCGEOGRAPHICELEMENT('${guid()}',$,${str(sf.name)},$,${str(ot)},${pl},${pds},$,.USERDEFINED.)`)
+          : add(`IFCCIVILELEMENT('${guid()}',$,${str(sf.name)},$,${str(ot)},${pl},${pds},$)`);
+        if (sf.props) pset(el, 'LT_Aplinka', Object.entries(sf.props).map(([k, v]) => typeof v === 'number' ? [k + (k === 'Plotis' ? ', m' : ''), v, 'IFCLENGTHMEASURE'] : [k, v]));
+        xItems.push(el);
+      }
+      for (const ln of extras.lines) {
+        if (ln.pts.length < 2) continue;
+        const pl = add(`IFCPOLYLINE((${ln.pts.map(p => add(`IFCCARTESIANPOINT(${pt3(p)})`)).join(',')}))`);
+        styled(pl, cvCache[ln.layer] ||= curveStyle(ln.layer, ...ln.color, 0.1));
+        const sh = add(`IFCSHAPEREPRESENTATION(${body},'Annotation','Curve3D',(${pl}))`); (LAYERS[ln.layer] ||= []).push(sh);
+        xItems.push(add(`IFCANNOTATION('${guid()}',$,${str(ln.name)},$,${str(ln.layer === 'SKLYPAI' ? 'Kaimyninio sklypo riba' : 'Ašis')},${add(`IFCLOCALPLACEMENT(${sitePl},${axis})`)},${add(`IFCPRODUCTDEFINITIONSHAPE($,$,(${sh}))`)})`));
+      }
+      if (xItems.length) add(`IFCRELCONTAINEDINSPATIALSTRUCTURE('${guid()}',$,$,$,(${xItems.join(',')}),${site})`);
+    }
     for (const [nm, items] of Object.entries(LAYERS)) if (items.length) add(`IFCPRESENTATIONLAYERASSIGNMENT(${str(nm)},$,(${items.join(',')}),$)`);
     const now = new Date().toISOString().slice(0, 19);
     return ['ISO-10303-21;', 'HEADER;', "FILE_DESCRIPTION(('ViewDefinition [ReferenceView_V1.2]'),'2;1');",
@@ -199,13 +224,15 @@
   // Sluoksniai: RELJEFAS (3DFACE), HORIZONTALES ir HORIZ_PAGRINDINES (3D polilinijos aukštyje), HORIZ_ZYMES (aukščių užrašai),
   // SKLYPO_RIBA (3D polilinija ant reljefo) ir SKLYPO_RIBA_2D (z = 0, planui), PASTATAI (sienos ir stogai), PASTATU_KONTURAI,
   // PASTATU_AUKSCIAI (užrašai), INFO (aprašas: koordinatės, šaltiniai, tikslumas). Absoliučios LKS94 koordinatės, metrai.
-  function dxf({ mesh, buildings = [], ground, boundary, props = {}, name = '', useName = () => '' }) {
+  function dxf({ mesh, buildings = [], ground, boundary, props = {}, name = '', useName = () => '', extras = null }) {
     const o = []; const g = (c, v) => o.push(c, v);
     const f = x => (+x).toFixed(3);
     g(999, 'lt-zemelapis.lt: ' + name); g(999, 'Koordinatės LKS94 (EPSG:3346), aukštis LAS07, metrai');
     g(0, 'SECTION'); g(2, 'HEADER'); g(9, '$ACADVER'); g(1, 'AC1009'); g(9, '$DWGCODEPAGE'); g(3, 'ANSI_1257'); g(9, '$INSUNITS'); g(70, 6); g(0, 'ENDSEC');
     const layers = [['RELJEFAS', 8], ['HORIZONTALES', 33], ['HORIZ_PAGRINDINES', 32], ['HORIZ_ZYMES', 32], ['SKLYPO_RIBA', 1], ['SKLYPO_RIBA_2D', 1],
       ['PASTATAI', 9], ['PASTATU_KONTURAI', 5], ['PASTATU_AUKSCIAI', 5], ['INFO', 7]];
+    const XCOL = { KELIAI: 251, KELIU_ASYS: 250, TAKAI: 42, TAKU_ASYS: 42, GELEZINKELIAI: 14, VANDUO: 150, SKLYPAI: 200 };
+    if (extras) for (const l of new Set([...extras.surfaces.map(x => x.layer), ...extras.lines.map(x => x.layer)])) if (!layers.some(x => x[0] === l)) layers.push([l, XCOL[l] || 7]);
     g(0, 'SECTION'); g(2, 'TABLES');
     g(0, 'TABLE'); g(2, 'STYLE'); g(70, 1); g(0, 'STYLE'); g(2, 'STANDARD'); g(70, 0); g(40, '0.0'); g(41, '1.0'); g(50, '0.0'); g(71, 0); g(42, '2.5'); g(3, 'txt'); g(4, ''); g(0, 'ENDTAB');
     g(0, 'TABLE'); g(2, 'LAYER'); g(70, layers.length);
@@ -287,6 +314,11 @@
       }
       const [cE, cN] = toLKS94(b.c[0], b.c[1]), use = useName(b.p?.u);
       text('PASTATU_AUKSCIAI', cE, cN, z.top + 0.2, Math.max(0.8, Math.min(3, span / 150)), `h=${(+(b.h || 0)).toFixed(1)} m${use ? ' ' + use : ''}`);
+    }
+    if (extras) {
+      const A = p => [p[0] + mesh.E0, p[1] + mesh.N0, p[2]];
+      for (const sf of extras.surfaces) for (let i = 0; i + 2 < sf.tris.length; i += 3) face(sf.layer, A(sf.tris[i]), A(sf.tris[i + 1]), A(sf.tris[i + 2]));
+      for (const ln of extras.lines) if (ln.pts.length > 1) poly3(ln.layer, ln.pts.map(A), false);
     }
     g(0, 'ENDSEC'); g(0, 'EOF');
     let s = ''; for (let i = 0; i < o.length; i += 2) s += String(o[i]).padStart(3) + '\r\n' + o[i + 1] + '\r\n';

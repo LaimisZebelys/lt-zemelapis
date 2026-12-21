@@ -5,6 +5,7 @@
   const CONTACT_EMAIL = ['lt.zemelapis', 'gmail.com'].join('@');
   const DONATE_URL = '';      // aukų nuoroda (Contribee, Buy Me a Coffee ir pan.) – kai bus sukurta paskyra
   const NEWS = [
+    ['2026-12-22', '3D modeliai (IFC, DXF, OBJ) – su aplinka: reljefas iki ~200 m aplink plotą, visi pastatai (nebereikia įjungti sluoksnio), keliai ir takai juostomis ant reljefo, geležinkeliai, upės ir telkiniai (OpenStreetMap), kaimyniniai sklypai (RC). Revit – per Insert › Link IFC'],
     ['2026-12-22', 'Ataskaitų žemėlapio vaizdai ruošiami atskirai – pagrindinis žemėlapis nejuda, gali toliau naršyti. Paketų lange – „Kaip atsidaryti failus“ (Revit, ArchiCAD, AutoCAD, Blender, QGIS). DXF: lietuviškos raidės, plane – riba, horizontalės ir pastatai (3D reljefas – sluoksnis RELJEFAS). Kortelių mygtukai suskirstyti grupėmis'],
     ['2026-12-22', 'Paketuose – „Atsisiųsti viską (ZIP)“: ataskaita, 3D failai (IFC, DXF, OBJ), kontūras (GeoJSON, KML), kontūro taškai LKS94 (CSV) ir aprašas viename faile. Ataskaitoje – numeris, santrauka, puslapių numeriai spausdinant'],
     ['2026-12-22', 'Kiekvienoje legendos skiltyje – savas ryškumo slankiklis. Rinkimų rezultatai ir nustatymai (balsavimas, apylinkės / apygardos / savivaldybės, spalvos) perkelti į legendą dešinėje, meniu liko tik rinkimų pasirinkimas'],

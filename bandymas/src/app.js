@@ -824,24 +824,60 @@ async function exportCurrent(kind, f = cardFeature?.f, prog = $('#prog'), opts =
   let got = null; const download = (name, content, type) => opts.collect ? (got = { name, content, type }) : window.__dl(name, content, type);
   prog.textContent = 'Renkami aukščių duomenys…';
   try {
-    const res = await exportTerrain(f, { tiles: C.dem.tiles, onProgress: x => prog.textContent = `Renkami aukščių duomenys… ${Math.round(x * 100)}%` });
+    const model = kind === 'obj' || kind === 'ifc' || kind === 'dxf';
+    // 3D modeliams – reljefas su aplinka: stačiakampis aplink plotą (mažam sklypui ~40–200 m į visas puses)
+    let area = f;
+    if (model) {
+      const [bw, bs, be, bn] = turf.bbox(f), [Ea, Na] = toLKS94(bw, bs), [Eb, Nb] = toLKS94(be, bn), size = Math.max(Eb - Ea, Nb - Na);
+      const km2 = turf.area(f) / 1e6, margin = km2 > 4 ? Math.min(150, size * 0.05) : Math.max(40, Math.min(200, size * 0.35));
+      area = turf.bboxPolygon(turf.bbox(turf.buffer(f, margin / 1000, { units: 'kilometers' })));
+    }
+    const res = await exportTerrain(area, { tiles: C.dem.tiles, onProgress: x => prog.textContent = `Renkami aukščių duomenys… ${Math.round(x * 100)}%` });
     const base = (f.properties?.name || 'reljefas').replace(/[^\p{L}\p{N} _-]/gu, '').trim().replace(/\s+/g, '_') || 'reljefas';
     const i = res.info;
-    let extra = '', blist = [];
-    const model = kind === 'obj' || kind === 'ifc' || kind === 'dxf';
-    if (model && buildings?.isOn()) {
+    let extra = '', blist = [], extras = null;
+    if (model) {
+      // pastatai – visada (nebereikia įjungti sluoksnio „3D pastatai“), visame aplinkos stačiakampyje
       prog.textContent = 'Renkami pastatai…';
-      const b = await buildings.within(f);
-      blist = b.list;
-      if (kind === 'obj' && b.list.length) extra = '\n' + buildingsOBJ(b.list, { ground: res.ground, toLocal: res.toLocal, vOffset: res.vCount }).text;
-      res.info.bld = b.list.length; res.info.bldNote = b.note;
+      const b = buildings ? await buildings.within(area) : { list: [], note: 'pastatų modulis neįkeltas' };
+      blist = b.list; res.info.bld = b.list.length; res.info.bldNote = b.note;
+      // vietinės koordinatės (x = E−E0, y = N−N0) ↔ lon/lat (afininis atvaizdis – mažame plote paklaida milimetrų)
+      const { E0, N0 } = res.mesh, [w, s, e, n] = turf.bbox(area), [E1, N1] = toLKS94(e, s), [E2, N2] = toLKS94(w, n);
+      const a11 = (E1 - E0) / (e - w), a12 = (E2 - E0) / (n - s), a21 = (N1 - N0) / (e - w), a22 = (N2 - N0) / (n - s), det = a11 * a22 - a12 * a21;
+      const groundL = (x, y) => res.ground(w + (a22 * x - a12 * y) / det, s + (-a21 * x + a11 * y) / det);
+      const toLocal = (lo, la) => { const [E, N] = toLKS94(lo, la); return [E - E0, N - N0]; };
+      try {
+        extras = await ContextData.collect({ rect: area, groundL, toLocal, parcelsBase: C.parcels, parcelsLocal: C.parcelsLocal, streetsUrl: new URL('data/rc/streets.pmtiles', document.baseURI).href, onProgress: t => prog.textContent = t });
+      } catch (err) { console.warn('aplinka', err); extras = null; }
+      if (kind === 'obj') {
+        let v = res.vCount;
+        if (b.list.length) { const bo = buildingsOBJ(b.list, { ground: res.ground, toLocal: res.toLocal, vOffset: v }); extra += '\n' + bo.text; v += bo.vCount; }
+        // OBJ: Y aukštyn, z = −(N−N0)
+        const V = p => `v ${p[0].toFixed(2)} ${p[2].toFixed(2)} ${(-p[1]).toFixed(2)}`, groups = {};
+        for (const sf of extras?.surfaces || []) (groups[sf.layer] ||= []).push(sf);
+        for (const [layer, list] of Object.entries(groups)) {
+          const o = [`o ${layer.toLowerCase()}`];
+          for (const sf of list) for (let k = 0; k + 2 < sf.tris.length; k += 3) { o.push(V(sf.tris[k]), V(sf.tris[k + 1]), V(sf.tris[k + 2]), `f ${v + 1} ${v + 3} ${v + 2}`); v += 3; }
+          extra += '\n' + o.join('\n');
+        }
+        const lg = {}; for (const ln of extras?.lines || []) (lg[ln.layer] ||= []).push(ln);
+        // ploto riba
+        if (f.geometry?.type === 'Polygon') (lg.SKLYPO_RIBA ||= []).push({ pts: f.geometry.coordinates[0].map(([lo, la]) => { const [x, y] = toLocal(lo, la); return [x, y, groundL(x, y) + 0.1]; }) });
+        for (const [layer, list] of Object.entries(lg)) {
+          const o = [`o ${layer.toLowerCase()}`];
+          for (const ln of list) { if (ln.pts.length < 2) continue; ln.pts.forEach(p => o.push(V(p))); o.push('l ' + ln.pts.map((_, j) => v + 1 + j).join(' ')); v += ln.pts.length; }
+          extra += '\n' + o.join('\n');
+        }
+      }
     }
     if (kind === 'obj') download(base + '.obj', res.obj + extra, 'text/plain');
-    else if (kind === 'ifc') { prog.textContent = 'Kuriamas IFC…'; download(base + '.ifc', modelExport.ifc({ mesh: res.mesh, buildings: blist, ground: res.ground, name: base, useName: u => buildings?.useName(u), srcName: x => buildings?.srcName(x), boundary: f.geometry?.type === 'Polygon' ? f : null, props: f.properties || {} }), 'application/x-step'); }
-    else if (kind === 'dxf') { prog.textContent = 'Kuriamas DXF…'; download(base + '.dxf', modelExport.dxf({ mesh: res.mesh, buildings: blist, ground: res.ground, boundary: f.geometry?.type === 'Polygon' ? f : null, props: f.properties || {}, name: base, useName: u => buildings?.useName(u) }), 'application/dxf'); }
+    else if (kind === 'ifc') { prog.textContent = 'Kuriamas IFC…'; download(base + '.ifc', modelExport.ifc({ mesh: res.mesh, buildings: blist, ground: res.ground, name: base, useName: u => buildings?.useName(u), srcName: x => buildings?.srcName(x), boundary: f.geometry?.type === 'Polygon' ? f : null, props: f.properties || {}, extras }), 'application/x-step'); }
+    else if (kind === 'dxf') { prog.textContent = 'Kuriamas DXF…'; download(base + '.dxf', modelExport.dxf({ mesh: res.mesh, buildings: blist, ground: res.ground, boundary: f.geometry?.type === 'Polygon' ? f : null, props: f.properties || {}, name: base, useName: u => buildings?.useName(u), extras }), 'application/dxf'); }
     else download(`${base}_${i.cols}x${i.rows}.r16`, res.r16, 'application/octet-stream');
-    const coordNote = kind === 'ifc' ? ' Sluoksniai: reljefas, horizontalės, riba, pastatai (su savybėmis). LKS94 per IfcMapConversion, aukščiai LAS07. Revit: geriau atidaryti per „Open → IFC“, ne susieti.' : kind === 'dxf' ? ' Sluoksniai: RELJEFAS, HORIZONTALES, HORIZ_ZYMES, SKLYPO_RIBA, PASTATAI, PASTATU_AUKSCIAI, INFO. LKS94, metrai.' : '';
-    prog.textContent = `Paruošta: ${i.cols}×${i.rows} taškų, žingsnis ${fmt(i.step, 1)} m, aukščiai ${fmt(i.rawMin, 0)}–${fmt(i.rawMax, 0)} m.` + (i.bld != null ? ` Pastatų: ${fmt(i.bld)}${i.bldNote ? ' (' + i.bldNote + ')' : ''}.` : (model ? ' Įjunk „3D pastatai“, kad pastatai būtų įtraukti.' : '')) + coordNote;
+    const xs = extras ? [...new Set([...extras.surfaces.map(x => x.layer), ...extras.lines.map(x => x.layer)])] : [];
+    const coordNote = kind === 'ifc' ? ' Revit: Insert › Link IFC. LKS94 per IfcMapConversion, aukščiai LAS07.' : kind === 'dxf' ? ' LKS94, metrai; 3D reljefas – sluoksnis RELJEFAS.' : '';
+    prog.textContent = `Paruošta: reljefas ${fmt(i.widthM, 0)}×${fmt(i.heightM, 0)} m (žingsnis ${fmt(i.step, 1)} m), aukščiai ${fmt(i.rawMin, 0)}–${fmt(i.rawMax, 0)} m` + (model ? `, pastatų ${fmt(i.bld || 0)}${i.bldNote ? ' (' + i.bldNote + ')' : ''}${xs.length ? ', ' + xs.join(', ').toLowerCase().replace(/_/g, ' ') : ''}.` : '.') + coordNote + (extras?.notes?.length ? ' Šaltiniai: ' + extras.notes.join('; ') + '.' : '');
+    res.info.notes = extras?.notes || []; res.info.layers = xs;
     return got;
   } catch (e) { prog.textContent = 'Nepavyko: ' + e.message; if (opts.collect) throw e; }
 }

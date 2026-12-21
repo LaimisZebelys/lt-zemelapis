@@ -388,7 +388,7 @@ window.Packages = function (A) {
   }
   function filesSection(w, poly, meta) {
     const s = w.document.createElement('section');
-    s.innerHTML = `<h2>3D failai</h2><p class="hint noprint">Reljefas su horizontalėmis, sklypo kontūras ir aplinkiniai pastatai (jei žemėlapyje įjungti „3D pastatai“). Koordinatės LKS94, aukščiai LAS07.</p>
+    s.innerHTML = `<h2>3D failai</h2><p class="hint noprint">Reljefas su aplinka (iki ~200 m aplink), horizontalės, ploto riba, pastatai, keliai ir takai, vanduo, kaimyniniai sklypai. Koordinatės LKS94, aukščiai LAS07.</p>
       <p class="printonly hint">3D modelius (IFC – Revit, ArchiCAD; DXF – AutoCAD, Civil 3D; OBJ – Blender) su reljefu, horizontalėmis, ploto kontūru ir pastatais atsisiųsi svetainėje lt-zemelapis.lt – atsidarius šią ataskaitą, jos apačioje. PDF faile jų nėra.</p><div class="files"><button data-k="ifc">IFC (Revit, ArchiCAD)</button><button data-k="dxf">DXF (AutoCAD, Civil 3D)</button><button data-k="obj">OBJ (Blender)</button></div><p class="hint" id="fprog"></p>`;
     w.document.getElementById('m').appendChild(s);
     s.querySelector('.files').onclick = e => { const k = e.target.closest('[data-k]')?.dataset.k; if (k) A.exportFile(k, { ...poly, properties: { ...(poly.properties || {}), name: meta.fileName || meta.name } }, s.querySelector('#fprog')); };
@@ -505,7 +505,7 @@ window.Packages = function (A) {
 
   // kaip atsidaryti failus – rodoma ataskaitos lange ir įrašoma į SKAITYK.txt
   const HOWTO = [
-    ['Revit', 'IFC', 'Failas → Atidaryti → IFC (File › Open › IFC). Įprastas „Atidaryti“ langas IFC failų nerodo. Į esamą projektą – Įterpti → Susieti IFC (Insert › Link IFC), padėtis „Auto – By Shared Coordinates“.'],
+    ['Revit', 'IFC', 'Geriausia – Įterpti → Susieti IFC (Insert › Link IFC), padėtis „Auto – By Shared Coordinates“: Revit pats rekomenduoja šį būdą IFC4 failams. Galima ir Failas → Atidaryti → IFC (File › Open › IFC), bet tada Revit parodo įspėjimus. Įprastas „Atidaryti“ langas IFC failų nerodo.'],
     ['ArchiCAD', 'IFC', 'File › Open – failo tipą pasirink IFC; į esamą projektą – File › Interoperability › Merge.'],
     ['AutoCAD, Civil 3D', 'DXF', 'Tiesiog atidaryk (OPEN). Plane matosi riba, horizontalės su aukščiais ir pastatai. 3D reljefui įjunk sluoksnį RELJEFAS ir pasuk vaizdą (ORBIT). Civil 3D paviršiui: Surface › Definition › Drawing Objects › 3D Faces iš RELJEFAS arba Contours iš HORIZONTALES.'],
     ['Blender', 'OBJ', 'File › Import › Wavefront (.obj). „File › Open“ atidaro tik .blend failus. 1 vienetas = 1 m, aukščiai tikri (LAS07).'],
@@ -541,9 +541,9 @@ window.Packages = function (A) {
       'kontūras.geojson': 'Ploto kontūras, WGS84 (EPSG:4326) – QGIS, ArcGIS ir kt.',
       'kontūras.kml': 'Ploto kontūras Google Earth programai.',
       'kampai_LKS94.csv': 'Kontūro taškai: LKS94 (EPSG:3346) X ir Y, WGS84, atstumai iki kito taško. Atsidaro Excel.',
-      'ifc': 'IFC4 modelis (Revit, ArchiCAD): reljefas, horizontalės, ploto riba, pastatai su savybėmis. Vieta – LKS94 per IfcMapConversion, aukščiai LAS07.',
-      'dxf': 'DXF (AutoCAD, Civil 3D): sluoksniai RELJEFAS, HORIZONTALES, SKLYPO_RIBA, PASTATAI ir kt. Koordinatės LKS94, aukščiai LAS07.',
-      'obj': 'OBJ (Blender ir kt.): reljefas ir pastatai vietinėmis koordinatėmis (metrais), aukščiai tikri.'
+      'ifc': 'IFC4 modelis (Revit, ArchiCAD): reljefas su aplinka, horizontalės, ploto riba, pastatai su savybėmis, keliai, vanduo, kaimyniniai sklypai. Vieta – LKS94 per IfcMapConversion, aukščiai LAS07.',
+      'dxf': 'DXF (AutoCAD, Civil 3D): sluoksniai RELJEFAS (išjungtas), HORIZONTALES, SKLYPO_RIBA, PASTATAI, PASTATU_KONTURAI, KELIAI, KELIU_ASYS, TAKAI, VANDUO, SKLYPAI ir kt. Koordinatės LKS94, aukščiai LAS07.',
+      'obj': 'OBJ (Blender ir kt.): reljefas, pastatai, keliai, vanduo atskirais objektais; ribos ir sklypai – linijomis. Vietinės koordinatės metrais, aukščiai tikri.'
     };
     const line = f => { const ext = f.split('.').pop(); return `  ${f}\n      ${desc[f.split('/').pop()] || desc[ext] || ''}`; };
     return `LIETUVOS ŽEMĖLAPIS · ${TITLES[type].toUpperCase()}
