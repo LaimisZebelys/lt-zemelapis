@@ -126,7 +126,7 @@
       if (on.has('pipe')) h += [...new Map(Object.values(SUB).map(([t, c]) => [t, c]))].map(([t, c]) => li(c, t, 'ln')).join('') + li('#8e24aa', 'Kita / nežinoma medžiaga', 'ln');
       if (on.has('water')) h += li('#1e88e5', 'Vandenvietė, vandens bokštas, siurblinė') + li('#6d4c41', 'Nuotekų valykla');
       if (on.has('tel')) h += li('#546e7a', 'Ryšių bokštas');
-      LegendDock.set('osm', { title: 'Tinklai iš OpenStreetMap', html: `<ul class="geo-sw net-sw">${h}</ul>`,
+      LegendDock.set('osm', { match: '^osm-net', title: 'Tinklai iš OpenStreetMap', html: `<ul class="geo-sw net-sw">${h}</ul>`,
         about: 'Duomenis pažymėjo OpenStreetMap savanoriai, todėl kai kur jų gali trūkti. Rodoma priartinus (nuo 11 mastelio).' });
     }
     let t;

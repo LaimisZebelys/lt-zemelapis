@@ -70,7 +70,7 @@
       if (active.has('atramos')) h += li('#e53935', 'Elektros linijos atrama');
       if (active.has('dujos')) h += Object.values(GAS).map(([t, c]) => li(c, t, 'ln')).join('');
       if (active.has('aplinka')) h += Object.values(ENV).map(([t, c]) => li(c, t)).join('');
-      LegendDock.set('net', { title: 'Inžineriniai tinklai', html: `<ul class="geo-sw net-sw">${h}</ul>`,
+      LegendDock.set('net', { match: '^net-', title: 'Inžineriniai tinklai', html: `<ul class="geo-sw net-sw">${h}</ul>`,
         about: 'Aukštos įtampos (35–330 kV) linijos, magistraliniai vamzdynai ir aplinkosaugos objektai iš georeferencinio pagrindo kadastro. Smulkesni tinklai (vandentiekis, šiluma, ryšiai, žema įtampa) viešai neteikiami.' });
     }
     async function setOn(id, on) {

@@ -159,7 +159,7 @@
     localid: 'Kodas', age: 'Amžius', relatedactivity_title: 'Kasimo būdas', conditionofgroundwaterbody_title: 'Būklė', mineralization_title: 'Mineralizacija', description: 'Aprašymas', class_href: 'Žemės danga'
   };
 
-  window.GeoLayers = function ({ map, root, esc, showCard, pointRows }) {
+  window.GeoLayers = function ({ map, root, esc, showCard, pointRows, beforeLayer }) {
     const on = new Set(); let opacity = +(localStorage.getItem('ltz-geo-opacity') || 0.75);
     const local = {}; // id → Promise({fields, values, features})
     root.innerHTML = `<h2>Gamta, žemė ir gelmės</h2>
@@ -174,7 +174,66 @@
     const box = document.createElement('div'); box.className = 'geo-overlay';
     map.getCanvasContainer().insertBefore(box, map.getCanvas().nextSibling);
     const imgs = new Map(); // id → {el, bbox}
-    const place = o => OverlayWarp.place(map, o.el, o.bbox, o.css);
+    const place = o => { if (map.getZoom() >= 9 && [...on].some(l => imgs.get(l.id) === o && nativeOk(l))) { o.el.hidden = true; return; } OverlayWarp.place(map, o.el, o.bbox, o.css); };
+    // ---------- vietiniai duomenys piešiami pačiame žemėlapyje (ne <img> virš jo), kad keliai ir kitos linijos galėtų būti viršuje ----------
+    const NATIVE_Z = 9; // nuo šio mastelio – vietiniai duomenys; toliau – geoportalo vaizdas
+    const ruleColor = (st, v) => {
+      let s0 = String(v ?? '').toLowerCase(); if (/^\d+$/.test(s0)) s0 = '/' + s0; // CORINE vietiniuose duomenyse – tik kodas (111), taisyklėse – „…/11“
+      for (const [, c, r] of st.rules) {
+        if (!r || r.else) return c;
+        if ((r.eq || []).some(x => s0 === String(x).toLowerCase())) return c;
+        if ((r.like || []).some(x => s0.includes(String(x).toLowerCase()))) return c;
+        if ((r.pre || []).some(x => s0.startsWith(String(x).toLowerCase()))) return c;
+      }
+      return null;
+    };
+    const nativeOk = l => (l.local && STYLES[l.name]?.field && !STYLES[l.name].legendOnly) || (l.raster && STYLES[l.name]?.rules);
+    const nat = new Map(); // id → { keys:Set, feats:[], layers:[] }
+    const natBefore = () => map.getLayer(beforeLayer) ? beforeLayer : undefined;
+    async function nativeVector(l) {
+      const st = STYLES[l.name], src = 'gl-' + l.id;
+      let n = nat.get(l.id); if (!n) nat.set(l.id, n = { keys: new Set(), feats: [], layers: [src + '-f'] });
+      const meta = await loadLocal(l.local); if (!meta || !on.has(l)) return;
+      const fi = meta.fields.indexOf(st.field);
+      const conv = d => (d?.features || []).map(f => { const col = ruleColor(st, fi >= 0 ? d.values[fi][f.p[fi]] : null); return col && { type: 'Feature', properties: { col }, geometry: f.g }; }).filter(Boolean);
+      if (TILED.has(l.local)) {
+        const b = map.getBounds(), ks = [];
+        for (let ix = Math.floor((b.getWest() - meta.x0) / meta.dx); ix <= Math.floor((b.getEast() - meta.x0) / meta.dx); ix++)
+          for (let iy = Math.floor((b.getSouth() - meta.y0) / meta.dy); iy <= Math.floor((b.getNorth() - meta.y0) / meta.dy); iy++) { const k = ix + '_' + iy; if (meta.tiles.includes(k) && !n.keys.has(k)) ks.push(k); }
+        for (const k of ks.slice(0, 12)) { n.keys.add(k); const t = await cached(l.local + '/' + k, `data/zeme/${l.local}/${k}.json.gz`); n.feats.push(...conv({ ...meta, features: t?.features })); }
+        if (!ks.length && map.getSource(src)) return;
+      } else if (!n.keys.has('*')) { n.keys.add('*'); n.feats = conv(meta); }
+      if (!on.has(l)) return;
+      const fc = { type: 'FeatureCollection', features: n.feats };
+      if (map.getSource(src)) map.getSource(src).setData(fc);
+      else { map.addSource(src, { type: 'geojson', data: fc }); map.addLayer({ id: src + '-f', type: 'fill', source: src, minzoom: NATIVE_Z, paint: { 'fill-color': ['get', 'col'], 'fill-opacity': opacity, 'fill-antialias': false } }, natBefore()); }
+    }
+    async function nativeRaster(l) {
+      const st = STYLES[l.name];
+      let n = nat.get(l.id); if (!n) nat.set(l.id, n = { keys: new Set(), layers: [] });
+      const m = await (rmeta[l.raster] ||= fetch(`data/zeme-r/${l.raster}/meta.json`).then(r => r.ok ? r.json() : null).catch(() => null)); if (!m || !on.has(l)) return;
+      const b = map.getBounds(), cols = st.rules.map(r => r[1].match(/\w\w/g).map(h => parseInt(h, 16)));
+      for (let ix = Math.floor((b.getWest() - m.x0) / m.dx); ix <= Math.floor((b.getEast() - m.x0) / m.dx); ix++)
+        for (let iy = Math.floor((b.getSouth() - m.y0) / m.dy); iy <= Math.floor((b.getNorth() - m.y0) / m.dy); iy++) {
+          const k = ix + '_' + iy; if (!m.cells.includes(k) || n.keys.has(k)) continue; n.keys.add(k);
+          const img = new Image(); img.src = `data/zeme-r/${l.raster}/${k}.png`; await img.decode().catch(() => null); if (!img.naturalWidth || !on.has(l)) continue;
+          const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+          const ctx = c.getContext('2d', { willReadFrequently: true }); ctx.drawImage(img, 0, 0);
+          const d = ctx.getImageData(0, 0, c.width, c.height), px = d.data;
+          for (let i = 0; i < px.length; i += 4) { const v = px[i], cc = v && cols[v - 1]; if (cc) { px[i] = cc[0]; px[i + 1] = cc[1]; px[i + 2] = cc[2]; px[i + 3] = 255; } else px[i + 3] = 0; }
+          ctx.putImageData(d, 0, 0);
+          const x0 = m.x0 + ix * m.dx, y0 = m.y0 + iy * m.dy, id = `gr-${l.id}-${k}`;
+          map.addSource(id, { type: 'image', url: c.toDataURL('image/png'), coordinates: [[x0, y0 + m.dy], [x0 + m.dx, y0 + m.dy], [x0 + m.dx, y0], [x0, y0]] });
+          map.addLayer({ id, type: 'raster', source: id, minzoom: Math.max(NATIVE_Z, l.minzoom || 0), paint: { 'raster-opacity': opacity, 'raster-resampling': 'nearest', 'raster-fade-duration': 0 } }, natBefore());
+          n.layers.push(id);
+        }
+    }
+    function nativeOff(l) {
+      const n = nat.get(l.id); if (!n) return;
+      for (const id of n.layers) { if (map.getLayer(id)) map.removeLayer(id); if (map.getSource(id)) map.removeSource(id); }
+      const src = 'gl-' + l.id; if (map.getSource(src)) map.removeSource(src);
+      nat.delete(l.id);
+    }
     const note = (txt, err) => { const n = $('#geoNote'); n.hidden = !txt; n.textContent = txt || ''; n.dataset.err = err ? 1 : ''; };
     let reqT;
     function refresh() {
@@ -186,6 +245,7 @@
         for (const l of on) {
           const o = imgs.get(l.id);
           if (l.minzoom && map.getZoom() < l.minzoom) { o.el.hidden = true; continue; }
+          if (nativeOk(l) && map.getZoom() >= NATIVE_Z) { o.el.hidden = true; (l.raster ? nativeRaster(l) : nativeVector(l)).catch(e => console.warn('geo', e)); continue; }
           const url = l.arc ? `${l.arc}/export?bbox=${bbox.join(',')}&bboxSR=3857&imageSR=3857&size=${W},${H}&dpi=${v.dpi}&format=png32&transparent=true&layers=show:${l.show}&f=image` : `${BASE}${l.ws}/wms?service=WMS&version=1.1.1&request=GetMap&layers=${l.name}&styles=&format=image/png&transparent=true&srs=EPSG:3857&bbox=${bbox.join(',')}&width=${W}&height=${H}` + (STYLES[l.name] && !l.arc ? '&SLD_BODY=' + qenc(sld(l.name)) : '');
           const im = new Image();
           im.onload = () => { if (!on.has(l)) return; o.el.src = im.src; o.bbox = bbox; o.css = v.css; o.el.hidden = false; place(o); };
@@ -205,7 +265,7 @@
         // tvarka: viršutinis meniu sluoksnis – virš kitų
         [...ALL].filter(x => on.has(x)).reverse().forEach(x => box.append(imgs.get(x.id).el));
         if (l.local) loadLocal(l.local);
-      } else { on.delete(l); const o = imgs.get(l.id); if (o) { o.el.remove(); o.el.hidden = true; o.bbox = null; } }
+      } else { on.delete(l); nativeOff(l); const o = imgs.get(l.id); if (o) { o.el.remove(); o.el.hidden = true; o.bbox = null; } }
       root.querySelectorAll('.geo-grp').forEach(d => { const n = d.querySelectorAll('input:checked').length; d.querySelector('.geo-n').textContent = n || ''; });
       note(''); legend(); refresh();
     }
@@ -217,7 +277,7 @@
         const st = STYLES[l.name] || STYLES[l.name === 'nasumas' ? 'nasumas' : ''];
         const html = st ? `<ul class="geo-sw">${st.rules.map(([t, c]) => `<li><i style="background:${c}"></i>${t}</li>`).join('')}</ul>`
           : l.arc ? '' : `<img src="${legendUrl(l)}" alt="Legenda: ${l.label}" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('small'),{textContent:'Legenda nepasiekiama'}))">`;
-        LegendDock.set('geo:' + l.id, { title: l.label, html, about: l.about });
+        LegendDock.set('geo:' + l.id, { title: l.label, html, about: l.about, match: `^g[lr]-${l.id}(-|$)` });
         shownLeg.add('geo:' + l.id);
       }
     }
@@ -226,6 +286,7 @@
       opacity = +e.target.value; $('.geo-op output').textContent = Math.round(opacity * 100) + ' %';
       localStorage.setItem('ltz-geo-opacity', opacity);
       imgs.forEach(o => o.el.style.opacity = opacity);
+      for (const n of nat.values()) for (const id of n.layers) if (map.getLayer(id)) map.setPaintProperty(id, map.getLayer(id).type === 'raster' ? 'raster-opacity' : 'fill-opacity', opacity);
     });
 
     // ---------- informacija paspaudus ----------
@@ -407,6 +468,21 @@
       return true;
     }
 
-    return { click, summary, active: () => on.size > 0 };
+    // informaciniams paketams: sluoksnių sudėtis plote nepriklausomai nuo to, ar sluoksnis įjungtas
+    // keys – vietinių (local) ar rastrinių (raster) sluoksnių raktai, pvz. ['litho', 'corine', 'soil']
+    async function report(poly, keys, { maxPts } = {}) {
+      const all = GROUPS.flatMap(g => g.layers);
+      let { pts, area } = samplePoints(poly);
+      if (maxPts && pts.length > maxPts) { const k = pts.length / maxPts; pts = pts.filter((_, i) => Math.floor(i % k) === 0).slice(0, maxPts); }
+      const out = [];
+      for (const key of keys) {
+        const l = all.find(x => x.local === key || x.raster === key); if (!l) continue;
+        let html; try { html = await layerSummary(l, pts, area); } catch (e) { html = '<p class="hint">Nepavyko: ' + esc(e.message) + '</p>'; }
+        out.push({ key, label: l.label, about: l.about || '', html });
+      }
+      return out;
+    }
+
+    return { click, summary, report, active: () => on.size > 0 };
   };
 })();
