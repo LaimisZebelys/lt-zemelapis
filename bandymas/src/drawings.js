@@ -21,11 +21,11 @@
   window.Drawings = function (A) {
     const { map, draw, esc, fmt } = A;
     const $ = s => document.querySelector(s);
-    let items = [], selId = null, newId = null, geom = null, labelsOn = true;
+    let items = [], selId = null, newId = null, geom = null, labelsOn = true, haloOn = false;
     const markers = new Map();
     const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
     let defStyle = { ...DEF, ...lsGet('ltz-draw-style', {}) };
-    labelsOn = lsGet('ltz-draw-labels', true);
+    labelsOn = lsGet('ltz-draw-labels', true); haloOn = lsGet('ltz-draw-halo', false);
     const byId = id => items.find(x => x.id === id);
     const feat = it => ({ type: 'Feature', geometry: it.geometry, properties: { name: it.name } });
 
@@ -60,14 +60,14 @@
       L({ id: 'dr-fill', type: 'fill', filter: ['all', isPoly, ['==', ['get', 'pat'], 'solid']], paint: { 'fill-color': ['get', 'fill'], 'fill-opacity': ['get', 'fop'] } });
       L({ id: 'dr-pat', type: 'fill', filter: ['all', isPoly, ['!', ['in', ['get', 'pat'], ['literal', ['solid', 'none']]]]], paint: { 'fill-pattern': ['get', 'patimg'], 'fill-opacity': ['get', 'fop'] } });
       L({ id: 'dr-halo', type: 'line', filter: ['==', ['get', '_id'], ''], layout: { 'line-join': 'round', 'line-cap': 'round' },
-        paint: { 'line-color': '#ffffff', 'line-width': ['+', ['get', 'width'], 7], 'line-opacity': 0.55, 'line-blur': 1.5 } });
+        paint: { 'line-color': '#ffffff', 'line-width': ['+', ['get', 'width'], 6], 'line-opacity': 0.6 } });
       const notPt = ['!=', ['geometry-type'], 'Point'];
       for (const [d, arr] of [['solid', null], ['dash', [3, 2]], ['dot', [0.01, 2]]]) {
         L({ id: 'dr-line-' + d, type: 'line', filter: ['all', notPt, ['==', ['get', 'dash'], d], ['>', ['get', 'width'], 0]],
           layout: { 'line-join': 'round', 'line-cap': d === 'dot' ? 'round' : 'butt' },
           paint: { 'line-color': ['get', 'stroke'], 'line-width': ['get', 'width'], ...(arr ? { 'line-dasharray': ['literal', arr] } : {}) } });
       }
-      L({ id: 'dr-pt-halo', type: 'circle', filter: ['all', ['==', ['geometry-type'], 'Point'], ['==', ['get', '_id'], '']], paint: { 'circle-radius': ['+', ['get', 'size'], 7], 'circle-color': '#ffffff', 'circle-opacity': 0.5, 'circle-blur': 0.4 } });
+      L({ id: 'dr-pt-halo', type: 'circle', filter: ['all', ['==', ['geometry-type'], 'Point'], ['==', ['get', '_id'], '']], paint: { 'circle-radius': ['+', ['get', 'size'], 7], 'circle-color': '#ffffff', 'circle-opacity': 0.6 } });
       L({ id: 'dr-pt', type: 'circle', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': ['get', 'size'], 'circle-color': ['get', 'stroke'], 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 } });
       map.on('styleimagemissing', e => { if (e.id.startsWith('pat:')) map.addImage(e.id, patternImage(e.id), { pixelRatio: 2 }); });
     }
@@ -93,7 +93,7 @@
         return { type: 'Feature', geometry: it.geometry, properties: { _id: it.id, stroke: s.stroke, width: +s.width, dash: s.dash, fill: s.fill, fop: +s.fillOpacity, pat: s.pattern, patimg: `pat:${s.pattern}:${s.fill}:${s.patWidth ?? DEF.patWidth}:${s.patGap ?? DEF.patGap}`, size: +s.size } };
       });
       map.getSource('my-draw')?.setData({ type: 'FeatureCollection', features: feats });
-      const f = ['==', ['get', '_id'], selId || ''];
+      const f = ['==', ['get', '_id'], haloOn ? (selId || '') : ''];
       if (map.getLayer('dr-halo')) { map.setFilter('dr-halo', f); map.setFilter('dr-pt-halo', ['all', ['==', ['geometry-type'], 'Point'], f]); }
       renderLabels();
     }
@@ -180,7 +180,7 @@
         <label class="filebtn dr-addimg">Pridėti paveikslėlį<input type="file" accept="image/*" multiple data-dr="img"></label>
         ${isNew ? '<div class="btnrow dr-new"><button class="primary" data-dr="ok">Išsaugoti</button><button data-dr="discard">Atmesti</button></div>' : ''}
         <div class="btnrow">
-          <button data-dr="geom">Keisti formą</button><button data-dr="zoom">Rodyti</button><button data-dr="kmz">Atsisiųsti KMZ</button>
+          ${it.geometry.type !== 'Point' ? '<button data-dr="undo" title="Grąžinti formą, kokia buvo pasirinkus">Atšaukti formos pakeitimus</button>' : ''}<button data-dr="zoom">Rodyti</button><button data-dr="kmz">Atsisiųsti KMZ</button>
           ${g === 'Polygon' ? '<button data-dr="ifc" title="Revit, ArchiCAD">3D modelis IFC</button><button data-dr="dxf" title="AutoCAD, Civil 3D">3D modelis DXF</button><button data-dr="obj">3D reljefas (.obj)</button><button data-dr="r16">Aukščių žemėlapis (.r16)</button>' : ''}
           <button class="danger" data-dr="del">Ištrinti</button>
         </div><p class="prog" id="drProg"></p>`;
@@ -188,8 +188,11 @@
       if (isNew) { const n = box.querySelector('.dr-name'); n.focus(); n.select(); }
     }
     function select(id, { zoom = false, edit = true } = {}) {
+      if (geom?.live && geom.id !== id) endGeom(true, { keepEditor: false });
       selId = id;
       if (edit) editor(id); else { $('#drEditor').hidden = true; }
+      if (edit && id && A.panelOpen() && !geom) autoGeom(id);
+      else if (!id && !geom) A.setTool('static');
       if (zoom && id) zoomTo(byId(id));
       render();
       if (id) $('#drawList li.on')?.scrollIntoView({ block: 'nearest' });
@@ -226,29 +229,43 @@
     const safeName = s => (s || 'breziniai').replace(/[^\p{L}\p{N} ._-]/gu, '').trim().replace(/\s+/g, '_') || 'breziniai';
 
     // ---------- formos keitimas (Terra Draw) ----------
-    function startGeom(id) {
+    // live: forma redaguojama iškart pasirinkus brėžinį (taškai tempiami, pakeitimai saugomi iš karto)
+    function startGeom(id, { live = false } = {}) {
       const it = byId(id); if (!it || geom) return;
-      closeNew(true);
-      const res = draw.addFeatures([{ type: 'Feature', geometry: it.geometry, properties: { mode: MODE[it.geometry.type] } }]);
+      if (!live) closeNew(true);
+      const st = it.style, noFill = st.pattern === 'none';
+      const res = draw.addFeatures([{ type: 'Feature', geometry: it.geometry, properties: { mode: MODE[it.geometry.type],
+        stroke: st.stroke, fill: st.fill, fop: noFill ? 0 : Math.min(+st.fillOpacity, 0.6), width: Math.max(+st.width, 1), size: +st.size } }]);
       const tid = res.find(r => r.valid)?.id;
       if (tid == null) { $('#drProg').textContent = 'Šios formos keisti negalima (kraštinės persikerta).'; return; }
-      geom = { id, tid }; render();
+      geom = { id, tid, live, orig: JSON.parse(JSON.stringify(it.geometry)) }; render();
       A.setTool('select'); draw.selectFeature?.(tid);
+      if (live) { $('#drawHint').textContent = 'Tempk taškus ar visą figūrą; tarpiniai taškai prideda naujų, dešinys spragtelėjimas ant taško – ištrina. Pakeitimai išsaugomi iš karto.'; return; }
       $('#editTitle').textContent = `Keičiama forma: ${it.name} – tempk taškus, tarpiniai taškai prideda naujų`;
       $('#editBar').hidden = false; $('#toolbar').classList.add('locked');
     }
-    function endGeom(save) {
+    function endGeom(save, { keepEditor = true } = {}) {
       if (!geom) return;
-      const it = byId(geom.id), f = draw.hasFeature(geom.tid) && draw.getSnapshotFeature(geom.tid);
+      const g0 = geom, it = byId(g0.id), f = draw.hasFeature(g0.tid) && draw.getSnapshotFeature(g0.tid);
       if (save && it && f) { it.geometry = f.geometry; changed(it); }
-      if (draw.hasFeature(geom.tid)) draw.removeFeatures([geom.tid]);
-      geom = null; $('#editBar').hidden = true; $('#toolbar').classList.remove('locked');
-      A.setTool('static'); render(); if (it) editor(it.id);
+      if (!save && it && g0.live) it.geometry = g0.orig;
+      geom = null;
+      if (draw.hasFeature(g0.tid)) draw.removeFeatures([g0.tid]);
+      $('#editBar').hidden = true; $('#toolbar').classList.remove('locked');
+      if (!g0.live) { A.setTool('static'); render(); if (it) editor(it.id); return; }
+      render(); if (it && keepEditor && selId === it.id) { const m = $('#drEditor .dr-meas'); if (m) m.innerHTML = A.measureRows(feat(it), true); }
     }
+    let liveT;
     function liveGeom(ids) {
       if (!geom || !ids.includes(geom.tid)) return;
       const f = draw.getSnapshotFeature(geom.tid); const m = $('#drEditor .dr-meas');
       if (f && m) m.innerHTML = A.measureRows({ type: 'Feature', geometry: f.geometry, properties: {} }, false);
+      if (geom.live && f) { const it = byId(geom.id); clearTimeout(liveT); liveT = setTimeout(() => { if (it && f) { it.geometry = f.geometry; it.updated = Date.now(); persist(); renderList(); } }, 400); }
+    }
+    // pasirinkus brėžinį, jo forma iškart redaguojama (taškams – tempiama)
+    function autoGeom(id) {
+      if (geom) endGeom(true, { keepEditor: false });
+      if (id && byId(id)?.visible) startGeom(id, { live: true });
     }
 
     // ---------- naujas brėžinys ----------
@@ -290,6 +307,12 @@
       if (a === 'pick') { if (newId && newId !== it.id) closeNew(true); select(it.id, { zoom: true }); }
     });
     $('#drAllVis').onclick = () => { const v = !items.some(x => x.visible); items.forEach(x => x.visible = v); persist(); render(); };
+    $('#drHalo').checked = haloOn;
+    $('#drHalo').onchange = e => { haloOn = e.target.checked; localStorage.setItem('ltz-draw-halo', haloOn); renderNow(); };
+    $('#drUnitA').value = A.UNITS.area; $('#drUnitL').value = A.UNITS.len;
+    const onUnits = () => { A.UNITS.area = $('#drUnitA').value; A.UNITS.len = $('#drUnitL').value; localStorage.setItem('ltz-units', JSON.stringify(A.UNITS));
+      renderList(); const it = byId(selId), m = $('#drEditor .dr-meas'); if (it && m) m.innerHTML = A.measureRows(geom ? { type: 'Feature', geometry: draw.getSnapshotFeature(geom.tid)?.geometry || it.geometry, properties: {} } : feat(it), true); };
+    $('#drUnitA').onchange = $('#drUnitL').onchange = onUnits;
     $('#drLabels').checked = labelsOn;
     $('#drLabels').onchange = e => { labelsOn = e.target.checked; localStorage.setItem('ltz-draw-labels', labelsOn); renderLabels(); };
     $('#drImport').onchange = async e => { for (const f of e.target.files) await importFile(f); e.target.value = ''; };
@@ -320,6 +343,7 @@
       if (a === 'close' || a === 'ok') { closeNew(true); select(null); }
       if (a === 'discard') { closeNew(false); select(null); }
       if (a === 'geom') startGeom(it.id);
+      if (a === 'undo' && geom?.live && geom.id === it.id) { const id = it.id; endGeom(false); autoGeom(id); const m = $('#drEditor .dr-meas'); if (m) m.innerHTML = A.measureRows(feat(it), true); persist(); }
       if (a === 'zoom') zoomTo(it);
       if (a === 'kmz') exportAs('kmz', [it], safeName(it.name));
       if (a === 'obj' || a === 'r16' || a === 'ifc' || a === 'dxf') A.exportTerrain(a, feat(it), $('#drProg'));
@@ -374,7 +398,14 @@
         if (A.panelOpen()) { closeNew(true); select(it.id); } else { select(it.id, { edit: false }); card(it); }
         return true;
       },
-      deselect() { if (!geom) { closeNew(true); select(null); } }
+      deselect() { if (!geom || geom.live) { closeNew(true); select(null); } },
+      isLive: () => !!geom?.live,
+      // paspaudimas žemėlapyje redaguojant formą: ant pačios figūros – nieko nedarom (tempiama), ant kito brėžinio – perjungiam
+      liveClick(e) {
+        const hits = draw.getFeaturesAtLngLat?.(e.lngLat, { pointerDistance: 10 }) || [];
+        if (hits.some(h => h.id === geom.tid || h.properties?.selectionPoint || h.properties?.midPoint)) return false;
+        return true;
+      }
     };
   };
 })();
