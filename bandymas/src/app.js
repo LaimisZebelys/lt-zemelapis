@@ -8,6 +8,7 @@ const ls = {
   get(k, def) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch { return def; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
 };
+window.__dl = (n, c, t) => download(n, c, t);
 function download(name, content, type) {
   const url = URL.createObjectURL(new Blob([content], { type }));
   const a = Object.assign(document.createElement('a'), { href: url, download: name });
@@ -201,7 +202,7 @@ async function init() {
     osmNets = OsmNetworks({ map, root: box, esc, fmt, pointRows, beforeLayer: 'dr-hit', showCard: html => { cardFeature = null; setSel(null); showCard(html); } }); }
   try {
     pkgs = Packages({ map, esc, fmt, fmtArea, fmtLen, data, geo, buildings, plans, populationIn, parentOf, demTiles: C.dem.tiles,
-      senPop: loadSenPop, highlight: f => setSel(f), exportFile: (k, f, prog) => exportCurrent(k, f, prog) });
+      senPop: loadSenPop, highlight: f => setSel(f), exportFile: (k, f, prog, o) => exportCurrent(k, f, prog, o) });
   } catch (e) { console.warn('paketai', e); }
   try { AddressSearch({ map, esc, pointRows, button: $('#addrBtn'), showCard: html => { cardFeature = null; setSel(null); showCard(html); } }); } catch (e) { console.warn('adresai', e); }
   try { themes = Themes({ map, esc, pointRows, beforeLayer: 'dr-hit', showCard: html => { cardFeature = null; setSel(null); showCard(html); } }); } catch (e) { console.warn('temos', e); }
@@ -812,8 +813,10 @@ function liveMeasure(ids) {
   });
 }
 
-async function exportCurrent(kind, f = cardFeature?.f, prog = $('#prog')) {
+async function exportCurrent(kind, f = cardFeature?.f, prog = $('#prog'), opts = {}) {
   if (!f || !prog) return;
+  // opts.collect – failas negrąžinamas atsisiuntimui, o grąžinamas (paketo ZIP failui)
+  let got = null; const download = (name, content, type) => opts.collect ? (got = { name, content, type }) : window.__dl(name, content, type);
   prog.textContent = 'Renkami aukščių duomenys…';
   try {
     const res = await exportTerrain(f, { tiles: C.dem.tiles, onProgress: x => prog.textContent = `Renkami aukščių duomenys… ${Math.round(x * 100)}%` });
@@ -834,7 +837,8 @@ async function exportCurrent(kind, f = cardFeature?.f, prog = $('#prog')) {
     else download(`${base}_${i.cols}x${i.rows}.r16`, res.r16, 'application/octet-stream');
     const coordNote = kind === 'ifc' ? ' Sluoksniai: reljefas, horizontalės, riba, pastatai (su savybėmis). LKS94 per IfcMapConversion, aukščiai LAS07. Revit: geriau atidaryti per „Open → IFC“, ne susieti.' : kind === 'dxf' ? ' Sluoksniai: RELJEFAS, HORIZONTALES, HORIZ_ZYMES, SKLYPO_RIBA, PASTATAI, PASTATU_AUKSCIAI, INFO. LKS94, metrai.' : '';
     prog.textContent = `Paruošta: ${i.cols}×${i.rows} taškų, žingsnis ${fmt(i.step, 1)} m, aukščiai ${fmt(i.rawMin, 0)}–${fmt(i.rawMax, 0)} m.` + (i.bld != null ? ` Pastatų: ${fmt(i.bld)}${i.bldNote ? ' (' + i.bldNote + ')' : ''}.` : (model ? ' Įjunk „3D pastatai“, kad pastatai būtų įtraukti.' : '')) + coordNote;
-  } catch (e) { prog.textContent = 'Nepavyko: ' + e.message; }
+    return got;
+  } catch (e) { prog.textContent = 'Nepavyko: ' + e.message; if (opts.collect) throw e; }
 }
 
 // ---------- braižymas ----------
