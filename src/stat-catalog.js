@@ -342,9 +342,15 @@
   };
   window.StatCatalog.keys = { norm, savKey, senKey };
   // vieno pagrindinio rodiklio (STAT_PRESETS elemento) naujausios reikšmės lygiui – informaciniams paketams
-  window.StatCatalog.presetValue = async function (it, level) {
+  // laiko eilutė vienam vienetui: [[laikotarpis, reikšmė, Lietuva], …] nuo seniausio
+  window.StatCatalog.presetSeries = async function (it, level, key, maxN = 25) {
+    const tab = await loadTable(it.t), order = sortedPer(tab).slice(0, maxN).reverse(), out = [];
+    for (const [p, i] of order) { const r = await window.StatCatalog.presetValue(it, level, i); const v = r.values.get(key); if (v != null) out.push([p, v, r.lt]); }
+    return out;
+  };
+  window.StatCatalog.presetValue = async function (it, level, perIdx) {
     const tab = await loadTable(it.t), dimSel = defaultSel(tab, it.sel);
-    const per = sortedPer(tab)[0][1];
+    const per = perIdx ?? sortedPer(tab)[0][1];
     const spec = { tab, dimSel, unitIdx: it.unitSrc ? Math.max(0, tab.units.indexOf(it.unitSrc)) : null, change: it.change };
     if (it.ratio) { const k = tab.dims.findIndex(d => d.n === it.ratio.dim); spec.ratio = { k, num: tab.dims[k].v.indexOf(it.ratio.num), den: tab.dims[k].v.indexOf(it.ratio.den) }; }
     if (it.perPop) { const pt = await loadTable(STAT_POP.t); spec.perPop = it.perPop; spec.pop = { tab: pt, dimSel: defaultSel(pt, STAT_POP.sel) }; }

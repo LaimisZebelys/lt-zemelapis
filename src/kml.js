@@ -58,6 +58,7 @@
   function geomKml(g) {
     if (g.type === 'Point') return `<Point><coordinates>${coords([g.coordinates])}</coordinates></Point>`;
     if (g.type === 'LineString') return `<LineString><tessellate>1</tessellate><coordinates>${coords(g.coordinates)}</coordinates></LineString>`;
+    if (g.type === 'MultiPolygon') return `<MultiGeometry>${g.coordinates.map(c => geomKml({ type: 'Polygon', coordinates: c })).join('')}</MultiGeometry>`;
     const [outer, ...holes] = g.coordinates;
     return `<Polygon><tessellate>1</tessellate><outerBoundaryIs><LinearRing><coordinates>${coords(outer)}</coordinates></LinearRing></outerBoundaryIs>${holes.map(h => `<innerBoundaryIs><LinearRing><coordinates>${coords(h)}</coordinates></LinearRing></innerBoundaryIs>`).join('')}</Polygon>`;
   }

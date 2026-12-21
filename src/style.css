@@ -708,3 +708,27 @@ details.serv li{margin:3px 0}
 .ld-ord{margin-left:auto;display:inline-flex;gap:2px}
 .ld-ord button{border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:5px;width:20px;height:18px;padding:0;font-size:9px;line-height:1;cursor:pointer}
 .ld-ord button:hover{color:var(--ink);border-color:var(--ink)}
+/* į bendrą langelį perkeltos legendos */
+#legendDock .ld-el .legend{background:none;box-shadow:none;padding:4px 0 0;border-radius:0;width:auto;max-height:none}
+#legendDock .ld-el > .legend > .leg-head b{display:none}
+#legendDock .ld-sec{position:relative}
+#legendDock .ld-el > .legend > .leg-head{position:absolute;top:3px;right:50px;margin:0}
+
+/* teritorijų sudėjimas */
+canvas.merging{cursor:copy}
+.mrg-list{list-style:none;margin:6px 0;padding:0;max-height:180px;overflow:auto;font-size:13px}
+.mrg-list li{display:flex;align-items:center;gap:8px;padding:3px 0;border-bottom:1px solid var(--line,#e5e2dc)}
+.mrg-list li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mrg-list li small{color:var(--muted)}
+.mrg-list .iconbtn{width:22px;height:22px;font-size:14px}
+#drawPanel .tools button[data-tool=merge]{grid-column:1/-1;display:flex;gap:8px;justify-content:center;height:36px}
+#drawPanel .tools button[data-tool=merge] b{font-weight:600;font-size:13px}
+
+/* ryškumas legendos skiltyje */
+.ld-op{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin:2px 0 6px}
+.ld-op input{flex:1;min-width:0;accent-color:var(--accent)}
+.ld-op output{width:38px;text-align:right;font-variant-numeric:tabular-nums}
+#legendDock .ld-el .plan-opl{display:none}
+#legendDock .el-dock .field{margin:4px 0}
+#legendDock .el-dock .seg{margin:6px 0}
+#legendDock .el-dock .seg button{padding:7px 2px;font-size:12px;min-width:0}
