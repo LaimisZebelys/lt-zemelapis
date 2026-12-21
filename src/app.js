@@ -784,7 +784,8 @@ async function exportCurrent(kind, f = cardFeature?.f, prog = $('#prog')) {
 let draw, drawings, tool = 'static', editing = null, drawOpen = false;
 function initDraw() {
   const T = window.terraDraw;
-  const editable = { feature: { draggable: true, coordinates: { draggable: true, midpoints: true, deletable: true } } };
+  // visos figūros tempimas – tik palaikius pelę (žr. drawings.js), kad netyčia nepastumtum
+  const editable = { feature: { draggable: false, coordinates: { draggable: true, midpoints: true, deletable: true } } };
   draw = new T.TerraDraw({
     adapter: new window.terraDrawMaplibreGlAdapter.TerraDrawMapLibreGLAdapter({ map }),
     modes: [
@@ -1049,7 +1050,7 @@ function bindUI() {
     else if (tool !== 'static' || editing) return;
     if (drawings.justFinished()) return;
     if (drawings.click(e)) return;
-    if (drawOpen) drawings.deselect();
+    if (drawOpen) { drawings.deselect(); return; } // braižant savivaldybių ir kitų kortelių neatidarom
     // visi įjungti sluoksniai, kurie toje vietoje ką nors turi, prideda savo dalį į tą pačią kortelę
     // nutolinus (12–13 mastelis) paspaudus sklypą – priartinama iki jo ir atidaroma įprasta kortelė
     if (map.getZoom() < 14) {
