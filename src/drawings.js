@@ -373,7 +373,7 @@
     document.querySelectorAll('[data-export]').forEach(b => b.onclick = () => exportAs(b.dataset.export));
     $('#drClearAll').onclick = () => {
       const b = $('#drClearAll');
-      if (b.dataset.confirm) { items = []; selId = newId = null; editor(null); persist(); render(); delete b.dataset.confirm; b.textContent = 'Ištrinti visus'; }
+      if (b.dataset.confirm) { items = []; selId = newId = null; editor(null); persist(); render(); A.clearHighlight?.(); delete b.dataset.confirm; b.textContent = 'Ištrinti visus'; }
       else { b.dataset.confirm = 1; b.textContent = 'Tikrai ištrinti visus?'; setTimeout(() => { delete b.dataset.confirm; b.textContent = 'Ištrinti visus'; }, 3000); }
     };
     const ed = $('#drEditor');
@@ -406,7 +406,7 @@
       if (a === 'rmimg') { it.images = it.images.filter(x => x.id !== e.target.closest('[data-img]').dataset.img); changed(it); editor(it.id); }
       if (a === 'del') {
         const b = e.target.closest('button');
-        if (b.dataset.confirm) { items = items.filter(x => x !== it); if (newId === it.id) newId = null; persist(); select(null); }
+        if (b.dataset.confirm) { items = items.filter(x => x !== it); if (newId === it.id) newId = null; persist(); select(null); A.clearHighlight?.(); }
         else { b.dataset.confirm = 1; b.textContent = 'Tikrai ištrinti?'; setTimeout(() => { if (b.isConnected) { delete b.dataset.confirm; b.textContent = 'Ištrinti'; } }, 3000); }
       }
     });

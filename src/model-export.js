@@ -202,14 +202,15 @@
   function dxf({ mesh, buildings = [], ground, boundary, props = {}, name = '', useName = () => '' }) {
     const o = []; const g = (c, v) => o.push(c, v);
     const f = x => (+x).toFixed(3);
-    g(999, 'lt-zemelapis.lt: ' + name); g(999, 'Koordinates LKS94 (EPSG:3346), aukstis LAS07, metrai');
-    g(0, 'SECTION'); g(2, 'HEADER'); g(9, '$ACADVER'); g(1, 'AC1009'); g(9, '$INSUNITS'); g(70, 6); g(0, 'ENDSEC');
+    g(999, 'lt-zemelapis.lt: ' + name); g(999, 'Koordinatės LKS94 (EPSG:3346), aukštis LAS07, metrai');
+    g(0, 'SECTION'); g(2, 'HEADER'); g(9, '$ACADVER'); g(1, 'AC1009'); g(9, '$DWGCODEPAGE'); g(3, 'ANSI_1257'); g(9, '$INSUNITS'); g(70, 6); g(0, 'ENDSEC');
     const layers = [['RELJEFAS', 8], ['HORIZONTALES', 33], ['HORIZ_PAGRINDINES', 32], ['HORIZ_ZYMES', 32], ['SKLYPO_RIBA', 1], ['SKLYPO_RIBA_2D', 1],
       ['PASTATAI', 9], ['PASTATU_KONTURAI', 5], ['PASTATU_AUKSCIAI', 5], ['INFO', 7]];
     g(0, 'SECTION'); g(2, 'TABLES');
     g(0, 'TABLE'); g(2, 'STYLE'); g(70, 1); g(0, 'STYLE'); g(2, 'STANDARD'); g(70, 0); g(40, '0.0'); g(41, '1.0'); g(50, '0.0'); g(71, 0); g(42, '2.5'); g(3, 'txt'); g(4, ''); g(0, 'ENDTAB');
     g(0, 'TABLE'); g(2, 'LAYER'); g(70, layers.length);
-    for (const [nm, col] of layers) { g(0, 'LAYER'); g(2, nm); g(70, 0); g(62, col); g(6, 'CONTINUOUS'); }
+    // reljefo trikampiai – sluoksnis išjungtas (neigiama spalva): plane matosi riba, horizontalės ir pastatai; 3D peržiūrai – įjungti RELJEFAS
+    for (const [nm, col] of layers) { g(0, 'LAYER'); g(2, nm); g(70, 0); g(62, nm === 'RELJEFAS' ? -col : col); g(6, 'CONTINUOUS'); }
     g(0, 'ENDTAB'); g(0, 'ENDSEC');
     g(0, 'SECTION'); g(2, 'ENTITIES');
     const face = (layer, a, b, c, d = c) => {
@@ -248,9 +249,9 @@
       // aprašas
       const [E, N] = [mesh.E0, mesh.N0], th2 = Math.max(1, span / 80);
       const info = [`lt-zemelapis.lt  ${name}`, props.cadastral_number ? `Sklypas ${props.cadastral_number}${props.area_ha ? ', ' + props.area_ha + ' ha' : ''}${props.purpose ? ', ' + props.purpose : ''}` : '',
-        `Koordinates LKS94 (EPSG:3346), aukstis LAS07. Horizontales kas ${iv} m (pagrindines kas ${iv * 5} m).`,
-        'Reljefas - atviras aukstiu modelis, orientacinis. Pastatai - GRPK konturai, aukstis DBSM/OSM/ivertis.',
-        'Ankstyvajai projektavimo stadijai; nepakeicia topografines nuotraukos.'].filter(Boolean);
+        `Koordinatės LKS94 (EPSG:3346), aukštis LAS07. Horizontalės kas ${iv} m (pagrindinės kas ${iv * 5} m).`,
+        'Reljefas – atviras aukščių modelis, orientacinis. Pastatai – GRPK kontūrai, aukštis DBSM / OSM / įvertis.',
+        'Ankstyvajai projektavimo stadijai; nepakeičia topografinės nuotraukos. 3D reljefas – sluoksnis RELJEFAS (įjunk).'].filter(Boolean);
       info.forEach((t, i) => text('INFO', E, N - th2 * 2 - i * th2 * 1.6, 0, th2, t));
     }
     // sklypo riba
@@ -285,11 +286,19 @@
         }
       }
       const [cE, cN] = toLKS94(b.c[0], b.c[1]), use = useName(b.p?.u);
-      text('PASTATU_AUKSCIAI', cE, cN, z.top + 0.2, Math.max(0.8, Math.min(3, span / 150)), `h=${(+(b.h || 0)).toFixed(1)} m${use ? ' ' + use.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : ''}`);
+      text('PASTATU_AUKSCIAI', cE, cN, z.top + 0.2, Math.max(0.8, Math.min(3, span / 150)), `h=${(+(b.h || 0)).toFixed(1)} m${use ? ' ' + use : ''}`);
     }
     g(0, 'ENDSEC'); g(0, 'EOF');
     let s = ''; for (let i = 0; i < o.length; i += 2) s += String(o[i]).padStart(3) + '\r\n' + o[i + 1] + '\r\n';
-    return s;
+    return cp1257(s);
+  }
+  // DXF R12 tekstas – ANSI 1257 (Baltijos) koduote, kad AutoCAD rodytų lietuviškas raides
+  const CP = { 'Ą': 0xC0, 'ą': 0xE0, 'Č': 0xC8, 'č': 0xE8, 'Ę': 0xC6, 'ę': 0xE6, 'Ė': 0xCB, 'ė': 0xEB, 'Į': 0xC1, 'į': 0xE1, 'Š': 0xD0, 'š': 0xF0, 'Ų': 0xD8, 'ų': 0xF8, 'Ū': 0xDB, 'ū': 0xFB, 'Ž': 0xDE, 'ž': 0xFE,
+    '„': 0x84, '“': 0x93, '”': 0x94, '–': 0x96, '—': 0x97, '°': 0xB0, '²': 0xB2, '³': 0xB3, 'Ä': 0xC4, 'ä': 0xE4, 'Ö': 0xD6, 'ö': 0xF6, 'Ü': 0xDC, 'ü': 0xFC, 'Ł': 0xD9, 'ł': 0xF9 };
+  function cp1257(s) {
+    const out = new Uint8Array(s.length); let n = 0;
+    for (const ch of s.normalize('NFC')) { const c = ch.codePointAt(0); out[n++] = c < 128 ? c : (CP[ch] ?? 0x3F); }
+    return out.subarray(0, n);
   }
 
   window.modelExport = { ifc, dxf };

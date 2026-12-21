@@ -5,6 +5,8 @@
   const CONTACT_EMAIL = ['lt.zemelapis', 'gmail.com'].join('@');
   const DONATE_URL = '';      // aukų nuoroda (Contribee, Buy Me a Coffee ir pan.) – kai bus sukurta paskyra
   const NEWS = [
+    ['2026-12-22', 'Ataskaitų žemėlapio vaizdai ruošiami atskirai – pagrindinis žemėlapis nejuda, gali toliau naršyti. Paketų lange – „Kaip atsidaryti failus“ (Revit, ArchiCAD, AutoCAD, Blender, QGIS). DXF: lietuviškos raidės, plane – riba, horizontalės ir pastatai (3D reljefas – sluoksnis RELJEFAS). Kortelių mygtukai suskirstyti grupėmis'],
+    ['2026-12-22', 'Paketuose – „Atsisiųsti viską (ZIP)“: ataskaita, 3D failai (IFC, DXF, OBJ), kontūras (GeoJSON, KML), kontūro taškai LKS94 (CSV) ir aprašas viename faile. Ataskaitoje – numeris, santrauka, puslapių numeriai spausdinant'],
     ['2026-12-22', 'Kiekvienoje legendos skiltyje – savas ryškumo slankiklis. Rinkimų rezultatai ir nustatymai (balsavimas, apylinkės / apygardos / savivaldybės, spalvos) perkelti į legendą dešinėje, meniu liko tik rinkimų pasirinkimas'],
     ['2026-12-22', 'Braižyme – „Sudėti teritorijas“: spaudi sklypus, seniūnijas, savivaldybes, gyvenamąsias vietoves ar savo brėžinius, ir jie sujungiami į vieną plotą (spausk dar kartą – atimama). Tą patį galima pradėti iš sklypo ar savivaldybės kortelės'],
     ['2026-12-22', 'Visos legendos – viename lange, be persidengimų; ▲▼ keičia, kuris sluoksnis rodomas viršuje (pvz., CORINE virš planų). Paketuose – diagramos, gyventojų kaita, aukščių pasiskirstymas ir kiekvieno sluoksnio žemėlapio vaizdas'],
