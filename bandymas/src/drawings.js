@@ -8,6 +8,7 @@
   const PATTERNS = { solid: 'Vientisas', none: 'Be užpildo', diag: 'Įstrižas brūkšniavimas', cross: 'Langeliai', dots: 'Taškeliai', horiz: 'Horizontalios linijos', vert: 'Vertikalios linijos' };
   const DASHES = { solid: 'Ištisinė', dash: 'Brūkšninė', dot: 'Taškinė' };
   const DEF = { stroke: '#ff5a1f', width: 2.5, dash: 'solid', fill: '#ff5a1f', fillOpacity: 0.25, pattern: 'solid', size: 7, patWidth: 3, patGap: 18 };
+  const LIVE_HINT = 'Tempk kampus; tempiant tarpinį tašką atsiranda naujas kampas. Visą figūrą pastumsi palaikęs pelę jos viduje ~0,5 s. Pakeitimai išsaugomi iš karto.';
   const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
   // ---------- IndexedDB ----------
@@ -240,7 +241,7 @@
       if (tid == null) { $('#drProg').textContent = 'Šios formos keisti negalima (kraštinės persikerta).'; return; }
       geom = { id, tid, live, orig: JSON.parse(JSON.stringify(it.geometry)) }; render();
       A.setTool('select'); draw.selectFeature?.(tid);
-      if (live) { $('#drawHint').textContent = 'Tempk taškus ar visą figūrą; tarpiniai taškai prideda naujų, dešinys spragtelėjimas ant taško – ištrina. Pakeitimai išsaugomi iš karto.'; return; }
+      if (live) { $('#drawHint').textContent = LIVE_HINT; return; }
       $('#editTitle').textContent = `Keičiama forma: ${it.name} – tempk taškus, tarpiniai taškai prideda naujų`;
       $('#editBar').hidden = false; $('#toolbar').classList.add('locked');
     }
@@ -262,6 +263,54 @@
       if (f && m) m.innerHTML = A.measureRows({ type: 'Feature', geometry: f.geometry, properties: {} }, false);
       if (geom.live && f) { const it = byId(geom.id); clearTimeout(liveT); liveT = setTimeout(() => { if (it && f) { it.geometry = f.geometry; it.updated = Date.now(); persist(); renderList(); } }, 400); }
     }
+    // ---------- patogesnis redagavimas ----------
+    const cont = map.getCanvasContainer();
+    const llAt = e => { const r = cont.getBoundingClientRect(); return map.unproject([e.clientX - r.left, e.clientY - r.top]); };
+    const termHits = e => (geom?.live ? draw.getFeaturesAtLngLat?.(llAt(e), { pointerDistance: 10 }) || [] : []);
+    const ringOf = g => g.type === 'Polygon' ? g.coordinates[0] : g.coordinates;
+    function reselect(tid, g) { draw.deselectFeature?.(tid); draw.updateFeatureGeometry(tid, g); draw.selectFeature?.(tid); }
+    let hold = null, mover = null;
+    cont.addEventListener('pointerdown', e => {
+      if (!geom?.live || !e.isPrimary || e.button !== 0) return;
+      const tid = geom.tid, f = draw.getSnapshotFeature(tid); if (!f || f.geometry.type === 'Point') return;
+      const r = cont.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+      const ring = ringOf(f.geometry), near = c => { const q = map.project(c); return Math.hypot(q.x - px, q.y - py) < 10; };
+      if (ring.some(near)) return; // kampas – Terra Draw tempia pats
+      // tarpinis taškas: iš karto paverčiam kampu, kad jį būtų galima tempti be papildomo spragtelėjimo
+      for (let i = 0; i < ring.length - 1; i++) {
+        const m = [(ring[i][0] + ring[i + 1][0]) / 2, (ring[i][1] + ring[i + 1][1]) / 2];
+        if (!near(m)) continue;
+        const g = JSON.parse(JSON.stringify(f.geometry)); ringOf(g).splice(i + 1, 0, [Math.round(m[0] * 1e8) / 1e8, Math.round(m[1] * 1e8) / 1e8]);
+        reselect(tid, g); liveGeom([tid]); return;
+      }
+      const hits = termHits(e);
+      // visa figūra: tik palaikius pelę ~0,45 s vietoje
+      if (!hits.some(h => h.id === tid)) return;
+      const x = e.clientX, y = e.clientY;
+      hold = { x, y, t: setTimeout(() => {
+        const f = draw.getSnapshotFeature(tid); if (!f) return;
+        mover = { start: llAt({ clientX: x, clientY: y }), g0: JSON.parse(JSON.stringify(f.geometry)), tid };
+        map.dragPan.disable(); cont.classList.add('dr-moving'); draw.deselectFeature?.(tid);
+        $('#drawHint').textContent = 'Tempk – juda visa figūra. Atleisk pelę, kai bus vietoje.';
+      }, 450) };
+    }, true);
+    window.addEventListener('pointermove', e => {
+      if (hold && !mover && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 5) { clearTimeout(hold.t); hold = null; }
+      if (!mover) return;
+      const ll = llAt(e), dx = ll.lng - mover.start.lng, dy = ll.lat - mover.start.lat;
+      const r9 = v => Math.round(v * 1e8) / 1e8, mv = c => [r9(c[0] + dx), r9(c[1] + dy)];
+      const g = mover.g0.type === 'Polygon' ? { type: 'Polygon', coordinates: mover.g0.coordinates.map(r => r.map(mv)) }
+        : mover.g0.type === 'LineString' ? { type: 'LineString', coordinates: mover.g0.coordinates.map(mv) } : { type: 'Point', coordinates: mv(mover.g0.coordinates) };
+      draw.updateFeatureGeometry(mover.tid, g); liveGeom([mover.tid]);
+    });
+    window.addEventListener('pointerup', () => {
+      if (hold) { clearTimeout(hold.t); hold = null; }
+      if (!mover) return;
+      const tid = mover.tid; mover = null;
+      map.dragPan.enable(); cont.classList.remove('dr-moving');
+      if (draw.hasFeature(tid)) { draw.selectFeature?.(tid); liveGeom([tid]); }
+      $('#drawHint').textContent = LIVE_HINT;
+    });
     // pasirinkus brėžinį, jo forma iškart redaguojama (taškams – tempiama)
     function autoGeom(id) {
       if (geom) endGeom(true, { keepEditor: false });
