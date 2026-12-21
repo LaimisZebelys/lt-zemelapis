@@ -86,6 +86,7 @@ window.Packages = function (A) {
       <header><div><div class="brand">Lietuvos žemėlapis · ${esc(TITLES[type])}</div><h1>${esc(name)}</h1><p class="sub">Parengta ${today} · lt-zemelapis.lt</p></div>
       <div class="tools"><button class="primary" onclick="print()">Spausdinti / PDF</button></div></header>
       <main id="m"></main>
+      ${type === 'design' ? '<p class="note noprint" style="margin-top:20px">Beta versija. Netrukus – išsamesnė versija su tiksliu LiDAR reljefu (0,5 m), pastatų stogais, medžiais ir planų reglamentais.</p>' : ''}
       <footer>Ataskaita sudaryta automatiškai iš atvirų valstybės duomenų (Registrų centras, NŽT, Lietuvos geologijos tarnyba, AAA, VSTT, KPD, VDA, VRK – CC BY 4.0) ir OpenStreetMap (ODbL).
       Duomenys informaciniai: jie nepakeičia geodezinių matavimų, inžinerinių tyrinėjimų ir oficialių registrų išrašų.</footer></div></body></html>`);
     w.document.close();
@@ -356,7 +357,8 @@ window.Packages = function (A) {
   // mygtukai kortelėje: kokie paketai tinka šiam objektui
   function buttons(kind, attr = 'data-pkg') {
     const list = kind === 'admin' ? [['overview', 'Teritorijos apžvalga'], ['nature', 'Gamtos ir žemės paketas']] : [['design', 'Projektuotojo paketas'], ['nature', 'Gamtos ir žemės paketas']];
-    return `<div class="pkg-row"><span class="pkg-lbl">Informacinis paketas:</span>${list.map(([k, l]) => `<button ${attr}="${k}">${l}</button>`).join('')}</div>`;
+    return `<div class="pkg-row"><span class="pkg-lbl">Informacinis paketas <span class="beta">beta</span></span>${list.map(([k, l]) => `<button ${attr}="${k}">${l}</button>`).join('')}
+      ${kind !== 'admin' ? '<span class="pkg-lbl">Netrukus – išsamesnė versija su tiksliu LiDAR reljefu, pastatų stogais ir reglamentais.</span>' : ''}</div>`;
   }
   return { open, buttons, TITLES };
 };
