@@ -57,6 +57,41 @@ window.ltMap = map; // derinimui naršyklės konsolėje
 map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
 map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
 
+// Kaip Google Earth: du kartus spustelėk ir antrą kartą laikyk pelę nuspaudęs – tempiant sukama (į šonus)
+// ir verčiama (aukštyn/žemyn) aplink tą tašką. Paprastas dvigubas spragtelėjimas – priartina, kaip anksčiau.
+(function orbit() {
+  map.doubleClickZoom.disable();
+  const cv = map.getCanvasContainer();
+  let last = null, st = null;
+  const busy = () => (typeof tool !== 'undefined' && tool !== 'static') || (typeof editing !== 'undefined' && editing) || drawings?.isGeom?.();
+  cv.addEventListener('mousedown', e => {
+    if (e.button !== 0 || busy()) { last = null; return; }
+    const now = performance.now(), r = cv.getBoundingClientRect(), pt = [e.clientX - r.left, e.clientY - r.top];
+    if (last && now - last.t < 350 && Math.hypot(pt[0] - last.pt[0], pt[1] - last.pt[1]) < 8) {
+      st = { pt, ll: map.unproject(pt), b: map.getBearing(), p: map.getPitch(), x: e.clientX, y: e.clientY, moved: false };
+      map.dragPan.disable(); e.preventDefault(); e.stopPropagation(); last = null; return;
+    }
+    last = { t: now, pt };
+  }, true);
+  window.addEventListener('mousemove', e => {
+    if (!st) return;
+    const dx = e.clientX - st.x, dy = e.clientY - st.y;
+    if (!st.moved && Math.hypot(dx, dy) < 4) return;
+    if (!st.moved) { st.moved = true; cv.classList.add('orbiting'); }
+    map.jumpTo({ bearing: st.b - dx * 0.35, pitch: Math.max(0, Math.min(map.getMaxPitch(), st.p - dy * 0.3)) });
+    for (let i = 0; i < 3; i++) {  // tas pats žemės taškas lieka po pele
+      const q = map.project(st.ll); if (!isFinite(q.x) || Math.hypot(q.x - st.pt[0], q.y - st.pt[1]) < 0.5) break;
+      const c = map.project(map.getCenter());
+      map.setCenter(map.unproject([c.x + q.x - st.pt[0], c.y + q.y - st.pt[1]]));
+    }
+  });
+  window.addEventListener('mouseup', () => {
+    if (!st) return;
+    const s0 = st; st = null; map.dragPan.enable(); cv.classList.remove('orbiting');
+    if (!s0.moved) map.easeTo({ zoom: map.getZoom() + 1, around: s0.ll, duration: 300 });
+  });
+})();
+
 map.on('load', () => init().catch(e => { $('#coords').textContent = 'Klaida: ' + e.message; console.error(e); }));
 // aukščių spalvos – bendros reljefo sluoksniui ir topografiniam pagrindui
 const RELIEF_STOPS = [-5, '#4f8fc0', 0, '#2f7d4f', 40, '#6aa84f', 80, '#b8cf6b', 120, '#ecdf8c', 160, '#e0b264', 200, '#c47c43', 250, '#8f4f34', 300, '#6b3b2e'];

@@ -691,3 +691,4 @@ details.serv li{margin:3px 0}
 .dr-units{display:flex;align-items:center;gap:6px;margin:8px 0 0;font-size:12px;color:var(--muted)}
 .dr-units select{flex:1;min-width:0;background:var(--soft);color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:4px 6px;font-size:12px}
 .dr-label{text-shadow:none;background:rgba(20,20,20,.72);color:#fff;padding:2px 6px;border-radius:4px;font-weight:500}
+.maplibregl-canvas-container.orbiting,.maplibregl-canvas-container.orbiting canvas{cursor:grabbing!important}
