@@ -3,7 +3,9 @@
 window.ROADMAP = [
   { name: 'Reljefas ir 3D', menu: 'Reljefas', items: [
     ['Tikslus LiDAR reljefas (0,5 m)', 'pradedant bandymu Kaune'], ['Tikslios horizontalės iš LiDAR', 'kas 0,25–1 m'],
-    ['Pastatai su tikra stogo forma (LOD2)', 'iš lazerinio skenavimo'], ['Medžiai', 'aukštis ir laja'], ['Saulės potencialas ant stogų', '']] },
+    ['Pastatai su tikra stogo forma (LOD2)', 'iš lazerinio skenavimo'], ['Medžiai', 'aukštis ir laja'], ['Saulės potencialas ant stogų', ''],
+    ['Gražus 3D miesto vaizdas', 'stogai iš LiDAR, spalvos iš ortofoto, fasadai pagal statybos laikotarpį'],
+    ['Tipinių daugiabučių serijų modeliai', 'atpažįstami iš kontūro ir aukščio'], ['Fasadai iš gatvės nuotraukų', 'Mapillary – pirmiausia Vilnius']] },
   { name: 'Ribos ir sklypai', menu: 'Ribos', items: [
     ['Kadastro vietovių pavadinimai', 'iš RC klasifikatoriaus'], ['Žemės ir NT verčių zonos', 'Registrų centro masinis vertinimas'],
     ['NT sandorių kainų tendencijos', 'pagal vietoves']] },
