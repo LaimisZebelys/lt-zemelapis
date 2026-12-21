@@ -29,21 +29,25 @@
     return JSON.parse(new TextDecoder().decode(b));
   }
 
-  window.Elections = function ({ map, root, pollRoot, base = 'data/rinkimai/', savFeatures, showCard, beforeLayer, onActivate }) {
+  window.Elections = function ({ map, root, dockEl, pollRoot, base = 'data/rinkimai/', savFeatures, showCard, beforeLayer, onActivate }) {
     const st = { on: false, level: 'apl', mode: 'win', ballot: 'pl', shade: (() => { try { return localStorage.getItem('ltz-el-shade') !== '0'; } catch { return true; } })(), scale: null, ctx: null, res: null, list: [], cache: new Map(), geo: null, hover: null, polls: null };
 
+    // meniu – tik įjungimas ir rinkimų pasirinkimas; rezultatai ir nustatymai – legendų langelyje dešinėje
     root.innerHTML = `
       <label class="row"><input type="checkbox" id="elOn"> Rodyti rinkimų rezultatus</label>
       <div class="field"><label for="elSel">Rinkimai</label><select id="elSel"><option>Įkeliama…</option></select></div>
+      <p class="hint">Rezultatai, spalvos ir lygis (apylinkės, apygardos) – legendoje dešinėje.</p>
+      <div class="btnrow"><button type="button" id="pollBtn">Partijų reitingai</button></div>`;
+    const dock = dockEl || root;
+    if (dockEl) dockEl.innerHTML = `
       <div class="field"><label for="elBallot">Balsavimas</label><select id="elBallot"></select></div>
       <div class="seg el-lv">${Object.entries(LEVELS).map(([k, v]) => `<button type="button" data-lv="${k}" class="${k === st.level ? 'on' : ''}">${v}</button>`).join('')}</div>
       <div class="field"><label for="elMode">Spalvos</label><select id="elMode"></select></div>
       <label class="row el-shade-row"><input type="checkbox" id="elShade"> Ryškumas pagal pergalės dydį</label>
       <div class="el-scale" hidden><div class="leg-head"><span class="el-scale-t"></span><button type="button" class="cs-btn el-scale-btn" aria-label="Spalvų skalės nustatymai">Spalvos</button></div><div class="cs el-cs"></div></div>
       <div class="el-lt"></div>
-      <p class="hint el-note"></p>
-      <div class="btnrow"><button type="button" id="pollBtn">Partijų reitingai</button></div>`;
-    const $ = s => root.querySelector(s);
+      <p class="hint el-note"></p>`;
+    const $ = s => root.querySelector(s) || dock.querySelector(s);
 
     // rinkimų sąrašas
     fetch(base + 'rinkimai.json').then(r => r.json()).then(list => {
@@ -63,9 +67,9 @@
       $('#elBallot').value = st.ballot;
       $('#elBallot').closest('.field').hidden = Object.keys(m.ballots).length < 2;
       const allowed = levelsFor(m);
-      root.querySelectorAll('.el-lv button').forEach(b => { b.disabled = !allowed.includes(b.dataset.lv); });
+      dock.querySelectorAll('.el-lv button').forEach(b => { b.disabled = !allowed.includes(b.dataset.lv); });
       if (!allowed.includes(st.level)) st.level = allowed[0];
-      root.querySelectorAll('.el-lv button').forEach(b => b.classList.toggle('on', b.dataset.lv === st.level));
+      dock.querySelectorAll('.el-lv button').forEach(b => b.classList.toggle('on', b.dataset.lv === st.level));
     }
 
     async function loadGeo() {
@@ -270,7 +274,7 @@
       paint();
     }
     async function setOn(on) {
-      st.on = on; $('#elOn').checked = on;
+      st.on = on; $('#elOn').checked = on; if (dockEl) dockEl.hidden = !on;
       if (on) onActivate?.();
       await refresh();
     }
@@ -278,9 +282,9 @@
     $('#elOn').onchange = e => setOn(e.target.checked);
     $('#elSel').onchange = () => { controls(meta()); ensureOn(); };
     $('#elBallot').onchange = e => { st.ballot = e.target.value; controls(meta()); if (st.res) modeOptions(); ensureOn(); };
-    root.querySelector('.el-lv').addEventListener('click', e => {
+    $('.el-lv').addEventListener('click', e => {
       const b = e.target.closest('button[data-lv]'); if (!b || b.disabled) return; e.stopPropagation();
-      st.level = b.dataset.lv; root.querySelectorAll('.el-lv button').forEach(x => x.classList.toggle('on', x === b));
+      st.level = b.dataset.lv; dock.querySelectorAll('.el-lv button').forEach(x => x.classList.toggle('on', x === b));
       ensureOn();
     });
     $('#elMode').onchange = e => { st.mode = e.target.value; ensureOn(); };
@@ -295,6 +299,7 @@
 
     const layer = () => `el-${st.level}-fill`;
     return {
+      title: () => meta()?.title || 'Rinkimai',
       active: () => st.on,
       off: () => { if (st.on) setOn(false); },
       hover(e, tip) {

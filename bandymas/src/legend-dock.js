@@ -8,6 +8,42 @@
   let prio = (() => { try { return JSON.parse(localStorage.getItem('ltz-layer-prio')) || []; } catch { return []; } })();
   const savePrio = () => { localStorage.setItem('ltz-layer-prio', JSON.stringify(prio)); document.dispatchEvent(new CustomEvent('legend-order')); };
   const ordBtns = (k, s) => s.match ? `<span class="ld-ord"><button data-ld-up="${k}" title="Rodyti virš kitų sluoksnių" aria-label="Į viršų">▲</button><button data-ld-down="${k}" title="Rodyti po kitais sluoksniais" aria-label="Į apačią">▼</button></span>` : '';
+  // ---- ryškumas kiekvienoje skiltyje ----
+  // skiltis gali turėti savo valdiklį (opacity: {get, set}); kitaip – bendras daugiklis visiems jos sluoksniams žemėlapyje
+  let map = null;
+  let opK = (() => { try { return JSON.parse(localStorage.getItem('ltz-ld-op')) || {}; } catch { return {}; } })();
+  const PROPS = { fill: ['fill-opacity'], line: ['line-opacity'], circle: ['circle-opacity', 'circle-stroke-opacity'], symbol: ['icon-opacity', 'text-opacity'],
+    raster: ['raster-opacity'], heatmap: ['heatmap-opacity'], 'fill-extrusion': ['fill-extrusion-opacity'], 'color-relief': ['color-relief-opacity'] };
+  const base = new Map(), lastSet = new Map();
+  const mul = (v, k) => {
+    if (typeof v === 'number') return Math.round(v * k * 1000) / 1000;
+    if (Array.isArray(v) && v[0] === 'interpolate') return [...v.slice(0, 3), ...v.slice(3).map((x, i) => i % 2 ? mul(x, k) : x)];
+    if (Array.isArray(v) && v[0] === 'step') return [v[0], v[1], mul(v[2], k), ...v.slice(3).map((x, i) => i % 2 ? mul(x, k) : x)];
+    return ['*', k, v];
+  };
+  const opVal = (k, s) => s.opacity ? s.opacity.get() : (opK[k] ?? 1);
+  function applyGeneric(k) {
+    const s = sections.get(k); if (!map || !s?.match || s.opacity) return;
+    const f = opK[k] ?? 1, re = new RegExp(s.match);
+    for (const l of map.getStyle()?.layers || []) {
+      if (!re.test(l.id) && !re.test(l.source || '')) continue;
+      for (const p of PROPS[l.type] || []) {
+        const key = l.id + '|' + p, cur = map.getPaintProperty(l.id, p);
+        // jei modulis pats pakeitė ryškumą (pvz. perpiešus spalvas) – tai nauja bazė
+        if (!base.has(key) || JSON.stringify(cur) !== JSON.stringify(lastSet.get(key))) { if (f === 1 && !base.has(key)) continue; base.set(key, cur ?? 1); }
+        const v = f === 1 ? base.get(key) : mul(base.get(key), f);
+        try { map.setPaintProperty(l.id, p, v); lastSet.set(key, map.getPaintProperty(l.id, p)); } catch { /* išraiška su masteliu viduje – paliekam */ }
+      }
+    }
+  }
+  const opRow = (k, s) => (s.opacity || s.match) ? `<div class="ld-op"><span>Ryškumas</span><input type="range" min="0.1" max="1" step="0.05" value="${opVal(k, s)}" data-ld-op="${k}" aria-label="Ryškumas"><output>${Math.round(opVal(k, s) * 100)} %</output></div>` : '';
+  document.addEventListener('input', e => {
+    const k = e.target.dataset?.ldOp; if (!k) return;
+    const s = sections.get(k), v = +e.target.value; if (!s) return;
+    e.target.nextElementSibling.textContent = Math.round(v * 100) + ' %';
+    if (s.opacity) s.opacity.set(v);
+    else { opK[k] = v; localStorage.setItem('ltz-ld-op', JSON.stringify(opK)); applyGeneric(k); }
+  });
   let render = function () {
     box ||= document.getElementById('legendDock');
     if (!box) return;
@@ -17,7 +53,7 @@
     box.classList.toggle('collapsed', c);
     box.innerHTML = `<header><b>Legenda</b><span class="ld-n">${sections.size > 1 ? sections.size : ''}</span>
         <button class="iconbtn" data-ld="toggle" aria-label="${c ? 'Išskleisti legendą' : 'Suskleisti legendą'}" title="${c ? 'Išskleisti' : 'Suskleisti'}">${c ? '▾' : '▴'}</button></header>
-      ${c ? '' : [...sections.entries()].sort((a, b) => rank(a[0]) - rank(b[0])).map(([k, s]) => `<details class="ld-sec" data-k="${k}" ${s.closed ? '' : 'open'}><summary>${typeof s.title === 'function' ? s.title() : s.title}${ordBtns(k, s)}</summary>${s.el ? `<div class="ld-el" data-el="${k}"></div>` : s.html || ''}
+      ${c ? '' : [...sections.entries()].sort((a, b) => rank(a[0]) - rank(b[0])).map(([k, s]) => `<details class="ld-sec" data-k="${k}" ${s.closed ? '' : 'open'}><summary>${typeof s.title === 'function' ? s.title() : s.title}${ordBtns(k, s)}</summary>${opRow(k, s)}${s.el ? `<div class="ld-el" data-el="${k}"></div>` : s.html || ''}
         ${s.about ? `<details class="ld-about"><summary>Kas tai?</summary><p>${s.about}</p></details>` : ''}</details>`).join('')}`;
   }
   const mountEls = () => { for (const [k, s] of sections) if (s.el) { const ph = box.querySelector(`.ld-el[data-el="${CSS.escape(k)}"]`); if (ph) ph.appendChild(s.el); } };
@@ -42,16 +78,17 @@
     set(key, s) { const old = sections.get(key); sections.set(key, { ...s, closed: old?.closed }); render(); document.dispatchEvent(new CustomEvent('legend-order')); },
     remove(key) { if (sections.delete(key)) render(); },
     // esamas legendos elementas (pvz. planų, pastatų, statistikos) perkeliamas į šį langelį; rodomas, kol elementas nepaslėptas
-    adopt(el, { key, title, match }) {
+    adopt(el, { key, title, match, opacity }) {
       if (!el) return;
       const home = el.parentNode;
       const sync = () => {
-        if (!el.hidden) { if (!sections.has(key)) { sections.set(key, { title, el, match }); render(); document.dispatchEvent(new CustomEvent('legend-order')); } }
+        if (!el.hidden) { if (!sections.has(key)) { sections.set(key, { title, el, match, opacity }); render(); document.dispatchEvent(new CustomEvent('legend-order')); } }
         else if (sections.has(key)) { sections.delete(key); home?.appendChild(el); render(); }
       };
       new MutationObserver(sync).observe(el, { attributes: true, attributeFilter: ['hidden'] }); sync();
     },
     // sluoksnio tvarkos pakeitimas: +n – kelti virš (didesnis – aukščiau), −n – nuleisti žemiau automatinės tvarkos, 0 – automatiškai
+    setMap(m) { map = m; let t; map.on('styledata', () => { clearTimeout(t); t = setTimeout(() => { for (const k of sections.keys()) if ((opK[k] ?? 1) !== 1) applyGeneric(k); }, 80); }); },
     rankOf(layer) {
       for (const [k, s] of sections) {
         if (!s.match) continue;

@@ -161,6 +161,9 @@
 
   window.GeoLayers = function ({ map, root, esc, showCard, pointRows, beforeLayer }) {
     const on = new Set(); let opacity = +(localStorage.getItem('ltz-geo-opacity') || 0.75);
+    // kiekvieno sluoksnio ryškumas (keičiamas legendoje); jei nenustatytas – bendras iš meniu
+    const perOp = (() => { try { return JSON.parse(localStorage.getItem('ltz-geo-op-each')) || {}; } catch { return {}; } })();
+    const opOf = l => perOp[l.id] ?? opacity;
     const local = {}; // id → Promise({fields, values, features})
     root.innerHTML = `<h2>Gamta, žemė ir gelmės</h2>
       ${GROUPS.map(g => `<details class="geo-grp"><summary>${g.title} <span class="geo-n"></span></summary>` + g.layers.map(l => `
@@ -206,7 +209,7 @@
       if (!on.has(l)) return;
       const fc = { type: 'FeatureCollection', features: n.feats };
       if (map.getSource(src)) map.getSource(src).setData(fc);
-      else { map.addSource(src, { type: 'geojson', data: fc }); map.addLayer({ id: src + '-f', type: 'fill', source: src, minzoom: forceNative ? 0 : NATIVE_Z, paint: { 'fill-color': ['get', 'col'], 'fill-opacity': opacity, 'fill-antialias': false } }, natBefore()); }
+      else { map.addSource(src, { type: 'geojson', data: fc }); map.addLayer({ id: src + '-f', type: 'fill', source: src, minzoom: forceNative ? 0 : NATIVE_Z, paint: { 'fill-color': ['get', 'col'], 'fill-opacity': opOf(l), 'fill-antialias': false } }, natBefore()); }
     }
     async function nativeRaster(l) {
       const st = STYLES[l.name];
@@ -224,7 +227,7 @@
           ctx.putImageData(d, 0, 0);
           const x0 = m.x0 + ix * m.dx, y0 = m.y0 + iy * m.dy, id = `gr-${l.id}-${k}`;
           map.addSource(id, { type: 'image', url: c.toDataURL('image/png'), coordinates: [[x0, y0 + m.dy], [x0 + m.dx, y0 + m.dy], [x0 + m.dx, y0], [x0, y0]] });
-          map.addLayer({ id, type: 'raster', source: id, minzoom: forceNative ? 0 : Math.max(NATIVE_Z, l.minzoom || 0), paint: { 'raster-opacity': opacity, 'raster-resampling': 'nearest', 'raster-fade-duration': 0 } }, natBefore());
+          map.addLayer({ id, type: 'raster', source: id, minzoom: forceNative ? 0 : Math.max(NATIVE_Z, l.minzoom || 0), paint: { 'raster-opacity': opOf(l), 'raster-resampling': 'nearest', 'raster-fade-duration': 0 } }, natBefore());
           n.layers.push(id);
         }
     }
@@ -260,7 +263,7 @@
 
     function setLayer(l, show) {
       if (show) {
-        if (!imgs.has(l.id)) { const el = document.createElement('img'); el.alt = ''; el.hidden = true; el.style.opacity = opacity; imgs.set(l.id, { el, bbox: null }); }
+        if (!imgs.has(l.id)) { const el = document.createElement('img'); el.alt = ''; el.hidden = true; el.style.opacity = opOf(l); imgs.set(l.id, { el, bbox: null }); }
         on.add(l);
         // tvarka: viršutinis meniu sluoksnis – virš kitų
         [...ALL].filter(x => on.has(x)).reverse().forEach(x => box.append(imgs.get(x.id).el));
@@ -277,7 +280,7 @@
         const st = STYLES[l.name] || STYLES[l.name === 'nasumas' ? 'nasumas' : ''];
         const html = st ? `<ul class="geo-sw">${st.rules.map(([t, c]) => `<li><i style="background:${c}"></i>${t}</li>`).join('')}</ul>`
           : l.arc ? '' : `<img src="${legendUrl(l)}" alt="Legenda: ${l.label}" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('small'),{textContent:'Legenda nepasiekiama'}))">`;
-        LegendDock.set('geo:' + l.id, { title: l.label, html, about: l.about, match: `^g[lr]-${l.id}(-|$)` });
+        LegendDock.set('geo:' + l.id, { title: l.label, html, about: l.about, match: `^g[lr]-${l.id}(-|$)`, opacity: { get: () => opOf(l), set: v => setOp(l, v) } });
         shownLeg.add('geo:' + l.id);
       }
     }
@@ -285,9 +288,15 @@
     $('#geoOp').addEventListener('input', e => {
       opacity = +e.target.value; $('.geo-op output').textContent = Math.round(opacity * 100) + ' %';
       localStorage.setItem('ltz-geo-opacity', opacity);
-      imgs.forEach(o => o.el.style.opacity = opacity);
-      for (const n of nat.values()) for (const id of n.layers) if (map.getLayer(id)) map.setPaintProperty(id, map.getLayer(id).type === 'raster' ? 'raster-opacity' : 'fill-opacity', opacity);
+      for (const k in perOp) delete perOp[k]; localStorage.removeItem('ltz-geo-op-each');
+      for (const l of ALL) applyOp(l);
+      legend();
     });
+    function applyOp(l) {
+      const v = opOf(l), im = imgs.get(l.id); if (im) im.el.style.opacity = v;
+      const n = nat.get(l.id); if (n) for (const id of n.layers) if (map.getLayer(id)) map.setPaintProperty(id, map.getLayer(id).type === 'raster' ? 'raster-opacity' : 'fill-opacity', v);
+    }
+    function setOp(l, v) { perOp[l.id] = v; localStorage.setItem('ltz-geo-op-each', JSON.stringify(perOp)); applyOp(l); }
 
     // ---------- informacija paspaudus ----------
     async function gz(url) {

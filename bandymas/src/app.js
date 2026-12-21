@@ -179,10 +179,15 @@ async function init() {
   initDraw();
   map.on('styledata', () => { if (!stacking) restackSoon(); });
   // visos legendos – viename langelyje, su ▲▼ tvarkai keisti
-  LegendDock.adopt($('#planLegend'), { key: 'plan', title: 'Teritorijų planavimas', match: '^plan-' });
+  LegendDock.adopt($('#planLegend'), { key: 'plan', title: 'Teritorijų planavimas', match: '^plan-',
+    opacity: { get: () => +$('#planOp').value, set: v => { const r = $('#planOp'); r.value = v; r.dispatchEvent(new Event('input', { bubbles: true })); } } });
   LegendDock.adopt($('#bldLegend'), { key: 'bld', title: '3D pastatai', match: '^bld-' });
-  LegendDock.adopt($('#statLegend'), { key: 'stat', title: () => $('#statTitle')?.textContent || 'Statistika', match: '^(seniunijos|savivaldybes|apskritys)-(fill|nodata)$' });
-  LegendDock.adopt($('#reliefLegend'), { key: 'relief', title: 'Aukštis virš jūros lygio' });
+  LegendDock.adopt($('#statLegend'), { key: 'stat', title: () => $('#statTitle')?.textContent || 'Statistika', match: '^(seniunijos|savivaldybes|apskritys)-(fill|nodata)$',
+    opacity: { get: () => statCtx?.settings?.opacity ?? 0.72, set: v => { if (!statCtx) return; statCtx.settings = { ...statCtx.settings, opacity: v }; ColorScale.store.set(statCtx.key, statCtx.settings); paintStats(); } } });
+  LegendDock.adopt($('#reliefLegend'), { key: 'relief', title: 'Aukštis virš jūros lygio',
+    opacity: { get: () => relief.opacity, set: v => setRelief({ opacity: v }) } });
+  LegendDock.adopt($('#elLegend'), { key: 'el', title: () => elections?.title() || 'Rinkimai', match: '^el-' });
+  LegendDock.setMap(map);
   geo = GeoLayers({ map, root: $('#geoPanel'), beforeLayer: 'seniunijos-fill', esc, pointRows, showCard: html => { cardFeature = null; setSel(null); showCard(html); } });
   buildings = Buildings({ map, base: C.buildings, baseLocal: C.buildingsLocal, legendBox: $('#bldLegend'), esc, fmt, pointRows, showCard: html => { cardFeature = null; setSel(null); showCard(html); },
     before: () => map.getLayer('sel-line') ? 'sel-line' : undefined });
@@ -256,7 +261,7 @@ function setInd(ind) { statInd = ind ? { ...ind, prop: '_sc' } : null; if (ind) 
 // rinkimai – atskiras meniu; įjungus rinkimus statistika išvaloma (ir atvirkščiai)
 function initElections() {
   elections = Elections({
-    map, root: $('#elPanel'), pollRoot: $('#pollPanel'), savFeatures: () => data.savivaldybes.features,
+    map, root: $('#elPanel'), dockEl: $('#elLegend'), pollRoot: $('#pollPanel'), savFeatures: () => data.savivaldybes.features,
     showCard: html => { cardFeature = null; setSel(null); showCard(html); },
     beforeLayer: 'seniunijos-line', onActivate: () => { if (statInd) clearStats(); }
   });
