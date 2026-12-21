@@ -283,19 +283,22 @@
         const g = JSON.parse(JSON.stringify(f.geometry)); ringOf(g).splice(i + 1, 0, [Math.round(m[0] * 1e8) / 1e8, Math.round(m[1] * 1e8) / 1e8]);
         reselect(tid, g); liveGeom([tid]); return;
       }
-      const hits = termHits(e);
-      // visa figūra: tik palaikius pelę ~0,45 s vietoje
-      if (!hits.some(h => h.id === tid)) return;
+      // visa figūra: tik palaikius pelę ~0,4 s jos viduje (ar ant linijos)
+      const ll = llAt(e), inside = f.geometry.type === 'Polygon' ? turf.booleanPointInPolygon([ll.lng, ll.lat], f)
+        : ring.some((c, i) => i && (() => { const a = map.project(ring[i - 1]), b = map.project(c), t = Math.max(0, Math.min(1, ((px - a.x) * (b.x - a.x) + (py - a.y) * (b.y - a.y)) / ((b.x - a.x) ** 2 + (b.y - a.y) ** 2 || 1)));
+          return Math.hypot(a.x + t * (b.x - a.x) - px, a.y + t * (b.y - a.y) - py) < 8; })());
+      if (!inside) return;
       const x = e.clientX, y = e.clientY;
       hold = { x, y, t: setTimeout(() => {
         const f = draw.getSnapshotFeature(tid); if (!f) return;
-        mover = { start: llAt({ clientX: x, clientY: y }), g0: JSON.parse(JSON.stringify(f.geometry)), tid };
-        map.dragPan.disable(); cont.classList.add('dr-moving'); draw.deselectFeature?.(tid);
+        const f1 = draw.getSnapshotFeature(tid) || f;
+        mover = { start: llAt({ clientX: hold.cx, clientY: hold.cy }), g0: JSON.parse(JSON.stringify(f1.geometry)), tid };
+        map.stop(); map.dragPan.disable(); cont.classList.add('dr-moving'); draw.deselectFeature?.(tid);
         $('#drawHint').textContent = 'Tempk – juda visa figūra. Atleisk pelę, kai bus vietoje.';
-      }, 450) };
+      }, 400), cx: x, cy: y };
     }, true);
     window.addEventListener('pointermove', e => {
-      if (hold && !mover && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 5) { clearTimeout(hold.t); hold = null; }
+      if (hold && !mover) { if (Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 12) { clearTimeout(hold.t); hold = null; } else { hold.cx = e.clientX; hold.cy = e.clientY; } }
       if (!mover) return;
       const ll = llAt(e), dx = ll.lng - mover.start.lng, dy = ll.lat - mover.start.lat;
       const r9 = v => Math.round(v * 1e8) / 1e8, mv = c => [r9(c[0] + dx), r9(c[1] + dy)];
