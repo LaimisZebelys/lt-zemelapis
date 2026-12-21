@@ -738,3 +738,4 @@ canvas.merging{cursor:copy}
 .act-g{display:grid;gap:4px}
 .act-l{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
 .act-g .btnrow{margin:0}
+.row.sub{padding-left:24px;font-size:13px}

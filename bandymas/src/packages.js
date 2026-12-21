@@ -53,6 +53,7 @@ window.Packages = function (A) {
     h1{font:700 26px/1.2 Lora,Georgia,serif;margin:4px 0 2px} .sub{color:#6b665e;margin:0}
     .tools{display:flex;gap:8px;flex-wrap:wrap} .tools button,.files button{font:500 13px Inter,sans-serif;border:1px solid #c9c4ba;background:#fff;border-radius:8px;padding:7px 12px;cursor:pointer}
     .tools button.primary{background:#1f1e1c;color:#fff;border-color:#1f1e1c} .tools button:disabled{opacity:.55;cursor:default} .tools{align-items:center;justify-content:flex-end;max-width:340px} #zipProg{width:100%;text-align:right}
+    .ctxrow{margin:6px 0} .ctxrow select{font:inherit;padding:3px 6px;border-radius:6px;border:1px solid #c9c4ba;margin-left:6px}
     .howto{margin:-10px 0 22px;border:1px solid #e3e0da;border-radius:8px;padding:8px 12px;background:#fbfaf8} .howto summary{cursor:pointer;font-weight:600} .howto table{margin-top:6px} .howto th{width:150px;vertical-align:top} .howto th small{font-weight:400;color:#7a756c} .howto td{font-size:12.5px}
     .facts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:-6px 0 22px} .facts:empty{display:none}
     .facts div{background:#f6f5f2;border-radius:8px;padding:8px 10px;display:grid;gap:1px} .facts span{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#6b665e} .facts b{font-size:15px}
@@ -373,8 +374,9 @@ window.Packages = function (A) {
           + '<p class="src">Kontūrai – GRPK (SSVA), aukščiai – ES DBSM, OSM arba įvertis pagal paskirtį. Pastatai įtraukiami į 3D failus.</p>';
       }),
       section(w, 'Gyventojai aplink', async () => {
+        await A.popReady?.();
         const r1 = A.populationIn(turf.buffer(poly, 1, { units: 'kilometers' }));
-        return row('Gyventojai iki 1 km ≈', fmt(Math.round(r1.sum / 10) * 10)) + '<p class="src">Įvertis pagal savivaldybių gyventojų tankį (VDA).</p>';
+        return row('Gyventojai iki 1 km ≈', fmt(Math.round(r1.sum / 10) * 10)) + (r1.grid ? '<p class="src">Pagal 1 km² gardeles (2021 m. surašymas, VDA).</p>' : '<p class="src">Įvertis pagal savivaldybių gyventojų tankį (VDA).</p>');
       }),
       section(w, 'Teritorijų planavimas', async s => {
         s.innerHTML = '<h2>Teritorijų planavimas</h2><div id="bp"><p class="load">Ieškoma galiojančių bendrųjų planų…</p></div><h3>Nuorodos</h3>' + linksHtml(poly, place)
@@ -388,10 +390,13 @@ window.Packages = function (A) {
   }
   function filesSection(w, poly, meta) {
     const s = w.document.createElement('section');
-    s.innerHTML = `<h2>3D failai</h2><p class="hint noprint">Reljefas su aplinka (iki ~200 m aplink), horizontalės, ploto riba, pastatai, keliai ir takai, vanduo, kaimyniniai sklypai. Koordinatės LKS94, aukščiai LAS07.</p>
+    s.innerHTML = `<h2>3D failai</h2><p class="hint noprint">Reljefas, horizontalės, ploto riba, pastatai, keliai ir takai, vanduo, kaimyniniai sklypai. Plotas ir aplinka – atskiri sluoksniai (RELJEFAS ir RELJEFAS_APLINKA), aplinką galima paslėpti. Koordinatės LKS94, aukščiai LAS07.</p>
+      <p class="noprint ctxrow"><label>Aplinka aplink plotą <select id="ctxM"><option value="0">be aplinkos – tik plotas</option><option value="50">50 m</option><option value="100">100 m</option><option value="200">200 m</option></select></label> <small class="hint">Galioja failams ir ZIP.</small></p>
       <p class="printonly hint">3D modelius (IFC – Revit, ArchiCAD; DXF – AutoCAD, Civil 3D; OBJ – Blender) su reljefu, horizontalėmis, ploto kontūru ir pastatais atsisiųsi svetainėje lt-zemelapis.lt – atsidarius šią ataskaitą, jos apačioje. PDF faile jų nėra.</p><div class="files"><button data-k="ifc">IFC (Revit, ArchiCAD)</button><button data-k="dxf">DXF (AutoCAD, Civil 3D)</button><button data-k="obj">OBJ (Blender)</button></div><p class="hint" id="fprog"></p>`;
     w.document.getElementById('m').appendChild(s);
-    s.querySelector('.files').onclick = e => { const k = e.target.closest('[data-k]')?.dataset.k; if (k) A.exportFile(k, { ...poly, properties: { ...(poly.properties || {}), name: meta.fileName || meta.name } }, s.querySelector('#fprog')); };
+    const sel = s.querySelector('#ctxM'); sel.value = localStorage.getItem('ltz-ctx-m') || '100';
+    sel.onchange = () => localStorage.setItem('ltz-ctx-m', sel.value);
+    s.querySelector('.files').onclick = e => { const k = e.target.closest('[data-k]')?.dataset.k; if (k) A.exportFile(k, { ...poly, properties: { ...(poly.properties || {}), name: meta.fileName || meta.name } }, s.querySelector('#fprog'), { margin: +sel.value }); };
   }
 
   async function nature(w, poly, meta) {
@@ -505,9 +510,9 @@ window.Packages = function (A) {
 
   // kaip atsidaryti failus – rodoma ataskaitos lange ir įrašoma į SKAITYK.txt
   const HOWTO = [
-    ['Revit', 'IFC', 'Geriausia – Įterpti → Susieti IFC (Insert › Link IFC), padėtis „Auto – By Shared Coordinates“: Revit pats rekomenduoja šį būdą IFC4 failams. Galima ir Failas → Atidaryti → IFC (File › Open › IFC), bet tada Revit parodo įspėjimus. Įprastas „Atidaryti“ langas IFC failų nerodo.'],
+    ['Revit', 'IFC, CSV', '1) Pastatai, keliai, riba: Insert › Link IFC, padėtis „Auto – Origin to Origin“ – modelis atsistoja ties projekto pradžia, ploto centre, reljefo apačia ≈ 0 m. 2) Redaguojamas reljefas: Massing & Site › Toposolid › Create from Import › Specify Points File → 3D/reljefo_taskai_Revit.csv (metrai). 3) Kad sutaptų su LKS94 – reikšmės faile Revit_atskaitos_taskas.txt (Manage › Coordinates › Specify Coordinates at a Point).'],
     ['ArchiCAD', 'IFC', 'File › Open – failo tipą pasirink IFC; į esamą projektą – File › Interoperability › Merge.'],
-    ['AutoCAD, Civil 3D', 'DXF', 'Tiesiog atidaryk (OPEN). Plane matosi riba, horizontalės su aukščiais ir pastatai. 3D reljefui įjunk sluoksnį RELJEFAS ir pasuk vaizdą (ORBIT). Civil 3D paviršiui: Surface › Definition › Drawing Objects › 3D Faces iš RELJEFAS arba Contours iš HORIZONTALES.'],
+    ['AutoCAD, Civil 3D', 'DXF', 'Tiesiog atidaryk (OPEN) – vaizdas atsidaro ties plotu; jei ne – ZOOM → Extents (Z, Enter, E, Enter). Koordinatės tikros LKS94, todėl modelis toli nuo 0,0 – taip ir turi būti, kad sutaptų su kitais LKS94 brėžiniais. Plane matosi riba, horizontalės su aukščiais ir pastatai. 3D reljefui įjunk sluoksnį RELJEFAS ir pasuk vaizdą (ORBIT). Civil 3D paviršiui: Surface › Definition › Drawing Objects › 3D Faces iš RELJEFAS arba Contours iš HORIZONTALES.'],
     ['Blender', 'OBJ', 'File › Import › Wavefront (.obj). „File › Open“ atidaro tik .blend failus. 1 vienetas = 1 m, aukščiai tikri (LAS07).'],
     ['QGIS, ArcGIS', 'GeoJSON, CSV', 'Kontūrą (kontūras.geojson) tiesiog nutempk į žemėlapio langą; kampų taškai – kampai_LKS94.csv (LKS94, EPSG:3346).'],
     ['Google Earth', 'KML', 'Failas → Atidaryti → kontūras.kml.']
@@ -543,6 +548,9 @@ window.Packages = function (A) {
       'kampai_LKS94.csv': 'Kontūro taškai: LKS94 (EPSG:3346) X ir Y, WGS84, atstumai iki kito taško. Atsidaro Excel.',
       'ifc': 'IFC4 modelis (Revit, ArchiCAD): reljefas su aplinka, horizontalės, ploto riba, pastatai su savybėmis, keliai, vanduo, kaimyniniai sklypai. Vieta – LKS94 per IfcMapConversion, aukščiai LAS07.',
       'dxf': 'DXF (AutoCAD, Civil 3D): sluoksniai RELJEFAS (išjungtas), HORIZONTALES, SKLYPO_RIBA, PASTATAI, PASTATU_KONTURAI, KELIAI, KELIU_ASYS, TAKAI, VANDUO, SKLYPAI ir kt. Koordinatės LKS94, aukščiai LAS07.',
+      'reljefo_taskai_Revit.csv': 'Reljefo taškai Revit programai (X,Y,Z metrais nuo modelio pradžios – kaip IFC). Revit: Massing & Site › Toposolid › Create from Import › Specify Points File → tikras, redaguojamas reljefas.',
+      'reljefo_taskai_LKS94.csv': 'Tie patys reljefo taškai LKS94 koordinatėmis (X rytai, Y šiaurė, Z LAS07) – Civil 3D, QGIS ir kt.',
+      'Revit_atskaitos_taskas.txt': 'Kur Revit modelio pradžia yra LKS94 ir LAS07 sistemoje.',
       'obj': 'OBJ (Blender ir kt.): reljefas, pastatai, keliai, vanduo atskirais objektais; ribos ir sklypai – linijomis. Vietinės koordinatės metrais, aukščiai tikri.'
     };
     const line = f => { const ext = f.split('.').pop(); return `  ${f}\n      ${desc[f.split('/').pop()] || desc[ext] || ''}`; };
@@ -587,9 +595,16 @@ TIKSLUMAS
     add('kontūras/kontūras.kml', kmlOf(poly, meta.name));
     add('kontūras/kampai_LKS94.csv', cornersCsv(poly));
     if (type === 'design' && A.exportFile) {
+      pr.textContent = 'Ruošiami reljefo taškai…';
+      const margin = +(w.document.getElementById('ctxM')?.value ?? 100);
+      const P = await A.exportFile('pts', { ...poly, properties: { ...(poly.properties || {}), name: meta.fileName || meta.name } }, pr, { collect: true, margin });
+      if (P?.content) {
+        add('3D/reljefo_taskai_Revit.csv', P.content.revit); add('3D/reljefo_taskai_LKS94.csv', P.content.lks);
+        add('3D/Revit_atskaitos_taskas.txt', `Revit modelio (IFC ir reljefo_taskai_Revit.csv) pradžios taškas 0,0,0 atitinka:\r\nLKS94 X (rytai) = ${P.content.origin.E.toFixed(0)} m\r\nLKS94 Y (šiaurė) = ${P.content.origin.N.toFixed(0)} m\r\nAukštis LAS07 = ${P.content.origin.H} m\r\n\r\nRevit: Manage › Coordinates › Specify Coordinates at a Point – įvesk šias reikšmes projekto pradžios taške, kad bendros koordinatės sutaptų su LKS94.\r\n`);
+      }
       for (const k of ['ifc', 'dxf', 'obj']) {
         pr.textContent = `Kuriamas ${k.toUpperCase()}…`;
-        const r = await A.exportFile(k, { ...poly, properties: { ...(poly.properties || {}), name: meta.fileName || meta.name } }, pr, { collect: true });
+        const r = await A.exportFile(k, { ...poly, properties: { ...(poly.properties || {}), name: meta.fileName || meta.name } }, pr, { collect: true, margin });
         if (r) add(`3D/${base}.${k}`, typeof r.content === 'string' ? r.content : r.content instanceof Blob ? new Uint8Array(await r.content.arrayBuffer()) : r.content);
       }
     }

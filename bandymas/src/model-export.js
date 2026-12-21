@@ -55,6 +55,38 @@
   const isMajor = (z, iv) => Math.abs(z / (iv * 5) - Math.round(z / (iv * 5))) < 1e-6;
   const clean = ring => { const r = ring.slice(); if (r.length > 1 && r[0][0] === r[r.length - 1][0] && r[0][1] === r[r.length - 1][1]) r.pop(); return r; };
 
+  // reljefo trikampiai: ploto viduje ir aplinkoje (pagal trikampio centrą)
+  function splitTri(mesh, boundary) {
+    if (!boundary || !window.toLKS94) return { inner: mesh.tri, outer: [] };
+    const polys = (boundary.geometry.type === 'Polygon' ? [boundary.geometry.coordinates] : boundary.geometry.coordinates)
+      .map(rings => rings.map(r => r.map(([lo, la]) => { const [E, N] = toLKS94(lo, la); return [E - mesh.E0, N - mesh.N0]; })));
+    const loc = turf.multiPolygon(polys), inner = [], outer = [];
+    for (let i = 0; i < mesh.tri.length; i += 3) {
+      const a = mesh.tri[i], b = mesh.tri[i + 1], c = mesh.tri[i + 2];
+      const x = (mesh.pos[3 * a] + mesh.pos[3 * b] + mesh.pos[3 * c]) / 3, y = (mesh.pos[3 * a + 1] + mesh.pos[3 * b + 1] + mesh.pos[3 * c + 1]) / 3;
+      (turf.booleanPointInPolygon([x, y], loc) ? inner : outer).push(a, b, c);
+    }
+    return { inner, outer };
+  }
+  // bendras IFC ir Revit taškų failo atskaitos taškas: ploto (ar reljefo) centras, žemiausias reljefo aukštis (sveiki metrai)
+  function origin0(mesh, boundary) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, z0 = Infinity;
+    for (let i = 0; i < mesh.pos.length; i += 3) { x0 = Math.min(x0, mesh.pos[i]); x1 = Math.max(x1, mesh.pos[i]); y0 = Math.min(y0, mesh.pos[i + 1]); y1 = Math.max(y1, mesh.pos[i + 1]); z0 = Math.min(z0, mesh.pos[i + 2]); }
+    let cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    if (boundary && window.toLKS94) { const [w, s, e, n] = turf.bbox(boundary), [Ea, Na] = toLKS94(w, s), [Eb, Nb] = toLKS94(e, n); cx = (Ea + Eb) / 2 - mesh.E0; cy = (Na + Nb) / 2 - mesh.N0; }
+    return { dx: Math.round(mesh.E0 + cx) - mesh.E0, dy: Math.round(mesh.N0 + cy) - mesh.N0, dz: Number.isFinite(z0) ? Math.floor(z0) : 0 }; // LKS94 pradžia – sveiki metrai
+  }
+  // reljefo taškai CSV: LKS94 (absoliučios) ir Revit (nuo to paties taško kaip IFC) – Revit Toposolid „Create from Import › Points File“
+  function points({ mesh, boundary }) {
+    const O = origin0(mesh, boundary), a = [], r = [];
+    for (let i = 0; i < mesh.pos.length; i += 3) {
+      const x = mesh.pos[i], y = mesh.pos[i + 1], z = mesh.pos[i + 2];
+      a.push(`${(mesh.E0 + x).toFixed(3)},${(mesh.N0 + y).toFixed(3)},${z.toFixed(3)}`);
+      r.push(`${(x - O.dx).toFixed(3)},${(y - O.dy).toFixed(3)},${(z - O.dz).toFixed(3)}`);
+    }
+    return { lks: a.join('\r\n') + '\r\n', revit: r.join('\r\n') + '\r\n', origin: { E: mesh.E0 + O.dx, N: mesh.N0 + O.dy, H: O.dz } };
+  }
+
   // ---------- IFC ----------
   const B64 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$';
   const guid = () => { const r = crypto.getRandomValues(new Uint8Array(22)); return B64[r[0] % 4] + [...r.slice(1)].map(x => B64[x % 64]).join(''); };
@@ -85,15 +117,18 @@
     const body = add(`IFCGEOMETRICREPRESENTATIONSUBCONTEXT('Body','Model',*,*,*,*,${ctx},$,.MODEL_VIEW.,$)`);
     const project = add(`IFCPROJECT('${guid()}',$,${str('Lietuvos žemėlapis – ' + name)},${str('Reljefas ir pastatai, LKS94 (EPSG:3346), aukščiai LAS07')},$,$,$,(${ctx}),${units})`);
     const crs = add(`IFCPROJECTEDCRS('EPSG:3346',${str('LKS94 / Lithuania TM')},'LKS94','LAS07',${str('Transverse Mercator')},$,${metre})`);
-    add(`IFCMAPCONVERSION(${ctx},${crs},${num(mesh.E0)},${num(mesh.N0)},0.,1.,0.,1.)`);
+    // modelio pradžia – ploto centre ir žemiausio reljefo aukštyje: Revit „Origin to Origin“ padeda modelį ties projekto pradžia,
+    // plano vaizde (aukštis 0) reljefas ir pastatai matosi; tikra vieta ir aukštis LAS07 – per IfcMapConversion
+    const O = origin0(mesh, boundary);
+    add(`IFCMAPCONVERSION(${ctx},${crs},${num(mesh.E0 + O.dx)},${num(mesh.N0 + O.dy)},${num(O.dz)},1.,0.,1.)`);
     const [lon0, lat0] = toLonLat ? toLonLat(mesh.E0, mesh.N0) : [mesh.bbox[0], mesh.bbox[1]];
-    const sitePl = add(`IFCLOCALPLACEMENT($,${axis})`);
+    const sitePl = add(`IFCLOCALPLACEMENT($,${add(`IFCAXIS2PLACEMENT3D(${add(`IFCCARTESIANPOINT((${num(-O.dx)},${num(-O.dy)},${num(-O.dz)}))`)},$,$)`)})`);
     const site = add(`IFCSITE('${guid()}',$,${str(props.cadastral_number ? 'Sklypas ' + props.cadastral_number : 'Vieta')},${str('Eksportuota iš lt-zemelapis.lt')},$,${sitePl},$,$,.ELEMENT.,${dms(lat0)},${dms(lon0)},0.,$,$)`);
     add(`IFCRELAGGREGATES('${guid()}',$,$,$,${project},(${site}))`);
     // spalvos ir sluoksniai (Revit / ArchiCAD rodo kaip sluoksnius, galima slėpti atskirai)
     const style = (nm, r, g, b, tr = 0) => add(`IFCSURFACESTYLE(${str(nm)},.BOTH.,(${add(`IFCSURFACESTYLESHADING(${add(`IFCCOLOURRGB($,${num(r, 3)},${num(g, 3)},${num(b, 3)})`)},${num(tr, 2)})`)}))`);
     const curveStyle = (nm, r, g, b, w) => add(`IFCCURVESTYLE(${str(nm)},$,IFCPOSITIVELENGTHMEASURE(${num(w, 2)}),${add(`IFCCOLOURRGB($,${num(r, 3)},${num(g, 3)},${num(b, 3)})`)},$)`);
-    const ST = { terrain: style('Reljefas', 0.62, 0.70, 0.52), bld: style('Pastatai', 0.86, 0.85, 0.82), bnd: curveStyle('Sklypo riba', 0.82, 0.16, 0.1, 0.5), cnt: curveStyle('Horizontalės', 0.55, 0.38, 0.22, 0.13), cntM: curveStyle('Pagrindinės horizontalės', 0.45, 0.28, 0.15, 0.25) };
+    const ST = { terrain: style('Reljefas', 0.62, 0.70, 0.52), terrainOut: style('Reljefas – aplinka', 0.80, 0.82, 0.76), bld: style('Pastatai', 0.86, 0.85, 0.82), bnd: curveStyle('Sklypo riba', 0.82, 0.16, 0.1, 0.5), cnt: curveStyle('Horizontalės', 0.55, 0.38, 0.22, 0.13), cntM: curveStyle('Pagrindinės horizontalės', 0.45, 0.28, 0.15, 0.25) };
     const styled = (item, st) => add(`IFCSTYLEDITEM(${item},(${st}),$)`);
     const LAYERS = { RELJEFAS: [], PASTATAI: [], SKLYPO_RIBA: [], HORIZONTALES: [] };
     const pset = (el, nm, vals) => {
@@ -108,16 +143,20 @@
     const siteItems = [];
     if (mesh.pos.length && mesh.tri.length) {
       const pts = []; for (let i = 0; i < mesh.pos.length; i += 3) pts.push(pt3([mesh.pos[i], mesh.pos[i + 1], mesh.pos[i + 2]]));
-      const idx = []; for (let i = 0; i < mesh.tri.length; i += 3) idx.push(`(${mesh.tri[i] + 1},${mesh.tri[i + 1] + 1},${mesh.tri[i + 2] + 1})`);
       const list = add(`IFCCARTESIANPOINTLIST3D((${pts.join(',')}))`);
-      const fs = add(`IFCTRIANGULATEDFACESET(${list},$,.F.,(${idx.join(',')}),$)`);
-      const shape = add(`IFCSHAPEREPRESENTATION(${body},'Body','Tessellation',(${fs}))`);
-      const pds = add(`IFCPRODUCTDEFINITIONSHAPE($,$,(${shape}))`);
-      const terrain = add(`IFCGEOGRAPHICELEMENT('${guid()}',$,${str('Reljefas')},${str('Žemės paviršius iš aukščių modelio')},${str('Reljefas')},${add(`IFCLOCALPLACEMENT(${sitePl},${axis})`)},${pds},$,.TERRAIN.)`);
-      styled(fs, ST.terrain); LAYERS.RELJEFAS.push(shape);
+      const parts = splitTri(mesh, boundary);
       let lo = Infinity, hi = -Infinity; for (let i = 2; i < mesh.pos.length; i += 3) { lo = Math.min(lo, mesh.pos[i]); hi = Math.max(hi, mesh.pos[i]); }
-      pset(terrain, 'LT_Reljefas', [['Žemiausias taškas, m', lo, 'IFCLENGTHMEASURE'], ['Aukščiausias taškas, m', hi, 'IFCLENGTHMEASURE'], ['Taškų', mesh.pos.length / 3, 'IFCREAL']]);
-      siteItems.push(terrain);
+      for (const [tri, nm, layer, st] of [[parts.inner, boundary ? 'Reljefas – sklypas' : 'Reljefas', 'RELJEFAS', ST.terrain], [parts.outer, 'Reljefas – aplinka', 'RELJEFAS_APLINKA', ST.terrainOut]]) {
+        if (!tri.length) continue;
+        const idx = []; for (let i = 0; i < tri.length; i += 3) idx.push(`(${tri[i] + 1},${tri[i + 1] + 1},${tri[i + 2] + 1})`);
+        const fs = add(`IFCTRIANGULATEDFACESET(${list},$,.F.,(${idx.join(',')}),$)`);
+        const shape = add(`IFCSHAPEREPRESENTATION(${body},'Body','Tessellation',(${fs}))`);
+        const pds = add(`IFCPRODUCTDEFINITIONSHAPE($,$,(${shape}))`);
+        const terrain = add(`IFCGEOGRAPHICELEMENT('${guid()}',$,${str(nm)},${str('Žemės paviršius iš aukščių modelio')},${str('Reljefas')},${add(`IFCLOCALPLACEMENT(${sitePl},${axis})`)},${pds},$,.TERRAIN.)`);
+        styled(fs, st); (LAYERS[layer] ||= []).push(shape);
+        pset(terrain, 'LT_Reljefas', [['Žemiausias taškas, m', lo, 'IFCLENGTHMEASURE'], ['Aukščiausias taškas, m', hi, 'IFCLENGTHMEASURE'], ['Trikampių', tri.length / 3, 'IFCREAL']]);
+        siteItems.push(terrain);
+      }
       // horizontalės – anotacijos (kreivės)
       const { lines, iv } = contours(mesh);
       for (const ln of lines) {
@@ -228,16 +267,28 @@
     const o = []; const g = (c, v) => o.push(c, v);
     const f = x => (+x).toFixed(3);
     g(999, 'lt-zemelapis.lt: ' + name); g(999, 'Koordinatės LKS94 (EPSG:3346), aukštis LAS07, metrai');
-    g(0, 'SECTION'); g(2, 'HEADER'); g(9, '$ACADVER'); g(1, 'AC1009'); g(9, '$DWGCODEPAGE'); g(3, 'ANSI_1257'); g(9, '$INSUNITS'); g(70, 6); g(0, 'ENDSEC');
-    const layers = [['RELJEFAS', 8], ['HORIZONTALES', 33], ['HORIZ_PAGRINDINES', 32], ['HORIZ_ZYMES', 32], ['SKLYPO_RIBA', 1], ['SKLYPO_RIBA_2D', 1],
+    // brėžinio ribos ir pradinis vaizdas – kad AutoCAD atsidarius iškart rodytų plotą (koordinatės LKS94 – milijonai metrų nuo 0,0)
+    let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+    for (let i = 0; i < mesh.pos.length; i += 3) { x0 = Math.min(x0, mesh.pos[i]); x1 = Math.max(x1, mesh.pos[i]); y0 = Math.min(y0, mesh.pos[i + 1]); y1 = Math.max(y1, mesh.pos[i + 1]); z0 = Math.min(z0, mesh.pos[i + 2]); z1 = Math.max(z1, mesh.pos[i + 2]); }
+    if (!Number.isFinite(x0)) { x0 = y0 = z0 = 0; x1 = y1 = z1 = 1; }
+    const X0 = mesh.E0 + x0, X1 = mesh.E0 + x1, Y0 = mesh.N0 + y0 - (x1 - x0) * 0.12, Y1 = mesh.N0 + y1; // apačioje vietos aprašui
+    g(0, 'SECTION'); g(2, 'HEADER'); g(9, '$ACADVER'); g(1, 'AC1009'); g(9, '$DWGCODEPAGE'); g(3, 'ANSI_1257'); g(9, '$INSUNITS'); g(70, 6);
+    g(9, '$EXTMIN'); g(10, f(X0)); g(20, f(Y0)); g(30, f(z0)); g(9, '$EXTMAX'); g(10, f(X1)); g(20, f(Y1)); g(30, f(z1));
+    g(9, '$LIMMIN'); g(10, f(X0)); g(20, f(Y0)); g(9, '$LIMMAX'); g(10, f(X1)); g(20, f(Y1));
+    g(0, 'ENDSEC');
+    const layers = [['RELJEFAS', 8], ['RELJEFAS_APLINKA', 9], ['HORIZONTALES', 33], ['HORIZ_PAGRINDINES', 32], ['HORIZ_ZYMES', 32], ['SKLYPO_RIBA', 1], ['SKLYPO_RIBA_2D', 1],
       ['PASTATAI', 9], ['PASTATU_KONTURAI', 5], ['PASTATU_AUKSCIAI', 5], ['INFO', 7]];
     const XCOL = { KELIAI: 251, KELIU_ASYS: 250, TAKAI: 42, TAKU_ASYS: 42, GELEZINKELIAI: 14, VANDUO: 150, SKLYPAI: 200 };
     if (extras) for (const l of new Set([...extras.surfaces.map(x => x.layer), ...extras.lines.map(x => x.layer)])) if (!layers.some(x => x[0] === l)) layers.push([l, XCOL[l] || 7]);
     g(0, 'SECTION'); g(2, 'TABLES');
+    g(0, 'TABLE'); g(2, 'VPORT'); g(70, 1); g(0, 'VPORT'); g(2, '*ACTIVE'); g(70, 0); g(10, '0.0'); g(20, '0.0'); g(11, '1.0'); g(21, '1.0');
+    g(12, f((X0 + X1) / 2)); g(22, f((Y0 + Y1) / 2)); g(13, '0.0'); g(23, '0.0'); g(14, '1.0'); g(24, '1.0'); g(15, '0.0'); g(25, '0.0');
+    g(16, '0.0'); g(26, '0.0'); g(36, '1.0'); g(17, '0.0'); g(27, '0.0'); g(37, '0.0'); g(40, f(Math.max(Y1 - Y0, (X1 - X0) / 1.6) * 1.08)); g(41, '1.6'); g(42, '50.0');
+    g(43, '0.0'); g(44, '0.0'); g(50, '0.0'); g(51, '0.0'); g(71, 0); g(72, 100); g(73, 1); g(74, 3); g(75, 0); g(76, 0); g(77, 0); g(78, 0); g(0, 'ENDTAB');
     g(0, 'TABLE'); g(2, 'STYLE'); g(70, 1); g(0, 'STYLE'); g(2, 'STANDARD'); g(70, 0); g(40, '0.0'); g(41, '1.0'); g(50, '0.0'); g(71, 0); g(42, '2.5'); g(3, 'txt'); g(4, ''); g(0, 'ENDTAB');
     g(0, 'TABLE'); g(2, 'LAYER'); g(70, layers.length);
     // reljefo trikampiai – sluoksnis išjungtas (neigiama spalva): plane matosi riba, horizontalės ir pastatai; 3D peržiūrai – įjungti RELJEFAS
-    for (const [nm, col] of layers) { g(0, 'LAYER'); g(2, nm); g(70, 0); g(62, nm === 'RELJEFAS' ? -col : col); g(6, 'CONTINUOUS'); }
+    for (const [nm, col] of layers) { g(0, 'LAYER'); g(2, nm); g(70, 0); g(62, /^RELJEFAS/.test(nm) ? -col : col); g(6, 'CONTINUOUS'); }
     g(0, 'ENDTAB'); g(0, 'ENDSEC');
     g(0, 'SECTION'); g(2, 'ENTITIES');
     const face = (layer, a, b, c, d = c) => {
@@ -256,7 +307,8 @@
     };
     const text = (layer, x, y, z, h, s, rot = 0) => { g(0, 'TEXT'); g(8, layer); g(10, f(x)); g(20, f(y)); g(30, f(z)); g(40, f(h)); g(1, s); if (rot) g(50, rot.toFixed(1)); g(72, 1); g(11, f(x)); g(21, f(y)); g(31, f(z)); };
     const P = i => [mesh.pos[3 * i] + mesh.E0, mesh.pos[3 * i + 1] + mesh.N0, mesh.pos[3 * i + 2]];
-    for (let i = 0; i < mesh.tri.length; i += 3) face('RELJEFAS', P(mesh.tri[i]), P(mesh.tri[i + 1]), P(mesh.tri[i + 2]));
+    { const sp = splitTri(mesh, boundary);
+      for (const [tri, ly] of [[sp.inner, 'RELJEFAS'], [sp.outer, 'RELJEFAS_APLINKA']]) for (let i = 0; i < tri.length; i += 3) face(ly, P(tri[i]), P(tri[i + 1]), P(tri[i + 2])); }
     // horizontalės su užrašais
     let span = 100;
     if (mesh.pos.length) {
@@ -333,5 +385,5 @@
     return out.subarray(0, n);
   }
 
-  window.modelExport = { ifc, dxf };
+  window.modelExport = { ifc, dxf, points, splitTri };
 })();
