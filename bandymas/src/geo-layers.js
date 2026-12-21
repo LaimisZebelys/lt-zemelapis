@@ -200,13 +200,13 @@
         const b = map.getBounds(), ks = [];
         for (let ix = Math.floor((b.getWest() - meta.x0) / meta.dx); ix <= Math.floor((b.getEast() - meta.x0) / meta.dx); ix++)
           for (let iy = Math.floor((b.getSouth() - meta.y0) / meta.dy); iy <= Math.floor((b.getNorth() - meta.y0) / meta.dy); iy++) { const k = ix + '_' + iy; if (meta.tiles.includes(k) && !n.keys.has(k)) ks.push(k); }
-        for (const k of ks.slice(0, 12)) { n.keys.add(k); const t = await cached(l.local + '/' + k, `data/zeme/${l.local}/${k}.json.gz`); n.feats.push(...conv({ ...meta, features: t?.features })); }
+        for (const k of ks.slice(0, forceNative ? 40 : 12)) { n.keys.add(k); const t = await cached(l.local + '/' + k, `data/zeme/${l.local}/${k}.json.gz`); n.feats.push(...conv({ ...meta, features: t?.features })); }
         if (!ks.length && map.getSource(src)) return;
       } else if (!n.keys.has('*')) { n.keys.add('*'); n.feats = conv(meta); }
       if (!on.has(l)) return;
       const fc = { type: 'FeatureCollection', features: n.feats };
       if (map.getSource(src)) map.getSource(src).setData(fc);
-      else { map.addSource(src, { type: 'geojson', data: fc }); map.addLayer({ id: src + '-f', type: 'fill', source: src, minzoom: NATIVE_Z, paint: { 'fill-color': ['get', 'col'], 'fill-opacity': opacity, 'fill-antialias': false } }, natBefore()); }
+      else { map.addSource(src, { type: 'geojson', data: fc }); map.addLayer({ id: src + '-f', type: 'fill', source: src, minzoom: forceNative ? 0 : NATIVE_Z, paint: { 'fill-color': ['get', 'col'], 'fill-opacity': opacity, 'fill-antialias': false } }, natBefore()); }
     }
     async function nativeRaster(l) {
       const st = STYLES[l.name];
@@ -224,7 +224,7 @@
           ctx.putImageData(d, 0, 0);
           const x0 = m.x0 + ix * m.dx, y0 = m.y0 + iy * m.dy, id = `gr-${l.id}-${k}`;
           map.addSource(id, { type: 'image', url: c.toDataURL('image/png'), coordinates: [[x0, y0 + m.dy], [x0 + m.dx, y0 + m.dy], [x0 + m.dx, y0], [x0, y0]] });
-          map.addLayer({ id, type: 'raster', source: id, minzoom: Math.max(NATIVE_Z, l.minzoom || 0), paint: { 'raster-opacity': opacity, 'raster-resampling': 'nearest', 'raster-fade-duration': 0 } }, natBefore());
+          map.addLayer({ id, type: 'raster', source: id, minzoom: forceNative ? 0 : Math.max(NATIVE_Z, l.minzoom || 0), paint: { 'raster-opacity': opacity, 'raster-resampling': 'nearest', 'raster-fade-duration': 0 } }, natBefore());
           n.layers.push(id);
         }
     }
@@ -245,7 +245,7 @@
         for (const l of on) {
           const o = imgs.get(l.id);
           if (l.minzoom && map.getZoom() < l.minzoom) { o.el.hidden = true; continue; }
-          if (nativeOk(l) && map.getZoom() >= NATIVE_Z) { o.el.hidden = true; (l.raster ? nativeRaster(l) : nativeVector(l)).catch(e => console.warn('geo', e)); continue; }
+          if (nativeOk(l) && (forceNative || map.getZoom() >= NATIVE_Z)) { o.el.hidden = true; (l.raster ? nativeRaster(l) : nativeVector(l)).catch(e => console.warn('geo', e)); continue; }
           const url = l.arc ? `${l.arc}/export?bbox=${bbox.join(',')}&bboxSR=3857&imageSR=3857&size=${W},${H}&dpi=${v.dpi}&format=png32&transparent=true&layers=show:${l.show}&f=image` : `${BASE}${l.ws}/wms?service=WMS&version=1.1.1&request=GetMap&layers=${l.name}&styles=&format=image/png&transparent=true&srs=EPSG:3857&bbox=${bbox.join(',')}&width=${W}&height=${H}` + (STYLES[l.name] && !l.arc ? '&SLD_BODY=' + qenc(sld(l.name)) : '');
           const im = new Image();
           im.onload = () => { if (!on.has(l)) return; o.el.src = im.src; o.bbox = bbox; o.css = v.css; o.el.hidden = false; place(o); };
@@ -425,7 +425,7 @@
     }
     const pctRows = (counts, total, area) => [...counts.entries()].sort((a, b) => b[1].n - a[1].n).map(([lab, { n, color, ex }]) =>
       `<div class="kv geo-share"><span>${color ? `<i class="geo-dot" style="background:${color}"></i>` : ''}${esc(lab)}</span><b>${fmt(n / total * 100, n / total < 0.1 || n / total > 0.99 ? 1 : 0)} % <small>${fmt(area * n / total / 1e4, 2)} ha</small></b></div>${ex ? `<p class="geo-ex">${esc(ex)}</p>` : ''}`).join('');
-    async function layerSummary(l, pts, area) {
+    async function layerSummary(l, pts, area, out) {
       const counts = new Map(); let none = 0;
       const add = (lab, color, ex) => { const c = counts.get(lab) || { n: 0, color, ex }; c.n++; counts.set(lab, c); };
       for (const p of pts) {
@@ -440,10 +440,12 @@
           for (const kv of hits) {
             const want = LABEL[l.local] || [kv[0]?.[0]];
             const lab = want.map(f => { const x = kv.find(q => q[0] === f || (f === 'oldernamedage_title' && q[0] === 'age')); return x ? tr(x[0], x[1]) : ''; }).filter(Boolean).join(' · ') || '—';
-            add(lab);
+            const st = STYLES[l.name], fv = st?.field && kv.find(q => q[0] === st.field || (st.field === 'oldernamedage_title' && q[0] === 'age'));
+            add(lab, fv ? ruleColor(st, fv[1]) : undefined);
           }
         }
       }
+      if (out) { out.rows = [...counts.entries()].sort((a, b) => b[1].n - a[1].n).map(([lab, { n, color }]) => ({ lab, color, share: n / pts.length })); out.none = none / pts.length; }
       if (!counts.size) return '<p class="hint">Šiame plote nėra (pagal legendą).</p>';
       return pctRows(counts, pts.length, area) + (none ? `<div class="kv geo-share"><span>Nepažymėta</span><b>${fmt(none / pts.length * 100, none / pts.length > 0.99 || none / pts.length < 0.1 ? 1 : 0)} %</b></div>` : '');
     }
@@ -477,12 +479,30 @@
       const out = [];
       for (const key of keys) {
         const l = all.find(x => x.local === key || x.raster === key); if (!l) continue;
-        let html; try { html = await layerSummary(l, pts, area); } catch (e) { html = '<p class="hint">Nepavyko: ' + esc(e.message) + '</p>'; }
-        out.push({ key, label: l.label, about: l.about || '', html });
+        const o = {}; let html; try { html = await layerSummary(l, pts, area, o); } catch (e) { html = '<p class="hint">Nepavyko: ' + esc(e.message) + '</p>'; }
+        out.push({ key, id: l.id, label: l.label, about: l.about || '', html, rows: o.rows || [], none: o.none || 0, native: !!nativeOk(l) });
       }
       return out;
     }
 
-    return { click, summary, report, active: () => on.size > 0 };
+    // ataskaitos vaizdui: įjungiami tik nurodyti sluoksniai, piešiami žemėlapyje bet kokiu masteliu; grąžina atstatymo funkciją
+    let forceNative = false;
+    async function isolate(keys) {
+      const prev = [...on], want = ALL.filter(l => keys.includes(l.local) || keys.includes(l.raster));
+      for (const l of prev) if (!want.includes(l)) setLayer(l, false);
+      forceNative = true;
+      for (const l of want) if (!on.has(l)) setLayer(l, true);
+      for (const l of want) if (nativeOk(l)) await (l.raster ? nativeRaster(l) : nativeVector(l)).catch(() => {});
+      return () => {
+        forceNative = false;
+        for (const l of want) nativeOff(l);
+        for (const l of want) if (!prev.includes(l)) { setLayer(l, false); }
+        for (const l of prev) if (!on.has(l)) setLayer(l, true);
+        root.querySelectorAll('[data-geo]').forEach(cb => { cb.checked = [...on].some(l => l.id === cb.dataset.geo); });
+        refresh();
+      };
+    }
+
+    return { click, summary, report, isolate, active: () => on.size > 0 };
   };
 })();

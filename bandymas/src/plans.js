@@ -88,7 +88,18 @@
     const imgs = new Map(); // paslauga → { el, bbox } – vienas paveikslėlis visiems tos paslaugos sluoksniams
     const imgFor = svc => { if (!imgs.has(svc)) { const el = document.createElement('img'); el.alt = ''; el.hidden = true; el.style.opacity = opacity; box.append(el); imgs.set(svc, { el, bbox: null, css: null }); } return imgs.get(svc); };
     const place = o => OverlayWarp.place(map, o.el, o.bbox, o.css);
-    const hideAll = () => imgs.forEach(o => { o.el.hidden = true; o.bbox = null; });
+    // TPDR vaizdas dedamas į patį žemėlapį (image šaltinis) – tada jį galima rodyti po keliais ar virš kitų sluoksnių
+    const srcId = svc => 'plan-' + svc;
+    const natHide = svc => { if (map.getLayer(srcId(svc))) map.setLayoutProperty(srcId(svc), 'visibility', 'none'); };
+    function natShow(svc, url, bbox) {
+      const [x0, y0, x1, y1] = bbox, U = OverlayWarp.unmerc, coordinates = [U(x0, y1), U(x1, y1), U(x1, y0), U(x0, y0)], id = srcId(svc);
+      const s0 = map.getSource(id);
+      if (s0) s0.updateImage({ url, coordinates });
+      else { map.addSource(id, { type: 'image', url, coordinates }); map.addLayer({ id, type: 'raster', source: id, paint: { 'raster-opacity': opacity, 'raster-fade-duration': 0 } }, map.getLayer('sel-line') ? 'sel-line' : undefined); }
+      map.setLayoutProperty(id, 'visibility', 'visible');
+    }
+    let native = true; // jei TPDR neleistų CORS – grįžtama prie <img> virš žemėlapio
+    const hideAll = () => imgs.forEach((o, svc) => { o.el.hidden = true; o.bbox = null; natHide(svc); });
     const note = txt => { const n = $('#planNote'); n.hidden = !txt; n.textContent = txt || ''; };
     // TPDR sluoksnių matomumo masteliai (minScale/maxScale) – kad nesiųstume užklausų, kurios grąžina tuščią vaizdą
     let scales = null;
@@ -149,7 +160,7 @@
           const svc = l.svc || 'spr'; if (!bySvc.has(svc)) bySvc.set(svc, { ids: [], ls: [] });
           bySvc.get(svc).ids.push(...ids); bySvc.get(svc).ls.push(l);
         }
-        imgs.forEach((o, svc) => { if (!bySvc.has(svc)) { o.el.hidden = true; o.bbox = null; } });
+        imgs.forEach((o, svc) => { if (!bySvc.has(svc)) { o.el.hidden = true; o.bbox = null; natHide(svc); } });
         checkEmpty(bySvc.get('spr'), v);
         note(hidden.length ? `Priartink, kad matytum: ${hidden.join(', ')}.` : '');
         const my = ++gen; let pending = bySvc.size;
@@ -158,15 +169,19 @@
         for (const [svc, { ids, ls }] of bySvc) {
           const o = imgFor(svc);
           const url = `${SVC[svc]}/export?bbox=${bbox.join(',')}&bboxSR=3857&imageSR=3857&size=${W},${H}&dpi=${v.dpi}&format=png32&transparent=true&layers=show:${[...new Set(ids)].join(',')}${svc === 'spr' ? layerDefs(ls) : ''}&f=image`;
-          const im = new Image();
+          const im = new Image(); if (native) im.crossOrigin = 'anonymous';
           const to = setTimeout(() => { if (my !== gen) return; im.src = ''; loading.hidden = false; loading.textContent = 'TPDR serveris neatsakė per 25 s – pabandyk priartinti arba vėliau.'; }, 25000);
-          im.onload = () => { clearTimeout(to); if (my !== gen) return; o.el.src = im.src; o.bbox = bbox; o.css = v.css; o.el.hidden = false; place(o); done(); };
-          im.onerror = () => { clearTimeout(to); if (my !== gen) return; loading.hidden = false; loading.textContent = 'TPDR vaizdo negrąžino – paslauga gali būti laikinai neprieinama.'; };
+          im.onload = () => { clearTimeout(to); if (my !== gen) return;
+            if (native) { try { natShow(svc, im.src, bbox); o.el.hidden = true; done(); return; } catch (e) { native = false; console.warn('planai', e); } }
+            o.el.src = im.src; o.bbox = bbox; o.css = v.css; o.el.hidden = false; place(o); done(); };
+          im.onerror = () => { clearTimeout(to); if (my !== gen) return;
+            if (native) { native = false; refresh(); return; } // be CORS – senas būdas
+            loading.hidden = false; loading.textContent = 'TPDR vaizdo negrąžino – paslauga gali būti laikinai neprieinama.'; };
           im.src = url;
         }
       }, 300);
     }
-    map.on('move', () => imgs.forEach(place));
+    map.on('move', () => imgs.forEach(o => { if (!o.el.hidden) place(o); }));
     map.on('moveend', refresh);
     map.on('resize', refresh);
 
@@ -181,7 +196,7 @@
     $('#planOp').addEventListener('input', e => {
       opacity = +e.target.value; $('.geo-op output').textContent = Math.round(opacity * 100) + ' %';
       localStorage.setItem('ltz-plan-opacity', opacity);
-      imgs.forEach(o => o.el.style.opacity = opacity);
+      imgs.forEach((o, svc) => { o.el.style.opacity = opacity; if (map.getLayer(srcId(svc))) map.setPaintProperty(srcId(svc), 'raster-opacity', opacity); });
       const lo = legendBox.querySelector('#planOpL'); if (lo && lo !== e.target) lo.value = opacity;
     });
 

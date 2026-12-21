@@ -178,6 +178,11 @@ async function init() {
 
   initDraw();
   map.on('styledata', () => { if (!stacking) restackSoon(); });
+  // visos legendos – viename langelyje, su ▲▼ tvarkai keisti
+  LegendDock.adopt($('#planLegend'), { key: 'plan', title: 'Teritorijų planavimas', match: '^plan-' });
+  LegendDock.adopt($('#bldLegend'), { key: 'bld', title: '3D pastatai', match: '^bld-' });
+  LegendDock.adopt($('#statLegend'), { key: 'stat', title: () => $('#statTitle')?.textContent || 'Statistika', match: '^(seniunijos|savivaldybes|apskritys)-(fill|nodata)$' });
+  LegendDock.adopt($('#reliefLegend'), { key: 'relief', title: 'Aukštis virš jūros lygio' });
   geo = GeoLayers({ map, root: $('#geoPanel'), beforeLayer: 'seniunijos-fill', esc, pointRows, showCard: html => { cardFeature = null; setSel(null); showCard(html); } });
   buildings = Buildings({ map, base: C.buildings, baseLocal: C.buildingsLocal, legendBox: $('#bldLegend'), esc, fmt, pointRows, showCard: html => { cardFeature = null; setSel(null); showCard(html); },
     before: () => map.getLayer('sel-line') ? 'sel-line' : undefined });

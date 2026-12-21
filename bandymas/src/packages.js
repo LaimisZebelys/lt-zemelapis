@@ -70,12 +70,70 @@ window.Packages = function (A) {
     .map{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start} .map img,.map svg{width:100%;border:1px solid #e3e0da;border-radius:8px;background:#fafaf8}
     .load{color:#9a958c;font-style:italic}
     .files{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+    .chart{display:block;margin:6px 0} .donut{display:flex;gap:16px;align-items:center} .donut .lg{list-style:none;margin:0;padding:0;font-size:12px;flex:1}
+    .donut .lg li{display:flex;gap:6px;align-items:center;padding:1px 0} .donut .lg i{width:10px;height:10px;border-radius:2px;flex:none} .donut .lg b{margin-left:auto;font-weight:600}
+    .vis{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:center;margin:6px 0 4px} .vis img{width:100%;border:1px solid #e3e0da;border-radius:8px}
+    .mb{height:5px;background:#f0eee9;border-radius:3px;margin:1px 0;width:90px} .mb i{display:block;height:100%;background:#bab0ac;border-radius:3px} .mb i.a{background:#d1421b}
+    @media(max-width:640px){.vis{grid-template-columns:1fr}}
+    td.n{white-space:nowrap}
+    .gov{margin:6px 0} .gov .el-h small{font-weight:400;color:#7a756c} .seats i{display:block}
+    .gov details.party{border-top:1px solid #ebe8e2;padding:4px 0} .gov details.party summary::before{content:'▸';color:#9a958c;font-size:10px;width:8px} .gov details.party[open] summary::before{content:'▾'}
+    .gov .members{font-size:12px;margin:4px 0 3px 15px}
+    .fsum{display:flex;gap:8px;margin:4px 0} .fsum div{flex:1;background:#f3f2ef;border-radius:8px;padding:6px 9px;display:grid} .fsum span{font-size:11px;color:#7a756c;text-transform:uppercase} .fsum b{font-size:15px}
+    .fbars{display:grid;gap:5px;margin:6px 0 4px 15px} .fbar{display:grid;gap:1px;font-size:12px} .fbar em{display:block;height:6px;border-radius:3px;background:#d1421b;min-width:2px} .fbar b{font-size:11.5px} .fbar b small{font-weight:400;color:#7a756c}
+    .ftrend{display:flex;align-items:flex-end;gap:6px;height:80px;margin:8px 0 2px 15px} .ftrend div{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center} .ftrend em{display:block;width:100%;background:#d1421b;border-radius:3px 3px 0 0} .ftrend small{font-size:10px;color:#7a756c}
+    @media print{details:not([open])>*:not(summary){display:block}}
     footer{margin-top:28px;padding-top:10px;border-top:1px solid #e3e0da;color:#7a756c;font-size:11.5px}
     a{color:#0b5cad}
     @media print{body{background:#fff}.page{padding:0;max-width:none}.tools,.files,.noprint{display:none!important}}
     @media(max-width:640px){.page{padding:20px 16px}.grid2,.map{grid-template-columns:1fr}}`;
   const row = (k, v) => v == null || v === '' ? '' : `<div class="kv"><span>${k}</span><b>${v}</b></div>`;
   const pct = (a, tot) => tot ? fmt(a / tot * 100, a / tot < 0.1 ? 1 : 0) + ' %' : '–';
+  // ---------- grafikai (SVG, spausdinami) ----------
+  const PAL = ['#4e79a7', '#f28e2b', '#59a14f', '#e15759', '#76b7b2', '#edc948', '#b07aa1', '#ff9da7', '#9c755f', '#bab0ac'];
+  function donut(rows, { size = 150 } = {}) {
+    let list = rows.filter(r => r.share > 0).map((r, i) => ({ ...r, color: r.color || PAL[i % PAL.length] }));
+    if (list.length > 7) { const rest = list.slice(6).reduce((a, r) => a + r.share, 0); list = [...list.slice(0, 6), { lab: 'Kita', share: rest, color: '#c9c4ba' }]; }
+    const tot = list.reduce((a, r) => a + r.share, 0) || 1, R = size / 2, r0 = R * 0.58; let a0 = -Math.PI / 2;
+    const arcs = list.map(r => {
+      const a1 = a0 + r.share / tot * Math.PI * 2, big = a1 - a0 > Math.PI ? 1 : 0, P = (a, rr) => `${(R + rr * Math.cos(a)).toFixed(2)},${(R + rr * Math.sin(a)).toFixed(2)}`;
+      const d = list.length === 1 ? `M${R},${R - R}A${R},${R} 0 1 1 ${R - 0.01},0Z M${R},${R - r0}A${r0},${r0} 0 1 0 ${R + 0.01},${R - r0}Z`
+        : `M${P(a0, R)}A${R},${R} 0 ${big} 1 ${P(a1, R)}L${P(a1, r0)}A${r0},${r0} 0 ${big} 0 ${P(a0, r0)}Z`;
+      a0 = a1; return `<path d="${d}" fill="${r.color}" stroke="#fff" stroke-width="1.2" fill-rule="evenodd"/>`;
+    }).join('');
+    const top = list[0];
+    return `<div class="chart donut"><svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}">${arcs}
+      <text x="${R}" y="${R - 2}" text-anchor="middle" font-size="18" font-weight="700" fill="#1f1e1c">${fmt(top.share / tot * 100, 0)}%</text>
+      <text x="${R}" y="${R + 14}" text-anchor="middle" font-size="9" fill="#7a756c">${esc(top.lab.length > 22 ? top.lab.slice(0, 21) + '…' : top.lab)}</text></svg>
+      <ul class="lg">${list.map(r => `<li><i style="background:${r.color}"></i>${esc(r.lab)} <b>${fmt(r.share / tot * 100, r.share / tot < 0.1 ? 1 : 0)} %</b></li>`).join('')}</ul></div>`;
+  }
+  function lineChart(series, { unit = '', w = 520, h = 170 } = {}) {
+    if (series.length < 2) return '';
+    const vs = series.map(x => x[1]), lo = Math.min(...vs), hi = Math.max(...vs), pad = (hi - lo) * 0.1 || 1, y0 = lo - pad, y1 = hi + pad;
+    const X = i => 44 + i / (series.length - 1) * (w - 60), Y = v => h - 24 - (v - y0) / (y1 - y0) * (h - 40);
+    const ticks = [y0 + (y1 - y0) * 0.1, (y0 + y1) / 2, y1 - (y1 - y0) * 0.1];
+    const step = Math.ceil(series.length / 8);
+    return `<svg class="chart" viewBox="0 0 ${w} ${h}" width="100%" font-size="10" fill="#7a756c">
+      ${ticks.map(t => `<line x1="40" x2="${w - 8}" y1="${Y(t)}" y2="${Y(t)}" stroke="#ebe8e2"/><text x="36" y="${Y(t) + 3}" text-anchor="end">${fmt(t, Math.abs(t) < 100 ? 1 : 0)}</text>`).join('')}
+      <polyline fill="none" stroke="#d1421b" stroke-width="2.2" points="${series.map((x, i) => `${X(i).toFixed(1)},${Y(x[1]).toFixed(1)}`).join(' ')}"/>
+      ${series.map((x, i) => `<circle cx="${X(i)}" cy="${Y(x[1])}" r="2.4" fill="#d1421b"/>` + (i % step === 0 || i === series.length - 1 ? `<text x="${X(i)}" y="${h - 8}" text-anchor="middle">${esc(String(x[0]).slice(0, 4))}</text>` : '')).join('')}
+      <text x="${w - 8}" y="12" text-anchor="end">${esc(unit)}</text></svg>`;
+  }
+  function histogram(values, { bins = 14, unit = 'm' } = {}) {
+    if (!values.length) return '';
+    const lo = Math.min(...values), hi = Math.max(...values), n = new Array(bins).fill(0), bw = (hi - lo) / bins || 1;
+    for (const v of values) n[Math.min(bins - 1, Math.floor((v - lo) / bw))]++;
+    const mx = Math.max(...n), w = 520, h = 140, cw = (w - 50) / bins;
+    return `<svg class="chart" viewBox="0 0 ${w} ${h}" width="100%" font-size="10" fill="#7a756c">
+      ${n.map((c, i) => `<rect x="${44 + i * cw + 1}" y="${h - 22 - c / mx * (h - 40)}" width="${cw - 2}" height="${c / mx * (h - 40)}" fill="#8fae7a"/>`).join('')}
+      <text x="44" y="${h - 6}">${fmt(lo, 1)} ${unit}</text><text x="${w - 8}" y="${h - 6}" text-anchor="end">${fmt(hi, 1)} ${unit}</text>
+      <text x="${(w + 44) / 2}" y="${h - 6}" text-anchor="middle">aukščių pasiskirstymas plote</text></svg>`;
+  }
+  const miniBars = (v, lt) => { if (v == null || lt == null || v < 0 || lt < 0) return ''; const m = Math.max(v, lt) || 1;
+    return `<div class="mb"><i style="width:${v / m * 100}%" class="a"></i></div><div class="mb"><i style="width:${lt / m * 100}%"></i></div>`; };
+  // žemėlapio vaizdai – po vieną (žemėlapis bendras)
+  let snapQ = Promise.resolve();
+  const queueSnap = fn => (snapQ = snapQ.then(fn, fn));
 
   function openWindow(type, name) {
     const w = window.open('', '_blank');
@@ -131,16 +189,19 @@ window.Packages = function (A) {
     return `<table><tr><th>Taškas</th><th class="n">X (šiaurė), m</th><th class="n">Y (rytai), m</th><th class="n">Iki kito taško, m</th></tr>${rows}</table>
       <p class="hint">Koordinatės LKS94 (EPSG:3346), apskaičiuotos iš viešų kadastro žemėlapio duomenų – orientacinės, ne geodezinių matavimų.</p>`;
   }
-  async function snapshot(poly) {
+  function snapshot(poly, layerKeys) { return queueSnap(() => snapshot0(poly, layerKeys)); }
+  async function snapshot0(poly, layerKeys) {
+    let restore = null, fills = [];
+    if (layerKeys) for (const l of map.getStyle().layers) if (l.type === 'fill' && /^(dr-|td-)/.test(l.id)) { fills.push([l.id, map.getPaintProperty(l.id, 'fill-opacity')]); map.setPaintProperty(l.id, 'fill-opacity', 0); }
+    const cam = { center: map.getCenter(), zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch() };
     try {
-      const cam = { center: map.getCenter(), zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch() };
       A.highlight?.(poly);
       map.fitBounds(turf.bbox(poly), { padding: 60, animate: false, bearing: 0, pitch: 0, maxZoom: 18 });
+      if (layerKeys && A.geo?.isolate) restore = await A.geo.isolate(layerKeys); // duomenys kraunami jau šiam vaizdui
       await new Promise(r => { map.once('idle', r); setTimeout(r, 6000); });
       const url = await new Promise(r => { map.once('render', () => { try { r(map.getCanvas().toDataURL('image/jpeg', 0.85)); } catch { r(null); } }); map.triggerRepaint(); });
-      map.jumpTo(cam);
       return url;
-    } catch { return null; }
+    } catch { return null; } finally { if (restore) restore(); for (const [id, v] of fills) map.setPaintProperty(id, 'fill-opacity', v); map.jumpTo(cam); }
   }
   function adminPlace(poly) {
     const c = turf.pointOnFeature(poly).geometry.coordinates;
@@ -158,7 +219,8 @@ window.Packages = function (A) {
       const s = Math.atan2(Math.hypot(nx, ny), Math.abs(nz)) * 180 / Math.PI; sl += s; n++; maxS = Math.max(maxS, s);
     }
     const c = turf.pointOnFeature(poly).geometry.coordinates;
-    return { min: i.rawMin, max: i.rawMax, step: i.step, mean: n ? sl / n : 0, maxS, center: res.ground(c[0], c[1]) };
+    const hs = []; for (let k = 2; k < m.pos.length; k += 3) hs.push(m.pos[k]);
+    return { min: i.rawMin, max: i.rawMax, step: i.step, mean: n ? sl / n : 0, maxS, center: res.ground(c[0], c[1]), hs };
   }
   const PROT = { np: 'Nacionalinis parkas', rp: 'Regioninis parkas', rez: 'Rezervatas', dr: 'Draustinis', bios: 'Biosferos poligonas', kt: 'Kita' };
   const HER = { pil: 'Piliakalnis', baz: 'Bažnyčia', dvr: 'Dvaras', kar: 'Karinis paveldas', kap: 'Kapinės', arc: 'Archeologija', pam: 'Paminklas', ind: 'Industrinis', sod: 'Sodyba', urb: 'Urbanistika', prk: 'Parkas', kt: 'Kita' };
@@ -167,7 +229,7 @@ window.Packages = function (A) {
     const [prot, nat, fl] = await Promise.all([
       overlaps('saugomos', poly, p => (PROT[p.k] ? PROT[p.k] + ': ' : '') + p.n), overlaps('natura', poly, p => p.n + (p.c ? ` (${p.c})` : '')),
       overlaps('potvyniai', poly, p => FLOOD[p.r] || 'Potvynių zona')]);
-    const list = (arr, empty) => arr.length ? arr.map(([k, a]) => row(esc(k), `${pct(a, total)} <small>${fmtArea(a)}</small>`)).join('') : `<p class="hint">${empty}</p>`;
+    const list = (arr0, empty) => { const arr = arr0.filter(([, a]) => a / total >= 0.0005).slice(0, 12), more = arr0.length - arr.length; return (arr.length ? arr.map(([k, a]) => row(esc(k) + `<div class="bar" style="width:160px;margin-top:3px"><i style="width:${Math.min(100, a / total * 100)}%;background:#59a14f"></i></div>`, `${pct(a, total)} <small>${fmtArea(a)}</small>`)).join('') : `<p class="hint">${empty}</p>`) + (more > 0 ? `<p class="hint">Dar ${more} mažesnių teritorijų.</p>` : ''); };
     const flSorted = fl.sort((a, b) => (a[0].includes('10 ') ? 0 : a[0].includes('100 ') ? 1 : 2) - (b[0].includes('10 ') ? 0 : b[0].includes('100 ') ? 1 : 2));
     return `<h3>Saugomos teritorijos</h3>${list(prot, 'Nepatenka į saugomas teritorijas.')}
       <h3>Natura 2000</h3>${list(nat, 'Nepatenka į Natura 2000 teritorijas.')}
@@ -184,10 +246,18 @@ window.Packages = function (A) {
       ${kp.length + gp.length > 30 ? `<p class="hint">Iš viso ${kp.length + gp.length} objektų, parodyta dalis.</p>` : ''}
       <p class="src">Kultūros vertybių registras (KPD), gamtos paveldo objektai (VSTT). Paveldo objektų apsaugos zonas tikslinti KVR.</p>`;
   }
-  const geoSec = (poly, keys, opt) => async () => {
+  // kiekvienam sluoksniui: žemėlapio vaizdas su tuo sluoksniu + skritulinė diagrama + lentelė
+  const geoSec = (poly, keys, opt = {}) => async s => {
     if (!A.geo?.report) return '<p class="hint">Geologijos modulis neįkeltas.</p>';
-    const r = await A.geo.report(poly, keys, opt);
-    return r.map(x => `<h3>${esc(x.label)}</h3>${x.html}`).join('') + '<p class="src">INSPIRE geoportalas: Lietuvos geologijos tarnyba, NMA, NŽT, EEA (CORINE 2018). Dalys apskaičiuotos iš tolygiai išdėstytų taškų – apytikslės.</p>';
+    const r = await A.geo.report(poly, keys, opt), title = s.querySelector('h2').outerHTML;
+    s.innerHTML = title + r.map((x, i) => `<h3>${esc(x.label)}</h3>${x.rows.length ? `<div class="vis"><div class="snap" data-i="${i}">${x.native && opt.maps !== false ? '<p class="load">Ruošiamas vaizdas…</p>' : ''}</div>${donut(x.rows.map(q => ({ ...q })).concat(x.none > 0.01 ? [{ lab: 'Nepažymėta', share: x.none, color: '#e9e6e0' }] : []))}</div>` : ''}${x.html}`).join('')
+      + '<p class="src">INSPIRE geoportalas: Lietuvos geologijos tarnyba, NMA, NŽT, EEA (CORINE 2018). Dalys apskaičiuotos iš tolygiai išdėstytų taškų – apytikslės.</p>';
+    if (opt.maps !== false) await Promise.all(r.map(async (x, i) => {
+      if (!x.native || !x.rows.length) return;
+      const url = await snapshot(poly, [x.key]); const el = s.querySelector(`.snap[data-i="${i}"]`);
+      if (el) el.innerHTML = url ? `<img src="${url}" alt="${esc(x.label)}">` : '';
+    }));
+    return null;
   };
   function linksHtml(poly, place) {
     const c = turf.pointOnFeature(poly).geometry.coordinates, [E, N] = toLKS94(c[0], c[1]);
@@ -222,7 +292,7 @@ window.Packages = function (A) {
         const t = await terrainStats(poly);
         return row('Aukštis centre', fmt(t.center, 1) + ' m') + row('Žemiausias / aukščiausias taškas', `${fmt(t.min, 1)} / ${fmt(t.max, 1)} m`) + row('Aukščių skirtumas', fmt(t.max - t.min, 1) + ' m')
           + row('Vidutinis nuolydis', fmt(t.mean, 1) + '°') + row('Didžiausias nuolydis', fmt(t.maxS, 1) + '°')
-          + `<p class="src">Aukščiai – atviras aukščių modelis (žingsnis ~${fmt(t.step, 1)} m), aukščių sistema LAS07. Tikslesniam projektavimui reikalinga topografinė nuotrauka.</p>`;
+          + histogram(t.hs) + `<p class="src">Aukščiai – atviras aukščių modelis (žingsnis ~${fmt(t.step, 1)} m), aukščių sistema LAS07. Tikslesniam projektavimui reikalinga topografinė nuotrauka.</p>`;
       }),
       section(w, 'Gruntai, dirvožemis ir žemės danga', geoSec(poly, ['litho', 'geom', 'soil', 'erosion', 'peat', 'corine', 'agri', 'gwb'])),
       section(w, 'Apribojimai', () => constraintsHtml(poly, area)),
@@ -300,10 +370,13 @@ window.Packages = function (A) {
         try {
           const r = await StatCatalog.presetValue(it, lvl); const v = r.values.get(key); if (v == null) continue;
           const sorted = [...r.values.values()].sort((a, b) => b - a), rank = sorted.indexOf(v) + 1;
-          out.push(`<tr><td>${esc(it.label)}</td><td class="n"><b>${fmt(v, Math.abs(v) < 100 && v % 1 ? 1 : 0)}</b> ${esc(it.unit || r.unit || '')}</td><td class="n">${r.lt != null ? fmt(r.lt, Math.abs(r.lt) < 100 && r.lt % 1 ? 1 : 0) : '–'}</td><td class="n">${rank} iš ${sorted.length}</td><td>${esc(r.period || '')}</td></tr>`);
+          out.push(`<tr><td>${esc(it.label)}</td><td class="n"><b>${fmt(v, Math.abs(v) < 100 && v % 1 ? 1 : 0)}</b> ${esc(it.unit || r.unit || '')}</td><td class="n">${r.lt != null ? fmt(r.lt, Math.abs(r.lt) < 100 && r.lt % 1 ? 1 : 0) : '–'}</td><td>${it.id === 'gyv' ? '' : miniBars(v, r.lt)}</td><td class="n">${rank} iš ${sorted.length}</td><td>${esc(r.period || '')}</td></tr>`);
         } catch {}
       }
-      return out.length ? `<table><tr><th>Rodiklis</th><th class="n">Čia</th><th class="n">Lietuva</th><th class="n">Vieta*</th><th>Laikotarpis</th></tr>${out.join('')}</table>
+      let trend = '';
+      const gyv = items.find(it => it.id === 'gyv');
+      if (gyv) { try { const ser = await StatCatalog.presetSeries(gyv, lvl, key, 20); if (ser.length > 2) trend = `<h3>Gyventojų skaičius per metus</h3>` + lineChart(ser, { unit: 'gyventojai' }) + `<p class="src">Pokytis per ${ser.length - 1} m.: ${fmt((ser[ser.length - 1][1] / ser[0][1] - 1) * 100, 1)} % (Lietuvoje ${ser[0][2] && ser[ser.length - 1][2] ? fmt((ser[ser.length - 1][2] / ser[0][2] - 1) * 100, 1) + ' %' : '–'}).</p>`; } catch {} }
+      return out.length ? trend + `<h3>Pagrindiniai rodikliai</h3><table><tr><th>Rodiklis</th><th class="n">Čia</th><th class="n">Lietuva</th><th><small>čia / Lietuva</small></th><th class="n">Vieta*</th><th>Laikotarpis</th></tr>${out.join('')}</table>
         <p class="src">* Vieta tarp ${lvl === 'apskritys' ? 'apskričių' : 'savivaldybių'}: 1 – didžiausia reikšmė. Valstybės duomenų agentūra (CC BY 4.0).</p>` : '';
     }));
     if (lvl === 'savivaldybes') jobs.push(section(w, 'Seniūnijos', async () => {
@@ -311,7 +384,8 @@ window.Packages = function (A) {
       const list = feats.map((s, i) => ({ s, i })).filter(({ s }) => turf.booleanPointInPolygon(turf.pointOnFeature(s), f))
         .map(({ s, i }) => ({ n: s.properties.name, pop: s.properties.gap ? s.properties.pop2021 : sp?.[i], km2: turf.area(s) / 1e6 })).sort((a, b) => (b.pop || 0) - (a.pop || 0));
       if (!list.length) return '';
-      return `<table><tr><th>Seniūnija</th><th class="n">Gyventojai (2021)</th><th class="n">Plotas, km²</th><th class="n">Tankis</th></tr>${list.map(x => `<tr><td>${esc(x.n)}</td><td class="n">${x.pop != null ? fmt(Math.round(x.pop)) : '–'}</td><td class="n">${fmt(x.km2, 1)}</td><td class="n">${x.pop ? fmt(x.pop / x.km2, 1) : '–'}</td></tr>`).join('')}</table>
+      const mx = Math.max(...list.map(x => x.pop || 0)) || 1;
+      return `<table><tr><th>Seniūnija</th><th class="n">Gyventojai (2021)</th><th></th><th class="n">Plotas, km²</th><th class="n">Tankis</th></tr>${list.map(x => `<tr><td>${esc(x.n)}</td><td class="n">${x.pop != null ? fmt(Math.round(x.pop)) : '–'}</td><td style="width:22%"><div class="bar"><i style="width:${(x.pop || 0) / mx * 100}%;background:#4e79a7"></i></div></td><td class="n">${fmt(x.km2, 1)}</td><td class="n">${x.pop ? fmt(x.pop / x.km2, 1) : '–'}</td></tr>`).join('')}</table>
         <p class="src">Gyventojai – 2021 m. surašymo 1 km gardelė, perskaičiuota seniūnijoms (VDA).</p>`;
     }));
     if (lvl === 'savivaldybes' && window.Government) jobs.push(section(w, 'Valdžia ir biudžetas', async () => {
