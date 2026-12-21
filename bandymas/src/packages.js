@@ -53,6 +53,7 @@ window.Packages = function (A) {
     h1{font:700 26px/1.2 Lora,Georgia,serif;margin:4px 0 2px} .sub{color:#6b665e;margin:0}
     .tools{display:flex;gap:8px;flex-wrap:wrap} .tools button,.files button{font:500 13px Inter,sans-serif;border:1px solid #c9c4ba;background:#fff;border-radius:8px;padding:7px 12px;cursor:pointer}
     .tools button.primary{background:#1f1e1c;color:#fff;border-color:#1f1e1c} .tools button:disabled{opacity:.55;cursor:default} .tools{align-items:center;justify-content:flex-end;max-width:340px} #zipProg{width:100%;text-align:right}
+    .howto{margin:-10px 0 22px;border:1px solid #e3e0da;border-radius:8px;padding:8px 12px;background:#fbfaf8} .howto summary{cursor:pointer;font-weight:600} .howto table{margin-top:6px} .howto th{width:150px;vertical-align:top} .howto th small{font-weight:400;color:#7a756c} .howto td{font-size:12.5px}
     .facts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:-6px 0 22px} .facts:empty{display:none}
     .facts div{background:#f6f5f2;border-radius:8px;padding:8px 10px;display:grid;gap:1px} .facts span{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#6b665e} .facts b{font-size:15px}
     section{break-inside:avoid;margin:0 0 22px} h2{font:700 16px Inter,sans-serif;margin:0 0 8px;padding-bottom:4px;border-bottom:1px solid #e3e0da}
@@ -210,8 +211,50 @@ window.Packages = function (A) {
     return `<table><tr><th>Taškas</th><th class="n">X (šiaurė), m</th><th class="n">Y (rytai), m</th><th class="n">Iki kito taško, m</th></tr>${rows}</table>
       <p class="hint">Koordinatės LKS94 (EPSG:3346), apskaičiuotos iš viešų kadastro žemėlapio duomenų – orientacinės, ne geodezinių matavimų.</p>`;
   }
-  function snapshot(poly, layerKeys) { return queueSnap(() => snapshot0(poly, layerKeys)); }
-  async function snapshot0(poly, layerKeys) {
+  // Žemėlapio vaizdai ataskaitai piešiami ATSKIRAME, paslėptame žemėlapyje pačiame ataskaitos lange:
+  // pagrindinis žemėlapis nejuda ir sluoksniai jame nesijunginėja, o vaizdai ruošiami net žiūrint žemėlapį.
+  function snapshot(w, poly, layerKeys) { return queueSnap(() => snapshotPopup(w, poly, layerKeys).catch(() => snapshotMain(poly, layerKeys))); }
+  function snapStyle() {
+    const st = map.getStyle(), vis = l => (l.layout?.visibility ?? 'visible') !== 'none';
+    const layers = st.layers.filter(l => l.type === 'background' || (/^base-/.test(l.id) && vis(l))
+      || (/^(seniunijos|savivaldybes|apskritys|valstybe)-d?line$/.test(l.id) && vis(l)) || (/^parcels-o?line-/.test(l.id) && vis(l)));
+    const used = new Set(layers.map(l => l.source).filter(Boolean));
+    const sources = Object.fromEntries(Object.entries(st.sources).filter(([k]) => used.has(k)));
+    sources['snap-ol'] = { type: 'geojson', data: { type: 'FeatureCollection', features: [] } };
+    layers.push({ id: 'snap-ol-case', type: 'line', source: 'snap-ol', paint: { 'line-color': '#ffffff', 'line-width': 5, 'line-opacity': 0.85 } },
+      { id: 'snap-ol', type: 'line', source: 'snap-ol', paint: { 'line-color': '#ff4d00', 'line-width': 2.6 } });
+    return { version: 8, sources, layers };
+  }
+  function popupMap(w) {
+    return w.__snapMap ||= (async () => {
+      // paslėptas puslapis su savo žemėlapiu ataskaitos lange (matomame lange vaizdai piešiami ir tada, kai žiūri pagrindinį žemėlapį)
+      const fr = w.document.createElement('iframe'); fr.className = 'noprint snapframe'; fr.setAttribute('aria-hidden', 'true'); fr.tabIndex = -1;
+      fr.style.cssText = 'position:fixed;left:0;top:0;width:1000px;height:680px;border:0;opacity:0;pointer-events:none;z-index:-1';
+      fr.src = new URL('snap.html?v=' + (window.APP_V || ''), document.baseURI).href;
+      w.document.body.append(fr);
+      await new Promise((res, rej) => { fr.onload = res; setTimeout(() => rej(new Error('vaizdų puslapis neįsikėlė')), 20000); });
+      const fw = fr.contentWindow; if (!fw.snapReady) throw new Error('vaizdų puslapis neparuoštas');
+      const M = new fw.maplibregl.Map({ container: fw.document.getElementById('m'), style: snapStyle(), interactive: false, attributionControl: false, preserveDrawingBuffer: true, pixelRatio: 2, fadeDuration: 0 });
+      await new Promise((res, rej) => { M.once('load', res); setTimeout(() => rej(new Error('vaizdo žemėlapis neįsikėlė')), 20000); });
+      return M;
+    })();
+  }
+  async function snapshotPopup(w, poly, layerKeys) {
+    const M = await popupMap(w);
+    M.getSource('snap-ol').setData(poly);
+    // mažiems plotams – bent ~400 m aplinkos, kad būtų matyti vieta ir duomenų langeliai neatrodytų stambūs
+    let [x0, y0, x1, y1] = turf.bbox(poly); const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, mx = 0.0032, my = 0.0019;
+    if (x1 - x0 < mx * 2 && y1 - y0 < my * 2) { x0 = Math.min(x0, cx - mx); x1 = Math.max(x1, cx + mx); y0 = Math.min(y0, cy - my); y1 = Math.max(y1, cy + my); }
+    M.fitBounds([[x0, y0], [x1, y1]], { padding: 40, animate: false, maxZoom: 18 });
+    const b = M.getBounds();
+    const cleanup = layerKeys && A.geo?.renderOn ? await A.geo.renderOn(M, layerKeys, [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]) : null;
+    try {
+      await new Promise(r => { const t = setTimeout(r, 20000); M.once('idle', () => { clearTimeout(t); r(); }); M.triggerRepaint(); });
+      return M.getCanvas().toDataURL('image/jpeg', 0.86);
+    } finally { cleanup?.(); }
+  }
+  // atsarginis būdas (jei paslėpto žemėlapio sukurti nepavyko) – pagrindiniame žemėlapyje
+  async function snapshotMain(poly, layerKeys) {
     let restore = null, fills = [];
     for (const l of map.getStyle().layers) if (l.type === 'fill' && /^(dr-|td-|mrg-)/.test(l.id)) { fills.push([l.id, map.getPaintProperty(l.id, 'fill-opacity')]); map.setPaintProperty(l.id, 'fill-opacity', 0); }
     const cam = { center: map.getCenter(), zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch() };
@@ -275,7 +318,7 @@ window.Packages = function (A) {
       + '<p class="src">INSPIRE geoportalas: Lietuvos geologijos tarnyba, NMA, NŽT, EEA (CORINE 2018). Dalys apskaičiuotos iš tolygiai išdėstytų taškų – apytikslės.</p>';
     if (opt.maps !== false) await Promise.all(r.map(async (x, i) => {
       if (!x.native || !x.rows.length) return;
-      const url = await snapshot(poly, [x.key]); const el = s.querySelector(`.snap[data-i="${i}"]`);
+      const url = await snapshot(s.ownerDocument.defaultView, poly, [x.key]); const el = s.querySelector(`.snap[data-i="${i}"]`);
       if (el) el.innerHTML = url ? `<img src="${url}" alt="${esc(x.label)}">` : '';
     }));
     return null;
@@ -303,7 +346,7 @@ window.Packages = function (A) {
       ${row('Savivaldybė', esc(place.sav?.properties.name || '–'))}${row('Seniūnija', esc(place.sen?.properties.name || '–'))}
       <div id="kvRow"></div>${row('Centras LKS94', `X ${fmt(N, 1)}, Y ${fmt(E, 1)}`)}${row('Centras WGS84', `${c[1].toFixed(6)}, ${c[0].toFixed(6)}`)}
       </div></div><h3>Kontūro taškai</h3>${cornerTable(poly)}</section>`);
-    snapshot(poly).then(url => { const el = w.document.getElementById('snap'); if (el) el.innerHTML = url ? `<img src="${url}" alt="Vieta žemėlapyje">` : '<p class="hint">Žemėlapio vaizdo gauti nepavyko.</p>'; });
+    snapshot(w, poly).then(url => { const el = w.document.getElementById('snap'); if (el) el.innerHTML = url ? `<img src="${url}" alt="Vieta žemėlapyje">` : '<p class="hint">Žemėlapio vaizdo gauti nepavyko.</p>'; });
     gz('data/tem/kadastro-vietoves.json.gz').then(d => {
       const kv = d.features.find(f => turf.booleanPointInPolygon(c, f)); const el = w.document.getElementById('kvRow');
       if (el && kv) el.outerHTML = row('Kadastro vietovė', esc(kv.properties.kodas));
@@ -354,7 +397,7 @@ window.Packages = function (A) {
   async function nature(w, poly, meta) {
     const area = turf.area(poly), big = area > 5e7;
     w.document.getElementById('m').insertAdjacentHTML('beforeend', `<section><h2>Plotas</h2><div class="map"><div id="snap"><p class="load">Ruošiamas žemėlapio vaizdas…</p></div><div>${row('Plotas', fmtArea(area))}${big ? '<p class="hint">Didelis plotas – sudėtis skaičiuojama iš ~1200 tolygiai išdėstytų taškų.</p>' : ''}</div></div></section>`);
-    snapshot(poly).then(url => { const el = w.document.getElementById('snap'); if (el) el.innerHTML = url ? `<img src="${url}" alt="Vieta žemėlapyje">` : ''; });
+    snapshot(w, poly).then(url => { const el = w.document.getElementById('snap'); if (el) el.innerHTML = url ? `<img src="${url}" alt="Vieta žemėlapyje">` : ''; });
     await Promise.all([
       section(w, 'Žemės danga', geoSec(poly, big ? ['corine'] : ['corine', 'agri', 'eco'])),
       section(w, 'Gruntai ir reljefo kilmė', geoSec(poly, ['litho', 'geom', 'bio'])),
@@ -381,7 +424,7 @@ window.Packages = function (A) {
       ${dens ? row('Gyventojų tankis', fmt(dens, 1) + ` gyv./km² <small>(Lietuvoje ${fmt(ltD, 1)})</small>`) : ''}
       ${meta.parent ? row('Priklauso', esc(meta.parent)) : ''}
       </div></div></section>`);
-    snapshot(f).then(url => { const el = w.document.getElementById('snap'); if (el) el.innerHTML = url ? `<img src="${url}" alt="Vieta žemėlapyje">` : ''; });
+    snapshot(w, f).then(url => { const el = w.document.getElementById('snap'); if (el) el.innerHTML = url ? `<img src="${url}" alt="Vieta žemėlapyje">` : ''; });
     const jobs = [];
     if (lvl !== 'seniunijos') jobs.push(section(w, 'Statistika ir vieta tarp kitų', async () => {
       if (!window.StatCatalog?.presetValue) return '';
@@ -452,6 +495,7 @@ window.Packages = function (A) {
     w.document.getElementById('facts').innerHTML = fact('Plotas', fmtArea(area)) + fact('Savivaldybė', (meta.lvl === 'apskritys' ? '' : pl.sav?.properties.name || '').replace(' savivaldybė', ' sav.'))
       + fact(meta.lvl ? 'Lygmuo' : 'Seniūnija', meta.lvl ? { savivaldybes: 'Savivaldybė', seniunijos: 'Seniūnija', apskritys: 'Apskritis' }[meta.lvl] : (pl.sen?.properties.name || '').replace(' seniūnija', ' sen.'))
       + fact('Parengta', new Date().toLocaleDateString('lt-LT'));
+    w.document.getElementById('facts').insertAdjacentHTML('afterend', howtoHtml(type));
     const run = type === 'design' ? design : type === 'nature' ? nature : overview;
     const zb = w.document.getElementById('zipBtn');
     run(w, feature, { ...meta, name }).catch(e => { try { w.document.getElementById('m').insertAdjacentHTML('beforeend', `<p class="note">Klaida: ${esc(e.message)}</p>`); } catch {} })
@@ -459,6 +503,16 @@ window.Packages = function (A) {
     zb.onclick = () => bundle(w, type, feature, { ...meta, name, no }).catch(e => { w.document.getElementById('zipProg').textContent = 'Nepavyko: ' + (e.message || e); zb.disabled = false; });
   }
 
+  // kaip atsidaryti failus – rodoma ataskaitos lange ir įrašoma į SKAITYK.txt
+  const HOWTO = [
+    ['Revit', 'IFC', 'Failas → Atidaryti → IFC (File › Open › IFC). Įprastas „Atidaryti“ langas IFC failų nerodo. Į esamą projektą – Įterpti → Susieti IFC (Insert › Link IFC), padėtis „Auto – By Shared Coordinates“.'],
+    ['ArchiCAD', 'IFC', 'File › Open – failo tipą pasirink IFC; į esamą projektą – File › Interoperability › Merge.'],
+    ['AutoCAD, Civil 3D', 'DXF', 'Tiesiog atidaryk (OPEN). Plane matosi riba, horizontalės su aukščiais ir pastatai. 3D reljefui įjunk sluoksnį RELJEFAS ir pasuk vaizdą (ORBIT). Civil 3D paviršiui: Surface › Definition › Drawing Objects › 3D Faces iš RELJEFAS arba Contours iš HORIZONTALES.'],
+    ['Blender', 'OBJ', 'File › Import › Wavefront (.obj). „File › Open“ atidaro tik .blend failus. 1 vienetas = 1 m, aukščiai tikri (LAS07).'],
+    ['QGIS, ArcGIS', 'GeoJSON, CSV', 'Kontūrą (kontūras.geojson) tiesiog nutempk į žemėlapio langą; kampų taškai – kampai_LKS94.csv (LKS94, EPSG:3346).'],
+    ['Google Earth', 'KML', 'Failas → Atidaryti → kontūras.kml.']
+  ];
+  const howtoHtml = type => `<details class="howto noprint"${type === 'design' ? ' open' : ''}><summary>Kaip atsidaryti failus</summary><table>${HOWTO.filter(h => type === 'design' || !/IFC|DXF|OBJ/.test(h[1])).map(([pr, f, t]) => `<tr><th>${pr}<br><small>${f}</small></th><td>${t}</td></tr>`).join('')}</table></details>`;
   // ---------- visas paketas vienu ZIP failu ----------
   let fflateP = null;
   const loadZip = () => fflateP ||= new Promise((res, rej) => { if (window.fflate) return res(window.fflate); const sc = document.createElement('script'); sc.src = 'vendor/fflate.min.js'; sc.onload = () => res(window.fflate); sc.onerror = () => { fflateP = null; rej(new Error('nepavyko įkelti ZIP modulio')); }; document.head.append(sc); });
@@ -489,7 +543,7 @@ window.Packages = function (A) {
       'kampai_LKS94.csv': 'Kontūro taškai: LKS94 (EPSG:3346) X ir Y, WGS84, atstumai iki kito taško. Atsidaro Excel.',
       'ifc': 'IFC4 modelis (Revit, ArchiCAD): reljefas, horizontalės, ploto riba, pastatai su savybėmis. Vieta – LKS94 per IfcMapConversion, aukščiai LAS07.',
       'dxf': 'DXF (AutoCAD, Civil 3D): sluoksniai RELJEFAS, HORIZONTALES, SKLYPO_RIBA, PASTATAI ir kt. Koordinatės LKS94, aukščiai LAS07.',
-      'obj': 'OBJ (Blender, SketchUp ir kt.): reljefas ir pastatai vietinėmis koordinatėmis (metrais).'
+      'obj': 'OBJ (Blender ir kt.): reljefas ir pastatai vietinėmis koordinatėmis (metrais), aukščiai tikri.'
     };
     const line = f => { const ext = f.split('.').pop(); return `  ${f}\n      ${desc[f.split('/').pop()] || desc[ext] || ''}`; };
     return `LIETUVOS ŽEMĖLAPIS · ${TITLES[type].toUpperCase()}
@@ -499,6 +553,9 @@ Plotas: ${fmtArea(area)}
 
 FAILAI
 ${files.map(line).join('\n')}
+
+KAIP ATSIDARYTI
+${HOWTO.filter(h => type === 'design' || !/IFC|DXF|OBJ/.test(h[1])).map(([pr, f, t]) => `  ${pr} (${f})\n      ${t}`).join('\n')}
 
 KOORDINAČIŲ IR AUKŠČIŲ SISTEMOS
   Plokštuminės koordinatės – LKS94 (EPSG:3346), X – šiaurė, Y – rytai.
@@ -524,7 +581,7 @@ TIKSLUMAS
     const add = (path, data) => { files[path] = [typeof data === 'string' ? strToU8(data) : data instanceof ArrayBuffer ? new Uint8Array(data) : data, { level: /\.(png|jpe?g|zip)$/.test(path) ? 0 : 6 }]; list.push(path); };
     // ataskaita – šio lango kopija be mygtukų
     const doc = w.document.documentElement.cloneNode(true);
-    doc.querySelectorAll('.tools,.files,script').forEach(e => e.remove());
+    doc.querySelectorAll('.tools,.files,script,iframe').forEach(e => e.remove());
     add('ataskaita.html', '<!doctype html>\n' + doc.outerHTML);
     add('kontūras/kontūras.geojson', JSON.stringify({ type: 'FeatureCollection', features: [{ type: 'Feature', properties: { pavadinimas: meta.name, ataskaita: meta.no, plotas_m2: Math.round(turf.area(poly)) }, geometry: poly.geometry }] }));
     add('kontūras/kontūras.kml', kmlOf(poly, meta.name));

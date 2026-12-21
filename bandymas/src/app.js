@@ -699,16 +699,19 @@ function adminCard(lvl, f, lngLat) {
     <details class="more" id="moreInfo"><summary>Daugiau informacijos</summary>${pointRows(lngLat)}${p.wikidata ? row('Wikidata', `<a href="https://www.wikidata.org/wiki/${esc(p.wikidata)}" target="_blank" rel="noopener">${esc(p.wikidata)}</a>`) : ''}
       ${bpMuni ? `<p class="el-h">Bendrasis planas${lvl === 'seniunijos' ? ` <small>(${esc(bpMuni.properties.name)})</small>` : ''}</p><div id="bpDocs"></div>` : ''}</details>
     ${edited ? '<p class="note">Šios ribos geometrija pakeista tavo naršyklėje.</p>' : ''}
-    <div class="btnrow">
-      ${bpMuni ? `<button data-act="bp" class="primary">Rodyti bendrąjį planą</button>` : ''}
-      <button data-act="edit">Koreguoti ribą</button>
-      <button data-act="merge" title="Pridėti prie sudedamo ploto ir spausti kitas teritorijas">Sudėti su kitomis</button>
-      <button data-act="ifc" title="Revit, ArchiCAD – reljefas ir pastatai su LKS94">3D modelis IFC</button>
-      <button data-act="dxf" title="AutoCAD, Civil 3D – LKS94 koordinatės">3D modelis DXF</button>
-      <button data-act="obj" title="Blender, žaidimų varikliai">3D reljefas (.obj)</button>
-      <button data-act="r16">Aukščių žemėlapis (.r16)</button>
-      ${edited ? '<button data-act="reset">Grąžinti originalą</button>' : ''}
-      <a class="btn" href="https://lt.wikipedia.org/wiki/${encodeURIComponent(p.name.replace(/ /g, '_'))}" target="_blank" rel="noopener">Vikipedija</a>
+    <div class="act-groups">
+      ${bpMuni ? `<div class="act-g"><span class="act-l">Planavimas</span><div class="btnrow"><button data-act="bp" class="primary">Rodyti bendrąjį planą</button></div></div>` : ''}
+      <div class="act-g"><span class="act-l">Ribos ir plotas</span><div class="btnrow">
+        <button data-act="merge" title="Pridėti prie sudedamo ploto ir spausti kitas teritorijas">Sudėti su kitomis</button>
+        <button data-act="edit">Koreguoti ribą</button>
+        ${edited ? '<button data-act="reset">Grąžinti originalą</button>' : ''}</div></div>
+      <div class="act-g"><span class="act-l">3D modeliai ir aukščiai</span><div class="btnrow">
+        <button data-act="ifc" title="Revit, ArchiCAD – reljefas ir pastatai su LKS94">IFC</button>
+        <button data-act="dxf" title="AutoCAD, Civil 3D – LKS94 koordinatės">DXF</button>
+        <button data-act="obj" title="Blender, žaidimų varikliai – reljefas ir pastatai">OBJ</button>
+        <button data-act="r16" title="Aukščių žemėlapis žaidimų varikliams (16 bitų)">Aukščiai .r16</button></div></div>
+      <div class="act-g"><span class="act-l">Daugiau</span><div class="btnrow">
+        <a class="btn" href="https://lt.wikipedia.org/wiki/${encodeURIComponent(p.name.replace(/ /g, '_'))}" target="_blank" rel="noopener">Vikipedija ↗</a></div></div>
     </div>
     ${pkgs ? pkgs.buttons('admin', 'data-act-pkg') : ''}
     <p class="prog" id="prog"></p>`);
@@ -752,12 +755,14 @@ function parcelCard(f, lngLat) {
     ${p.purpose_id != null ? row('Pagrindinė paskirtis', esc(LAND_PURPOSE[p.purpose_id] ? `${landGroup(+p.purpose_id)}${LAND_PURPOSE[p.purpose_id] !== landGroup(+p.purpose_id) ? ' – ' + LAND_PURPOSE[p.purpose_id] : ''}` : 'kodas ' + p.purpose_id)) : ''}
     ${p.status_id != null ? row('Statuso kodas', esc(p.status_id)) : ''}
     <details class="more"><summary>Daugiau informacijos</summary>${pointRows(lngLat)}</details>
-    <div class="btnrow">
-      <button data-act="ifc" title="Revit, ArchiCAD – sklypo reljefas ir pastatai su LKS94">3D modelis IFC</button>
-      <button data-act="dxf" title="AutoCAD, Civil 3D – LKS94 koordinatės">3D modelis DXF</button>
-      <button data-act="obj" title="Blender, žaidimų varikliai">3D reljefas (.obj)</button>
+    <div class="act-groups"><div class="act-g"><span class="act-l">Plotas</span><div class="btnrow">
       <button data-act="merge" title="Pridėti prie sudedamo ploto ir spausti kitus sklypus">Sudėti su kitais sklypais</button>
-    </div>${pkgs ? pkgs.buttons('parcel', 'data-act-pkg') : ''}<p class="prog" id="prog"></p>
+    </div></div>
+      <div class="act-g"><span class="act-l">3D modeliai</span><div class="btnrow">
+      <button data-act="ifc" title="Revit, ArchiCAD – sklypo reljefas ir pastatai su LKS94">IFC</button>
+      <button data-act="dxf" title="AutoCAD, Civil 3D – LKS94 koordinatės">DXF</button>
+      <button data-act="obj" title="Blender, žaidimų varikliai – reljefas ir pastatai">OBJ</button>
+    </div></div></div>${pkgs ? pkgs.buttons('parcel', 'data-act-pkg') : ''}<p class="prog" id="prog"></p>
     <p class="src">Šaltinis: Registrų centras, atviri duomenys (CC BY 4.0).</p>`);
   return parcelFeature(f);
 }
@@ -866,6 +871,7 @@ function initDraw() {
     map, draw, esc, fmt, fmtArea, fmtLen, download, measureRows, showCard, hideCard, UNITS,
     setTool, panelOpen: () => drawOpen, openPanel: () => { if (!drawOpen) openDraw(true, true); },
     clearInfo: () => { $('#drawInfo').innerHTML = ''; },
+    clearHighlight: () => { setSel(null); if (cardFeature?.lvl === 'drawing') hideCard(); },
     exportTerrain: (kind, f, prog) => exportCurrent(kind, f, prog),
     openPackage: (k, f) => pkgs?.open(k, f, { name: f.properties?.name || 'Nubraižytas plotas', fileName: f.properties?.name }),
     pkgButtons: () => pkgs ? pkgs.buttons('drawing', 'data-dr-pkg') : ''

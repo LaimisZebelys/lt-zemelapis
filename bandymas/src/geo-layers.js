@@ -211,6 +211,51 @@
       if (map.getSource(src)) map.getSource(src).setData(fc);
       else { map.addSource(src, { type: 'geojson', data: fc }); map.addLayer({ id: src + '-f', type: 'fill', source: src, minzoom: forceNative ? 0 : NATIVE_Z, paint: { 'fill-color': ['get', 'col'], 'fill-opacity': opOf(l), 'fill-antialias': false } }, natBefore()); }
     }
+    // rastro langelis (kodų PNG) → spalvotas paveikslėlis pagal legendą
+    async function cellUrl(l, k, cols) {
+      const img = new Image(); img.src = `data/zeme-r/${l.raster}/${k}.png`; await img.decode().catch(() => null); if (!img.naturalWidth) return null;
+      const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+      const ctx = c.getContext('2d', { willReadFrequently: true }); ctx.drawImage(img, 0, 0);
+      const d = ctx.getImageData(0, 0, c.width, c.height), px = d.data;
+      for (let i = 0; i < px.length; i += 4) { const v = px[i], cc = v && cols[v - 1]; if (cc) { px[i] = cc[0]; px[i + 1] = cc[1]; px[i + 2] = cc[2]; px[i + 3] = 255; } else px[i + 3] = 0; }
+      ctx.putImageData(d, 0, 0);
+      return c.toDataURL('image/png');
+    }
+    // ataskaitų vaizdams: nurodytus sluoksnius nupiešia KITAME (paslėptame) žemėlapyje M, pagrindinio žemėlapio neliečia
+    async function renderOn(M, keys, b) { // b – [vakarai, pietūs, rytai, šiaurė]
+      const added = [], before = M.getLayer('snap-ol-case') ? 'snap-ol-case' : undefined;
+      for (const l of ALL.filter(l => (keys.includes(l.local) || keys.includes(l.raster)) && nativeOk(l))) {
+        const st = STYLES[l.name], op = Math.max(0.8, opOf(l));
+        if (l.raster) {
+          const m = await (rmeta[l.raster] ||= fetch(`data/zeme-r/${l.raster}/meta.json`).then(r => r.ok ? r.json() : null).catch(() => null)); if (!m) continue;
+          const cols = st.rules.map(r => r[1].match(/\w\w/g).map(h => parseInt(h, 16)));
+          for (let ix = Math.floor((b[0] - m.x0) / m.dx); ix <= Math.floor((b[2] - m.x0) / m.dx); ix++)
+            for (let iy = Math.floor((b[1] - m.y0) / m.dy); iy <= Math.floor((b[3] - m.y0) / m.dy); iy++) {
+              const k = ix + '_' + iy; if (!m.cells.includes(k)) continue;
+              const url = await cellUrl(l, k, cols); if (!url) continue;
+              const x0 = m.x0 + ix * m.dx, y0 = m.y0 + iy * m.dy, id = `sg-${l.id}-${k}`;
+              M.addSource(id, { type: 'image', url, coordinates: [[x0, y0 + m.dy], [x0 + m.dx, y0 + m.dy], [x0 + m.dx, y0], [x0, y0]] });
+              M.addLayer({ id, type: 'raster', source: id, paint: { 'raster-opacity': op, 'raster-resampling': 'linear', 'raster-fade-duration': 0 } }, before);
+              added.push(id);
+            }
+        } else {
+          const meta = await loadLocal(l.local); if (!meta) continue;
+          const fi = meta.fields.indexOf(st.field), feats = [];
+          const conv = d => (d?.features || []).forEach(f => { const col = ruleColor(st, fi >= 0 ? d.values[fi][f.p[fi]] : null); if (col) feats.push({ type: 'Feature', properties: { col }, geometry: f.g }); });
+          if (TILED.has(l.local)) {
+            const ks = [];
+            for (let ix = Math.floor((b[0] - meta.x0) / meta.dx); ix <= Math.floor((b[2] - meta.x0) / meta.dx); ix++)
+              for (let iy = Math.floor((b[1] - meta.y0) / meta.dy); iy <= Math.floor((b[3] - meta.y0) / meta.dy); iy++) { const k = ix + '_' + iy; if (meta.tiles.includes(k)) ks.push(k); }
+            for (const k of ks.slice(0, 80)) { const t = await cached(l.local + '/' + k, `data/zeme/${l.local}/${k}.json.gz`); conv({ ...meta, features: t?.features }); }
+          } else conv(meta);
+          const id = 'sg-' + l.id;
+          M.addSource(id, { type: 'geojson', data: { type: 'FeatureCollection', features: feats } });
+          M.addLayer({ id, type: 'fill', source: id, paint: { 'fill-color': ['get', 'col'], 'fill-opacity': op, 'fill-antialias': true } }, before);
+          added.push(id);
+        }
+      }
+      return () => { for (const id of added) { if (M.getLayer(id)) M.removeLayer(id); if (M.getSource(id)) M.removeSource(id); } };
+    }
     async function nativeRaster(l) {
       const st = STYLES[l.name];
       let n = nat.get(l.id); if (!n) nat.set(l.id, n = { keys: new Set(), layers: [] });
@@ -219,14 +264,9 @@
       for (let ix = Math.floor((b.getWest() - m.x0) / m.dx); ix <= Math.floor((b.getEast() - m.x0) / m.dx); ix++)
         for (let iy = Math.floor((b.getSouth() - m.y0) / m.dy); iy <= Math.floor((b.getNorth() - m.y0) / m.dy); iy++) {
           const k = ix + '_' + iy; if (!m.cells.includes(k) || n.keys.has(k)) continue; n.keys.add(k);
-          const img = new Image(); img.src = `data/zeme-r/${l.raster}/${k}.png`; await img.decode().catch(() => null); if (!img.naturalWidth || !on.has(l)) continue;
-          const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
-          const ctx = c.getContext('2d', { willReadFrequently: true }); ctx.drawImage(img, 0, 0);
-          const d = ctx.getImageData(0, 0, c.width, c.height), px = d.data;
-          for (let i = 0; i < px.length; i += 4) { const v = px[i], cc = v && cols[v - 1]; if (cc) { px[i] = cc[0]; px[i + 1] = cc[1]; px[i + 2] = cc[2]; px[i + 3] = 255; } else px[i + 3] = 0; }
-          ctx.putImageData(d, 0, 0);
+          const url = await cellUrl(l, k, cols); if (!url || !on.has(l)) continue;
           const x0 = m.x0 + ix * m.dx, y0 = m.y0 + iy * m.dy, id = `gr-${l.id}-${k}`;
-          map.addSource(id, { type: 'image', url: c.toDataURL('image/png'), coordinates: [[x0, y0 + m.dy], [x0 + m.dx, y0 + m.dy], [x0 + m.dx, y0], [x0, y0]] });
+          map.addSource(id, { type: 'image', url, coordinates: [[x0, y0 + m.dy], [x0 + m.dx, y0 + m.dy], [x0 + m.dx, y0], [x0, y0]] });
           map.addLayer({ id, type: 'raster', source: id, minzoom: forceNative ? 0 : Math.max(NATIVE_Z, l.minzoom || 0), paint: { 'raster-opacity': opOf(l), 'raster-resampling': 'nearest', 'raster-fade-duration': 0 } }, natBefore());
           n.layers.push(id);
         }
@@ -512,6 +552,6 @@
       };
     }
 
-    return { click, summary, report, isolate, active: () => on.size > 0 };
+    return { click, summary, report, isolate, renderOn, active: () => on.size > 0 };
   };
 })();

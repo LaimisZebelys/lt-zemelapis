@@ -732,3 +732,9 @@ canvas.merging{cursor:copy}
 #legendDock .el-dock .field{margin:4px 0}
 #legendDock .el-dock .seg{margin:6px 0}
 #legendDock .el-dock .seg button{padding:7px 2px;font-size:12px;min-width:0}
+
+/* kortelės veiksmai – grupėmis */
+.act-groups{display:grid;gap:8px;margin:10px 0 4px}
+.act-g{display:grid;gap:4px}
+.act-l{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.act-g .btnrow{margin:0}
