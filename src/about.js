@@ -42,13 +42,29 @@
     ['Horizontalės', 'apskaičiuotos naršyklėje iš aukščių duomenų (maplibre-contour, BSD-3)', ''],
     ['Herbai, valdovų portretai', 'Wikidata, Wikimedia Commons, Vikipedija', 'pagal kiekvieno failo licenciją']];
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  // „Pranešti apie klaidą“: forma puslapyje; siųsti galima per Gmail, kitą pašto programą arba nukopijuoti.
+  // (vien mailto: nuoroda kompiuteryje be pašto programos atidaro tuščią kortelę)
   function report() {
-    const where = location.href, ua = navigator.userAgent;
-    const body = `Kas neteisinga:\n\n\nKur (nuoroda): ${where}\nNaršyklė: ${ua}`;
-    const url = CONTACT_EMAIL
-      ? `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent('Lietuvos žemėlapis – klaida')}&body=${encodeURIComponent(body)}`
-      : `${REPO}/issues/new?title=${encodeURIComponent('Klaida: ')}&body=${encodeURIComponent(body)}`;
-    window.open(url, '_blank', 'noopener');
+    const box = document.getElementById('reportBox');
+    if (!box.hidden) { box.hidden = true; return; }
+    box.hidden = false;
+    box.innerHTML = `<label for="repText">Kas neteisinga? Kur žemėlapyje?</label>
+      <textarea id="repText" rows="4" placeholder="Pvz.: Kauno r. savivaldybės riba ties Garliava nukrypusi…"></textarea>
+      <div class="btnrow"><button type="button" class="primary" data-rep="gmail">Siųsti per Gmail</button><button type="button" data-rep="mail">Kita pašto programa</button><button type="button" data-rep="copy">Kopijuoti</button></div>
+      <p class="hint" id="repNote">Laiškas bus siunčiamas adresu ${esc(CONTACT_EMAIL)}. Kartu pridedama dabartinė žemėlapio vieta ir naršyklė.</p>`;
+    box.querySelector('textarea').focus();
+    box.onclick = async e => {
+      const a = e.target.closest('[data-rep]')?.dataset.rep; if (!a) return;
+      const subj = 'Lietuvos žemėlapis – klaida';
+      const body = `${box.querySelector('textarea').value.trim() || '(aprašymas)'}\n\nKur (nuoroda): ${location.href}\nNaršyklė: ${navigator.userAgent}`;
+      if (a === 'gmail') window.open(`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(CONTACT_EMAIL)}&su=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`, '_blank', 'noopener');
+      if (a === 'mail') location.href = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`;
+      if (a === 'copy') {
+        const txt = `Kam: ${CONTACT_EMAIL}\nTema: ${subj}\n\n${body}`;
+        try { await navigator.clipboard.writeText(txt); document.getElementById('repNote').textContent = `Nukopijuota. Įklijuok į laišką ir siųsk adresu ${CONTACT_EMAIL}.`; }
+        catch { document.getElementById('repNote').textContent = `Nepavyko nukopijuoti. Rašyk adresu ${CONTACT_EMAIL}.`; }
+      }
+    };
   }
   const p = document.getElementById('aboutPanel'); if (!p) return;
   p.innerHTML = `
@@ -59,6 +75,7 @@
       <button type="button" id="aboutWelcome">Nuo ko pradėti?</button>
       ${DONATE_URL ? `<a class="about-donate" href="${esc(DONATE_URL)}" target="_blank" rel="noopener">Paremti projektą</a>` : `<span class="about-donate off">Paremti – netrukus</span>`}
     </div>
+    <div id="reportBox" class="report-box" hidden></div>
     <details class="about-sec" open><summary>Kas naujo</summary><ul class="road-list">${NEWS.map(([d, t]) => `<li><small>${d}</small> ${esc(t)}</li>`).join('')}</ul></details>
     <details class="about-sec"><summary>Šaltiniai ir licencijos</summary><ul class="road-list">${SRC.map(([w, s, l]) => `<li><b>${esc(w)}</b> – ${esc(s)}${l ? ` <small>(${esc(l)})</small>` : ""}</li>`).join('')}</ul>
       <p class="hint">Programos kodas ir paruošti duomenys – <a href="${REPO}" target="_blank" rel="noopener">GitHub</a>.</p></details>

@@ -692,3 +692,7 @@ details.serv li{margin:3px 0}
 .dr-units select{flex:1;min-width:0;background:var(--soft);color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:4px 6px;font-size:12px}
 .dr-label{text-shadow:none;background:rgba(20,20,20,.72);color:#fff;padding:2px 6px;border-radius:4px;font-weight:500}
 .maplibregl-canvas-container.orbiting,.maplibregl-canvas-container.orbiting canvas{cursor:grabbing!important}
+.report-box{margin:10px 0;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--soft)}
+.report-box label{display:block;font-size:13px;margin-bottom:6px}
+.report-box textarea{width:100%;box-sizing:border-box;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit;resize:vertical}
+.report-box .btnrow{margin-top:8px}

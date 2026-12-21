@@ -11,7 +11,7 @@ window.CONFIG = {
              attribution: '© Esri, HERE, Garmin, OpenStreetMap' },
     dark:  { tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}'], maxzoom: 16,
              attribution: '© Esri, HERE, Garmin, OpenStreetMap' },
-    sat:   { tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], maxzoom: 19,
+    sat:   { tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?blankTile=false'] /* be „Map data not yet available“: trūkstamos plytelės – 404, tada rodoma padidinta stambesnė */, maxzoom: 19,
              attribution: 'Vaizdai © Esri, Maxar, Earthstar Geographics' },
     osm:   { tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], maxzoom: 19,
              attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }
