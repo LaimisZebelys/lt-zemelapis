@@ -187,7 +187,7 @@ window.History = (map) => {
     const e = EP[idx];
     $('#histYear').textContent = label(); $('#histTitle').textContent = e.t; $('#histDesc').textContent = e.d;
     markers.forEach(m => m.remove()); markers = [];
-    if (!on) return;
+    if (!on || !data) return;
     // Lenkija rodoma tik tada, kai ją su Lietuva sieja unija ir bendras valdovas:
     // 1385–1430 (Jogaila; Vytautas – jo vietininkas), 1447–1492 (Kazimieras), nuo 1501 m. (Aleksandras, Žygimantai, ATR)
     const union = y => (y >= 1385 && y < 1430) || (y >= 1447 && y < 1492) || y >= 1501;
