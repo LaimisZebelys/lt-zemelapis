@@ -177,3 +177,73 @@ if 'D' in sys.argv:
     render('C', '/home/claude/og/og-D3.png', [(k, ALL[k]) for k in ['Žemės danga', 'Seimo rinkimai 2024', 'Gyventojų tankis', 'Kadastro vietovės']], gap=14, spread=10, big=True); print('ok D')
 if 'E' in sys.argv:
     render('C', '/home/claude/og/og-E3.png', [(k, ALL[k]) for k in ['Žemės danga', 'Gyventojų tankis', 'Kadastro vietovės']], gap=16, spread=14, big=True); print('ok E')
+
+# ---------- 2 versija: seniūnijų tankis, kiti teksto variantai ----------
+def L_sen(ctx, tf):
+    import pyproj
+    from shapely.ops import transform as _t
+    T = pyproj.Transformer.from_crs(4326, 3346, always_xy=True).transform
+    S = json.load(open(R + 'data/seniunijos.json'))['features']; P = json.load(open(R + 'data/tem/gyventojai-seniunijos.json'))
+    G = json.load(open(R + 'data/tem/seniunijos-tarpai.json'))['features']
+    items = [(shape(f['geometry']).buffer(0), P[i]) for i, f in enumerate(S)] + [(shape(f['geometry']).buffer(0), f['properties'].get('pop2021') or 0) for f in G]
+    stops = [(0, '#3a2412'), (0.25, '#7a3f14'), (0.5, '#b8621f'), (0.7, '#e3923a'), (0.88, '#f6c768'), (1, '#fff2cc')]
+    def cm(t):
+        for (a, ca), (b, cb) in zip(stops, stops[1:]):
+            if t <= b:
+                u = (t - a) / (b - a); x, y = hexc(ca), hexc(cb); return tuple(x[k] + (y[k] - x[k]) * u for k in range(3))
+        return hexc(stops[-1][1])[:3]
+    for g, pop in items:
+        km2 = _t(T, g).area / 1e6
+        d = (pop or 0) / km2 if km2 else 0
+        t = max(0, min(1, (math.log10(max(d, 1)) - 0.5) / (3.3 - 0.5)))
+        ctx.new_path(); path(ctx, g, tf); ctx.set_source_rgb(*cm(t)); ctx.fill_preserve()
+        ctx.set_source_rgba(0.08, 0.05, 0.02, 0.9); ctx.set_line_width(0.6); ctx.stroke()
+def strips(ctx, tf, layers, gap=14, spread=10):
+    x0, _ = tf(20.93, 56.46); x1, _ = tf(26.86, 56.46)
+    dxy = math.tan(math.radians(18)); n = len(layers); edges = [x0 + (x1 - x0) * i / n for i in range(n + 1)]; yc = H / 2
+    for i, fn in enumerate(layers):
+        a, b = edges[i] + (gap / 2 if i else -50), edges[i + 1] - (gap / 2 if i < n - 1 else -50)
+        quad = [(a + (0 - yc) * -dxy, 0), (b + (0 - yc) * -dxy, 0), (b + (H - yc) * -dxy, H), (a + (H - yc) * -dxy, H)]
+        ctx.save(); ctx.translate((i - (n - 1) / 2) * spread, 0)
+        ctx.new_path(); ctx.move_to(*quad[0]); [ctx.line_to(*q) for q in quad[1:]]; ctx.close_path(); ctx.clip()
+        ctx.new_path(); path(ctx, lt, tf); ctx.clip(); fn(ctx, tf); ctx.reset_clip()
+        ctx.new_path(); ctx.move_to(*quad[0]); [ctx.line_to(*q) for q in quad[1:]]; ctx.close_path(); ctx.clip()
+        ctx.new_path(); path(ctx, lt, tf); ctx.set_source_rgba(1, 1, 1, 0.85); ctx.set_line_width(1.4); ctx.stroke(); ctx.restore()
+def bg(ctx):
+    g = cairo.LinearGradient(0, 0, W, H); g.add_color_stop_rgb(0, 0.055, 0.063, 0.075); g.add_color_stop_rgb(1, 0.09, 0.10, 0.12); ctx.set_source(g); ctx.paint()
+def txt(ctx, x, y, t, size, weight='normal', rgba=(1, 1, 1, 1), font='Inter'):
+    ctx.select_font_face(font, cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD if weight == 'bold' else cairo.FONT_WEIGHT_NORMAL)
+    ctx.set_font_size(size); ctx.set_source_rgba(*rgba); ctx.move_to(x, y); ctx.show_text(t)
+LAY4 = [L_corine, L_rinkimai, L_sen, L_kadastras]
+def render_t(mode, out):
+    surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H); ctx = cairo.Context(surf); bg(ctx)
+    if mode == 'T1':   # minimalus: tik pavadinimas ir adresas apačioje kairėje
+        strips(ctx, make_tf(400, 30, 770, 570), LAY4)
+        txt(ctx, 56, 506, 'Lietuvos žemėlapis', 22, rgba=(1, 1, 1, 0.62))
+        txt(ctx, 54, 552, 'lt-zemelapis.lt', 40, 'bold')
+    elif mode == 'T2':  # faktinis: kas yra ir iš kur duomenys
+        strips(ctx, make_tf(560, 40, 620, 550), LAY4)
+        txt(ctx, 56, 250, 'Lietuvos žemėlapis', 46, 'bold')
+        txt(ctx, 58, 296, 'Sklypai, ribos, rinkimai, gyventojai, istorija', 19, rgba=(1, 1, 1, 0.78))
+        txt(ctx, 58, 326, 'Registrų centro, VRK ir Statistikos duomenys', 16, rgba=(1, 1, 1, 0.5))
+        txt(ctx, 58, 548, 'lt-zemelapis.lt', 20, 'bold', rgba=(1, 1, 1, 0.9))
+    elif mode == 'T3':  # be teksto bloko: žemėlapis per vidurį, adresas kampe
+        strips(ctx, make_tf(80, 25, 1040, 580), LAY4)
+        txt(ctx, 1000, 600, 'lt-zemelapis.lt', 18, 'bold', rgba=(1, 1, 1, 0.75))
+    surf.write_to_png(out)
+if 'T' in sys.argv:
+    for m in ['T1', 'T2', 'T3']: render_t(m, f'/home/claude/og/og-{m}.png'); print('ok', m)
+
+FONTS = {'F1': ('Lora', 'bold', 'Lora', 'Lora'), 'F2': ('Fira Sans SemiBold', 'normal', 'Fira Sans Light', 'Fira Sans Medium'),
+         'F3': ('Montserrat', 'bold', 'Montserrat', 'Montserrat'), 'F4': ('Bitter', 'bold', 'Bitter', 'Bitter')}
+def render_f(key, out):
+    tf_, tw, bf, uf = FONTS[key]
+    surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H); ctx = cairo.Context(surf); bg(ctx)
+    strips(ctx, make_tf(560, 40, 620, 550), LAY4)
+    txt(ctx, 56, 250, 'Lietuvos žemėlapis', 46, tw, font=tf_)
+    txt(ctx, 58, 296, 'Sklypai, ribos, rinkimai, gyventojai, istorija', 19, rgba=(1, 1, 1, 0.8), font=bf)
+    txt(ctx, 58, 326, 'Visi Lietuvos duomenys – viename žemėlapyje', 16, rgba=(1, 1, 1, 0.52), font=bf)
+    txt(ctx, 58, 548, 'lt-zemelapis.lt', 20, 'bold', rgba=(1, 1, 1, 0.9), font=uf)
+    surf.write_to_png(out)
+if 'F' in sys.argv:
+    for k in FONTS: render_f(k, f'/home/claude/og/og-T2-{k}.png'); print('ok', k)
