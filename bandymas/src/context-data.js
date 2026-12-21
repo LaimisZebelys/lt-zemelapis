@@ -62,15 +62,20 @@
     motorway_link: 6, trunk_link: 6, primary_link: 6, secondary_link: 6, tertiary_link: 5, track: 3, pedestrian: 4, footway: 2, path: 1.5, cycleway: 2.5, steps: 2, bridleway: 2 };
   const ROAD_LT = { motorway: 'Magistralė', trunk: 'Magistralinis kelias', primary: 'Krašto kelias', secondary: 'Rajoninis kelias', tertiary: 'Vietinis kelias', residential: 'Gatvė',
     living_street: 'Gyvenamoji gatvė', service: 'Privažiavimas', track: 'Lauko kelias', footway: 'Pėsčiųjų takas', path: 'Takas', cycleway: 'Dviračių takas', pedestrian: 'Pėsčiųjų zona', steps: 'Laiptai', unclassified: 'Vietinis kelias' };
-  async function overpass(bbox) {
+  // Overpass: du serveriai lygiagrečiai, imamas greitesnis; tam pačiam plotui – vieną kartą (ZIP kuria IFC, DXF ir OBJ iš eilės)
+  const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
+  const opCache = new Map();
+  function overpass(bbox) {
+    const key = bbox.map(v => v.toFixed(5)).join(',');
+    if (opCache.has(key)) return opCache.get(key);
     const [w, s, e, n] = bbox, b = `${s},${w},${n},${e}`;
-    const q = `[out:json][timeout:25];(way["highway"](${b});way["railway"~"^(rail|tram|light_rail)$"](${b});way["waterway"~"^(river|stream|canal|ditch|drain)$"](${b});way["natural"="water"](${b});way["landuse"="reservoir"](${b});way["waterway"="riverbank"](${b}););out geom;`;
-    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 30000);
-    try {
-      const r = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ctl.signal });
-      if (!r.ok) throw new Error('Overpass ' + r.status);
-      return (await r.json()).elements || [];
-    } finally { clearTimeout(t); }
+    const q = `[out:json][timeout:50];(way["highway"](${b});way["railway"~"^(rail|tram|light_rail)$"](${b});way["waterway"~"^(river|stream|canal|ditch|drain)$"](${b});way["natural"="water"](${b});way["landuse"="reservoir"](${b});way["waterway"="riverbank"](${b}););out geom;`;
+    const ctls = OVERPASS.map(() => new AbortController()), t = setTimeout(() => ctls.forEach(c => c.abort()), 60000);
+    const pr = Promise.any(OVERPASS.map((u, i) => fetch(u, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ctls[i].signal })
+      .then(async r => { if (!r.ok) throw new Error('Overpass ' + r.status); const j = await r.json(); ctls.forEach((c, k) => k !== i && c.abort()); return j.elements || []; })))
+      .finally(() => clearTimeout(t));
+    pr.catch(() => opCache.delete(key));
+    opCache.set(key, pr); return pr;
   }
 
   // ---------- geometrija ----------
@@ -121,7 +126,7 @@
     const bbox = turf.bbox(rect), km2 = turf.area(rect) / 1e6, res = { surfaces: [], lines: [], notes: [] };
     // keliai ir vanduo
     if (km2 <= 25) {
-      onProgress('Renkami keliai ir vandenys (OpenStreetMap)…');
+      onProgress('Renkami keliai ir vandenys iš OpenStreetMap (gali užtrukti iki minutės)…');
       let els = null;
       try { els = await overpass(bbox); } catch (e) { res.notes.push('OpenStreetMap nepasiekiamas – naudojamos RC gatvės'); }
       if (els) {
