@@ -14,12 +14,25 @@ function download(name, content, type) {
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
+// matavimo vienetai: pasirenkami braižymo skydelyje, saugomi naršyklėje (auto – pagal dydį)
+const UNITS = (() => { try { return { area: 'auto', len: 'auto', ...JSON.parse(localStorage.getItem('ltz-units')) }; } catch { return { area: 'auto', len: 'auto' }; } })();
+const dec = v => Math.abs(v) < 1 ? 4 : Math.abs(v) < 100 ? 2 : 1;
 function fmtArea(m2) {
+  const u = UNITS.area;
+  if (u === 'm2') return fmt(m2, 0) + ' m²';
+  if (u === 'a') return fmt(m2 / 100, dec(m2 / 100)) + ' a';
+  if (u === 'ha') return fmt(m2 / 1e4, dec(m2 / 1e4)) + ' ha';
+  if (u === 'km2') return fmt(m2 / 1e6, dec(m2 / 1e6)) + ' km²';
   if (m2 >= 1e6) return fmt(m2 / 1e6, 2) + ' km²';
   if (m2 >= 1e4) return fmt(m2 / 1e4, 2) + ' ha';
   return fmt(m2, 0) + ' m²';
 }
-const fmtLen = m => m >= 1000 ? fmt(m / 1000, 2) + ' km' : fmt(m, 1) + ' m';
+function fmtLen(m) {
+  const u = UNITS.len;
+  if (u === 'm') return fmt(m, 1) + ' m';
+  if (u === 'km') return fmt(m / 1000, 3) + ' km';
+  return m >= 1000 ? fmt(m / 1000, 2) + ' km' : fmt(m, 1) + ' m';
+}
 
 const LEVELS = {
   seniunijos:   { file: 'data/seniunijos.json',   label: 'Seniūnija',   line: '#6b6f80', width: 0.7 },
@@ -43,6 +56,41 @@ const map = new maplibregl.Map({
 window.ltMap = map; // derinimui naršyklės konsolėje
 map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
 map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
+
+// Kaip Google Earth: du kartus spustelėk ir antrą kartą laikyk pelę nuspaudęs – tempiant sukama (į šonus)
+// ir verčiama (aukštyn/žemyn) aplink tą tašką. Paprastas dvigubas spragtelėjimas – priartina, kaip anksčiau.
+(function orbit() {
+  map.doubleClickZoom.disable();
+  const cv = map.getCanvasContainer();
+  let last = null, st = null;
+  const busy = () => (typeof tool !== 'undefined' && tool !== 'static') || (typeof editing !== 'undefined' && editing) || drawings?.isGeom?.();
+  cv.addEventListener('mousedown', e => {
+    if (e.button !== 0 || busy()) { last = null; return; }
+    const now = performance.now(), r = cv.getBoundingClientRect(), pt = [e.clientX - r.left, e.clientY - r.top];
+    if (last && now - last.t < 350 && Math.hypot(pt[0] - last.pt[0], pt[1] - last.pt[1]) < 8) {
+      st = { pt, ll: map.unproject(pt), b: map.getBearing(), p: map.getPitch(), x: e.clientX, y: e.clientY, moved: false };
+      map.dragPan.disable(); e.preventDefault(); e.stopPropagation(); last = null; return;
+    }
+    last = { t: now, pt };
+  }, true);
+  window.addEventListener('mousemove', e => {
+    if (!st) return;
+    const dx = e.clientX - st.x, dy = e.clientY - st.y;
+    if (!st.moved && Math.hypot(dx, dy) < 4) return;
+    if (!st.moved) { st.moved = true; cv.classList.add('orbiting'); }
+    map.jumpTo({ bearing: st.b - dx * 0.35, pitch: Math.max(0, Math.min(map.getMaxPitch(), st.p - dy * 0.3)) });
+    for (let i = 0; i < 3; i++) {  // tas pats žemės taškas lieka po pele
+      const q = map.project(st.ll); if (!isFinite(q.x) || Math.hypot(q.x - st.pt[0], q.y - st.pt[1]) < 0.5) break;
+      const c = map.project(map.getCenter());
+      map.setCenter(map.unproject([c.x + q.x - st.pt[0], c.y + q.y - st.pt[1]]));
+    }
+  });
+  window.addEventListener('mouseup', () => {
+    if (!st) return;
+    const s0 = st; st = null; map.dragPan.enable(); cv.classList.remove('orbiting');
+    if (!s0.moved) map.easeTo({ zoom: map.getZoom() + 1, around: s0.ll, duration: 300 });
+  });
+})();
 
 map.on('load', () => init().catch(e => { $('#coords').textContent = 'Klaida: ' + e.message; console.error(e); }));
 // aukščių spalvos – bendros reljefo sluoksniui ir topografiniam pagrindui
@@ -741,13 +789,18 @@ function initDraw() {
     modes: [
       new T.TerraDrawPointMode(), new T.TerraDrawLineStringMode(), new T.TerraDrawPolygonMode(),
       new T.TerraDrawRectangleMode(), new T.TerraDrawCircleMode(), new T.TerraDrawFreehandMode(),
-      new T.TerraDrawSelectMode({ flags: { point: { feature: { draggable: true } }, linestring: editable, polygon: editable,
+      new T.TerraDrawSelectMode({ styles: (() => { const P = (k, d) => f => f.properties?.[k] ?? d; return {
+        selectedPolygonColor: P('fill', '#ff5a1f'), selectedPolygonFillOpacity: P('fop', 0.25), selectedPolygonOutlineColor: P('stroke', '#ff5a1f'), selectedPolygonOutlineWidth: P('width', 2.5),
+        selectedLineStringColor: P('stroke', '#ff5a1f'), selectedLineStringWidth: P('width', 2.5), selectedPointColor: P('stroke', '#ff5a1f'), selectedPointWidth: P('size', 7),
+        selectedPointOutlineColor: '#ffffff', selectedPointOutlineWidth: 2,
+        selectionPointColor: '#ffffff', selectionPointWidth: 4, selectionPointOutlineColor: '#222222', selectionPointOutlineWidth: 1.5,
+        midPointColor: '#ffffff', midPointOpacity: 0.85, midPointWidth: 3, midPointOutlineColor: '#222222', midPointOutlineWidth: 1 }; })(), flags: { point: { feature: { draggable: true } }, linestring: editable, polygon: editable,
         rectangle: { feature: { draggable: true } }, circle: { feature: { draggable: true } }, freehand: { feature: { draggable: true } } } })
     ]
   });
   draw.start();
   drawings = Drawings({
-    map, draw, esc, fmt, fmtArea, fmtLen, download, measureRows, showCard, hideCard,
+    map, draw, esc, fmt, fmtArea, fmtLen, download, measureRows, showCard, hideCard, UNITS,
     setTool, panelOpen: () => drawOpen, openPanel: () => { if (!drawOpen) openDraw(true, true); },
     clearInfo: () => { $('#drawInfo').innerHTML = ''; },
     exportTerrain: (kind, f, prog) => exportCurrent(kind, f, prog)
@@ -757,6 +810,7 @@ function initDraw() {
   draw.on('finish', id => { if (!editing && !drawings.isGeom() && DRAW_MODES.includes(tool)) drawings.onFinish(id); });
 }
 function openDraw(on, keepTool) {
+  if (drawings?.isLive()) drawings.endGeom(true);
   if (editing || drawings?.isGeom()) return;
   drawOpen = on;
   if (on) $('#catPanel').hidden = true;
@@ -766,6 +820,7 @@ function openDraw(on, keepTool) {
   else { setTool('static'); drawings?.deselect(); }
 }
 function setTool(t) {
+  if (drawings?.isLive() && t !== 'select') drawings.endGeom(true, { keepEditor: t === 'static' });
   if ((editing || drawings?.isGeom()) && t !== 'select' && t !== 'static') return;
   tool = t; draw.setMode(t);
   $$('#toolbar button').forEach(b => b.classList.toggle('on', b.dataset.tool === t));
@@ -978,7 +1033,8 @@ function bindUI() {
   map.on('click', e => {
     // istoriniame režime: paspaudus ženkliuką ar užrašą – tik jo aprašymas, be kitų kortelių
     if (e.originalEvent?.target?.closest?.('.maplibregl-marker, .maplibregl-popup')) return;
-    if (tool !== 'static' || editing) return;
+    if (drawings.isLive()) { if (!drawings.liveClick(e)) return; }
+    else if (tool !== 'static' || editing) return;
     if (drawings.justFinished()) return;
     if (drawings.click(e)) return;
     if (drawOpen) drawings.deselect();

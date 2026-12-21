@@ -5,6 +5,8 @@
   const CONTACT_EMAIL = ['lt.zemelapis', 'gmail.com'].join('@');
   const DONATE_URL = '';      // aukų nuoroda (Contribee, Buy Me a Coffee ir pan.) – kai bus sukurta paskyra
   const NEWS = [
+    ['2026-12-21', '3D sukimas kaip Google Earth: du kartus spustelėk, antrą kartą laikyk nuspaudęs ir tempk – vaizdas sukasi ir verčiasi aplink tą tašką'],
+    ['2026-12-21', 'Braižymas: pasirinkto brėžinio forma redaguojama iškart (tempiami taškai), ploto ir ilgio vienetus galima pasirinkti (m², arai, ha, km²; m, km); švarios linijos be švytėjimo (paryškinimą galima įsijungti)'],
     ['2026-12-20', 'Adresų paieška (1,13 mln. Registrų centro adresų, klavišas /); skyriuje „Ribos“ – gyvenamosios vietovės, gatvės ir 1 423 kadastro vietovės; meniu juosta nebesispaudžia – slenkama į šonus'],
     ['2026-12-20', 'Istorinės LDK, Lenkijos ir gubernijų sienos perbraižytos pagal Lenkijos mokslų akademijos „Atlas Fontium“ istorinius GIS duomenis, o ne pagal dabartines ribas; pridėtos vasalinės Kuršo, Livonijos ir Prūsijos kunigaikštystės; 1918–1920 m. šiaurinė siena – iki arbitražo su Latvija'],
     ['2026-12-20', 'Nauji sluoksniai: saugomos teritorijos, Natura 2000, gamtos paveldas, UNESCO, potvynių grėsmė, maudyklos; skyrius „Gyvenimas“ (mokyklos, gydymo įstaigos, priedangos, sirenos, 2023 m. eismo įvykiai); 21 tūkst. kultūros paveldo objektų; gyventojai 1 km² gardelėje; horizontalės; skyrius „Paslaugos“'],

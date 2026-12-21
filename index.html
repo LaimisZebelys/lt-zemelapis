@@ -22,7 +22,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Spectral:wght@600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="src/style.css?v=202612211325">
+<link rel="stylesheet" href="src/style.css?v=202612211430">
 </head>
 <body>
 <header id="topbar">
@@ -224,12 +224,16 @@
       <button data-tool="circle" title="Apskritimas" aria-label="Apskritimas"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 12h8"/></svg><span>Apskritimas</span></button>
       <button data-tool="freehand" title="Laisva ranka" aria-label="Laisva ranka"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16c2-6 5-9 7-7s-2 6 1 7 5-5 8-7"/></svg><span>Laisva ranka</span></button>
     </div>
+    <div class="dr-units"><span>Vienetai</span>
+      <select id="drUnitA" aria-label="Ploto vienetai"><option value="auto">plotas – auto</option><option value="m2">m²</option><option value="a">arai (a)</option><option value="ha">hektarai (ha)</option><option value="km2">km²</option></select>
+      <select id="drUnitL" aria-label="Ilgio vienetai"><option value="auto">ilgis – auto</option><option value="m">metrai (m)</option><option value="km">kilometrai (km)</option></select></div>
     <p id="drawHint" class="hint"></p>
     <div id="drawInfo"></div>
     <div id="drEditor" hidden></div>
     <div class="dr-listhead">
       <b>Mano brėžiniai <span id="drawCount"></span></b>
       <label class="row"><input type="checkbox" id="drLabels" checked> Pavadinimai</label>
+      <label class="row" title="Baltas apvadas aplink pasirinktą brėžinį"><input type="checkbox" id="drHalo"> Paryškinti</label>
       <button id="drAllVis" class="linkbtn" hidden>Slėpti visus</button>
     </div>
     <ul id="drawList" class="drawlist"></ul>
@@ -300,38 +304,38 @@
 <script src="vendor/turf.min.js"></script>
 <script src="vendor/terra-draw.umd.js"></script>
 <script src="vendor/terra-draw-maplibre-gl-adapter.umd.js"></script>
-<script>window.APP_V = "202612211325";</script>
-<script src="src/config.js?v=202612211325"></script>
+<script>window.APP_V = "202612211430";</script>
+<script src="src/config.js?v=202612211430"></script>
 <script src="data/apskritys.js"></script>
 <script src="data/savivaldybes.js"></script>
 <script src="data/seniunijos.js"></script>
 <script src="data/valstybe.js"></script>
 <script src="data/valdzia.js"></script>
-<script src="src/lks94.js?v=202612211325"></script>
-<script src="src/terrain-export.js?v=202612211325"></script>
-<script src="src/model-export.js?v=202612211325"></script>
-<script src="src/buildings.js?v=202612211325"></script>
-<script src="src/color-scale.js?v=202612211325"></script>
-<script src="src/stat-presets.js?v=202612211325"></script>
-<script src="src/stat-catalog.js?v=202612211325"></script>
-<script src="src/elections.js?v=202612211325"></script>
-<script src="src/networks.js?v=202612211325"></script>
-<script src="src/osm-networks.js?v=202612211325"></script>
-<script src="src/legend-dock.js?v=202612211325"></script>
-<script src="src/geo-lt.js?v=202612211325"></script>
-<script src="src/overlay-warp.js?v=202612211325"></script>
-<script src="src/geo-layers.js?v=202612211325"></script>
-<script src="src/plans.js?v=202612211325"></script>
-<script src="src/kml.js?v=202612211325"></script>
-<script src="src/drawings.js?v=202612211325"></script>
-<script src="src/government.js?v=202612211325"></script>
-<script src="src/about.js?v=202612211325"></script>
-<script src="src/roadmap.js?v=202612211325"></script>
+<script src="src/lks94.js?v=202612211430"></script>
+<script src="src/terrain-export.js?v=202612211430"></script>
+<script src="src/model-export.js?v=202612211430"></script>
+<script src="src/buildings.js?v=202612211430"></script>
+<script src="src/color-scale.js?v=202612211430"></script>
+<script src="src/stat-presets.js?v=202612211430"></script>
+<script src="src/stat-catalog.js?v=202612211430"></script>
+<script src="src/elections.js?v=202612211430"></script>
+<script src="src/networks.js?v=202612211430"></script>
+<script src="src/osm-networks.js?v=202612211430"></script>
+<script src="src/legend-dock.js?v=202612211430"></script>
+<script src="src/geo-lt.js?v=202612211430"></script>
+<script src="src/overlay-warp.js?v=202612211430"></script>
+<script src="src/geo-layers.js?v=202612211430"></script>
+<script src="src/plans.js?v=202612211430"></script>
+<script src="src/kml.js?v=202612211430"></script>
+<script src="src/drawings.js?v=202612211430"></script>
+<script src="src/government.js?v=202612211430"></script>
+<script src="src/about.js?v=202612211430"></script>
+<script src="src/roadmap.js?v=202612211430"></script>
 <script src="vendor/maplibre-contour.min.js"></script>
-<script src="src/address-search.js?v=202612211325"></script>
-<script src="src/themes.js?v=202612211325"></script>
-<script src="src/history.js?v=202612211325"></script>
-<script src="src/welcome.js?v=202612211325" defer></script>
-<script src="src/app.js?v=202612211325"></script>
+<script src="src/address-search.js?v=202612211430"></script>
+<script src="src/themes.js?v=202612211430"></script>
+<script src="src/history.js?v=202612211430"></script>
+<script src="src/welcome.js?v=202612211430" defer></script>
+<script src="src/app.js?v=202612211430"></script>
 </body>
 </html>
