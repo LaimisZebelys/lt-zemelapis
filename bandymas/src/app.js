@@ -403,7 +403,9 @@ function parcelColor(base = $('#baseSeg button.on')?.dataset.base) { return base
 function updateMenuDots() {
   document.querySelectorAll('.menu-item').forEach(mi => {
     const drop = mi.querySelector('.drop'), btn = mi.querySelector('.menu-btn'); if (!drop || !btn) return;
-    let on = [...drop.querySelectorAll('input[type=checkbox]:checked')].some(i => i.id !== 'lyr-valstybe' && !i.closest('.no-dot'));
+    // jungikliai, rūšių mygtukai (darželiai, mokyklos…) ir apklausų mygtukas; antriniai nustatymai (.no-dot) neskaičiuojami
+    let on = [...drop.querySelectorAll('input[type=checkbox]:checked')].some(i => i.id !== 'lyr-valstybe' && !i.closest('.no-dot'))
+      || !!drop.querySelector('.tem-chip.on, #pollBtn.on');
     if (mi.id === 'statMenu' && statInd) on = true;
     btn.classList.toggle('has-on', on);
     btn.title = on ? 'Šiame meniu yra įjungtų sluoksnių' : '';
@@ -432,7 +434,7 @@ function syncAdminVisibility() {
 }
 // ---------- sluoksnių tvarka: plotai apačioje, linijos virš jų, taškai ir užrašai viršuje ----------
 // Naudotojas legendoje gali kelti (▲) ar nuleisti (▼) sluoksnių grupę – tai turi viršų prieš automatinę tvarką.
-const STACK_SKIP = /^(bg|base-|topo-|relief$|hillshade$)/, STACK_TOP = /^(sel-line|dr-|td-)/;
+const STACK_SKIP = /^(bg|base-|topo-|relief$|hillshade$)/, STACK_TOP = /^(sel-line|mrg-|dr-|td-)/;
 const TIER = { fill: 0, raster: 0, heatmap: 0, 'fill-extrusion': 0, 'color-relief': 0, hillshade: 0, line: 1, circle: 2, symbol: 2 };
 let stacking = false, stackT = 0;
 function restack() {
@@ -613,6 +615,7 @@ function pointRows(lngLat) {
 }
 
 let cardFeature = null;
+let mergeApi = null; // teritorijų sudėjimas (žr. žemiau)
 // Herbas: Wikidata savybė P94 (herbo paveikslas) → Wikimedia Commons. Jei savivaldybės įraše herbo nėra,
 // imamas jos centro (P36) herbas. Įkeliama naršyklėje, rezultatas įsimenamas.
 const coaCache = new Map();
@@ -693,6 +696,7 @@ function adminCard(lvl, f, lngLat) {
     <div class="btnrow">
       ${bpMuni ? `<button data-act="bp" class="primary">Rodyti bendrąjį planą</button>` : ''}
       <button data-act="edit">Koreguoti ribą</button>
+      <button data-act="merge" title="Pridėti prie sudedamo ploto ir spausti kitas teritorijas">Sudėti su kitomis</button>
       <button data-act="ifc" title="Revit, ArchiCAD – reljefas ir pastatai su LKS94">3D modelis IFC</button>
       <button data-act="dxf" title="AutoCAD, Civil 3D – LKS94 koordinatės">3D modelis DXF</button>
       <button data-act="obj" title="Blender, žaidimų varikliai">3D reljefas (.obj)</button>
@@ -746,6 +750,7 @@ function parcelCard(f, lngLat) {
       <button data-act="ifc" title="Revit, ArchiCAD – sklypo reljefas ir pastatai su LKS94">3D modelis IFC</button>
       <button data-act="dxf" title="AutoCAD, Civil 3D – LKS94 koordinatės">3D modelis DXF</button>
       <button data-act="obj" title="Blender, žaidimų varikliai">3D reljefas (.obj)</button>
+      <button data-act="merge" title="Pridėti prie sudedamo ploto ir spausti kitus sklypus">Sudėti su kitais sklypais</button>
     </div>${pkgs ? pkgs.buttons('parcel', 'data-act-pkg') : ''}<p class="prog" id="prog"></p>
     <p class="src">Šaltinis: Registrų centras, atviri duomenys (CC BY 4.0).</p>`);
   return parcelFeature(f);
@@ -769,11 +774,12 @@ const HINTS = {
   circle: 'Spausk centrą, tada spindulio galą.',
   freehand: 'Spausk, vesk pelę ir spausk dar kartą, kad užbaigtum.',
   select: 'Tempk taškus arba visą figūrą; tarpiniai taškai prideda naujų. Delete – ištrinti tašką.',
+  merge: 'Spausk sklypą (priartinus), seniūniją, savivaldybę, gyvenamąją vietovę ar savo brėžinį – jis pridedamas prie ploto. Spausk dar kartą – atimamas.',
   static: 'Spausk brėžinį žemėlapyje ar sąraše – pakeisi pavadinimą, spalvas, aprašymą. Naujam brėžiniui pasirink įrankį.'
 };
 function measureRows(f, withPop) {
   const g = f.geometry;
-  if (g.type === 'Polygon') {
+  if (g.type === 'Polygon' || g.type === 'MultiPolygon') {
     let html = row('Plotas', fmtArea(turf.area(f))) + row('Perimetras', fmtLen(turf.length(turf.polygonToLine(f)) * 1000));
     if (withPop) {
       const est = populationIn(f);
@@ -867,12 +873,14 @@ function openDraw(on, keepTool) {
   $('#drawPanel').hidden = !on;
   $('#drawBtn').setAttribute('aria-pressed', String(on));
   if (on) { hideCard(); if (!keepTool) $('#drawInfo').innerHTML = ''; setTool('static'); }
-  else { setTool('static'); drawings?.deselect(); }
+  else { setTool('static'); drawings?.deselect(); mergeApi?.clear(); }
 }
 function setTool(t) {
   if (drawings?.isLive() && t !== 'select') drawings.endGeom(true, { keepEditor: t === 'static' });
   if ((editing || drawings?.isGeom()) && t !== 'select' && t !== 'static') return;
-  tool = t; draw.setMode(t);
+  tool = t; draw.setMode(t === 'merge' ? 'static' : t);
+  map.getCanvas().classList.toggle('merging', t === 'merge');
+  if (t === 'merge') mergeApi?.enter(); else mergeApi?.leave();
   $$('#toolbar button').forEach(b => b.classList.toggle('on', b.dataset.tool === t));
   $('#drawHint').textContent = HINTS[t] || '';
   $('#hoverTip').hidden = true;
@@ -1015,6 +1023,7 @@ function bindUI() {
       return;
     }
     const a = e.target.closest('[data-act]')?.dataset.act; if (!a) return;
+    if (a === 'merge' && cardFeature) { mergeApi.fromCard(cardFeature); return; }
     if (a === 'edit') startEdit();
     if (a === 'bp') {
       const { lvl, f } = cardFeature, m = lvl === 'savivaldybes' ? f : parentOf(f, 'savivaldybes'); if (!m) return;
@@ -1098,9 +1107,91 @@ function bindUI() {
   });
   let skipClick = false;
   map.getCanvasContainer().addEventListener('mousedown', () => { skipClick = false; if (pendingClick) { clearTimeout(pendingClick); pendingClick = null; skipClick = true; } }, true);
+  // ---------- teritorijų sudėjimas: sklypai, administraciniai vienetai, gyvenamosios vietovės ir brėžiniai sujungiami į vieną plotą ----------
+  mergeApi = (() => {
+    const parts = new Map(); let base = null, result = null;
+    const vis = id => map.getLayer(id) && map.getLayoutProperty(id, 'visibility') !== 'none';
+    const unionOf = fs => {
+      let u = null;
+      try { u = fs.length === 1 ? turf.feature(fs[0]) : turf.union(turf.featureCollection(fs.map(g => turf.feature(g)))); } catch (err) { console.warn('sudėjimas', err); }
+      if (!u) return null;
+      // mažytės skylės ir trupiniai tarp gretimų sklypų – lauk
+      const polys = (u.geometry.type === 'Polygon' ? [u.geometry.coordinates] : u.geometry.coordinates)
+        .map(rings => [rings[0], ...rings.slice(1).filter(r => turf.area(turf.polygon([r])) > 2)])
+        .filter(rings => turf.area(turf.polygon([rings[0]])) > 2);
+      if (!polys.length) return null;
+      return polys.length === 1 ? { type: 'Polygon', coordinates: polys[0] } : { type: 'MultiPolygon', coordinates: polys };
+    };
+    const sameParts = (layers, key, val) => map.queryRenderedFeatures({ layers }).filter(x => x.properties[key] === val).map(x => x.geometry);
+    function target(e) {
+      const d = drawings.polyAt?.(e.point); if (d) return { key: 'd:' + d.id, name: d.name, geometry: d.geometry, drawing: d.id };
+      const pl = parcelFillIds().filter(vis);
+      const p = pl.length && map.queryRenderedFeatures(e.point, { layers: pl })[0];
+      if (p) { const f = parcelFeature(p); return { key: 'p:' + (p.properties.unique_number ?? p.properties.cadastral_number), name: 'Sklypas ' + (p.properties.cadastral_number || ''), geometry: f.geometry }; }
+      const g = vis('gyv-fill') && map.queryRenderedFeatures(e.point, { layers: ['gyv-fill'] })[0];
+      if (g) { const u = unionOf(sameParts(['gyv-fill'], 'code', g.properties.code)); if (u) return { key: 'g:' + g.properties.code, name: g.properties.name, geometry: u }; }
+      const hit = pick(e.point);
+      if (hit) { const f = data[hit.source].features[hit.id]; return { key: hit.source + ':' + f.properties.name, name: f.properties.name, geometry: f.geometry }; }
+      return null;
+    }
+    function draw0() {
+      const fs = [...parts.values()].map(x => ({ type: 'Feature', geometry: x.geometry, properties: { part: 1 } }));
+      result = parts.size ? unionOf([...parts.values()].map(x => x.geometry)) : null;
+      if (result) fs.push({ type: 'Feature', geometry: result, properties: {} });
+      const fc = { type: 'FeatureCollection', features: fs };
+      if (!map.getSource('mrg')) {
+        map.addSource('mrg', { type: 'geojson', data: fc });
+        map.addLayer({ id: 'mrg-fill', type: 'fill', source: 'mrg', filter: ['!', ['has', 'part']], paint: { 'fill-color': '#ff7a00', 'fill-opacity': 0.22 } });
+        map.addLayer({ id: 'mrg-parts', type: 'line', source: 'mrg', filter: ['has', 'part'], paint: { 'line-color': '#ff7a00', 'line-width': 1, 'line-dasharray': [2, 2], 'line-opacity': 0.8 } });
+        map.addLayer({ id: 'mrg-line', type: 'line', source: 'mrg', filter: ['!', ['has', 'part']], paint: { 'line-color': '#ff7a00', 'line-width': 2.5 } });
+      } else map.getSource('mrg').setData(fc);
+      info();
+    }
+    function info() {
+      if (tool !== 'merge') return;
+      const list = [...parts.entries()].map(([k, x]) => `<li><span>${esc(x.name)}</span><small>${fmtArea(turf.area(x.geometry))}</small><button class="iconbtn" data-mrg-rm="${esc(k)}" aria-label="Atimti">×</button></li>`).join('');
+      const n = result?.type === 'MultiPolygon' ? result.coordinates.length : 1;
+      $('#drawInfo').innerHTML = `<h4>Sudedamas plotas</h4>${parts.size ? `<ul class="mrg-list">${list}</ul>
+        ${row('Plotas', fmtArea(result ? turf.area(result) : 0))}${n > 1 ? `<p class="hint">Plotą sudaro ${n} atskiros dalys (teritorijos nesiliečia).</p>` : ''}
+        <div class="btnrow"><button class="primary" data-mrg="save">${base && parts.has('d:' + base) ? 'Atnaujinti brėžinį' : 'Išsaugoti kaip brėžinį'}</button><button data-mrg="clear">Išvalyti</button></div>`
+        : '<p class="hint">Dar nieko nepridėta.</p>'}`;
+    }
+    function toggle(t) {
+      if (!t) return;
+      if (parts.has(t.key)) parts.delete(t.key); else parts.set(t.key, t);
+      if (t.drawing && !base) base = t.drawing;
+      draw0();
+    }
+    function clear() { parts.clear(); base = null; result = null; if (map.getSource('mrg')) map.getSource('mrg').setData({ type: 'FeatureCollection', features: [] }); if (tool === 'merge') info(); }
+    $('#drawInfo').addEventListener('click', e => {
+      const rm = e.target.closest('[data-mrg-rm]')?.dataset.mrgRm; if (rm) { parts.delete(rm); draw0(); return; }
+      const a = e.target.closest('[data-mrg]')?.dataset.mrg; if (!a) return;
+      if (a === 'clear') { clear(); return; }
+      if (a === 'save' && result) {
+        const name = parts.size === 1 ? [...parts.values()][0].name : `Sudėtas plotas (${parts.size} ${parts.size % 10 === 1 && parts.size % 100 !== 11 ? 'teritorija' : (parts.size % 10 === 0 || (parts.size % 100 > 10 && parts.size % 100 < 20)) ? 'teritorijų' : 'teritorijos'})`;
+        const g = result, b = base && parts.has('d:' + base) ? base : null;
+        clear(); setTool('static');
+        if (b) drawings.setGeometry(b, g); else drawings.addGeometry(g, name);
+      }
+    });
+    return {
+      click(e) { const t = target(e); if (t) toggle(t); },
+      enter() { const s = drawings.selectedPoly?.(); if (s && !parts.size) toggle({ key: 'd:' + s.id, name: s.name, geometry: s.geometry, drawing: s.id }); else draw0(); },
+      leave() { },
+      clear,
+      fromCard({ lvl, f }) {
+        const key = lvl === 'parcel' ? 'p:' + (f.properties.unique_number ?? f.properties.cadastral_number) : lvl + ':' + f.properties.name;
+        const name = lvl === 'parcel' ? 'Sklypas ' + (f.properties.cadastral_number || '') : f.properties.name;
+        if (!drawOpen) openDraw(true, true);
+        if (tool !== 'merge') setTool('merge');
+        if (!parts.has(key)) toggle({ key, name, geometry: f.geometry }); else info();
+      }
+    };
+  })();
   function handleClick(e) {
     // istoriniame režime: paspaudus ženkliuką ar užrašą – tik jo aprašymas, be kitų kortelių
     if (e.originalEvent?.target?.closest?.('.maplibregl-marker, .maplibregl-popup')) return;
+    if (tool === 'merge' && !editing) { mergeApi.click(e); return; }
     if (drawings.isLive()) { if (!drawings.liveClick(e)) return; }
     else if (tool !== 'static' || editing) return;
     if (drawings.justFinished()) return;

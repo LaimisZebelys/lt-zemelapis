@@ -31,7 +31,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Spectral:wght@600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="bandymas/src/style.css?v=202612220130">
+<link rel="stylesheet" href="bandymas/src/style.css?v=202612220200">
 </head>
 <body>
 <div id="stagingBadge" style="position:fixed;left:8px;bottom:44px;z-index:60;background:#c1121f;color:#fff;font:600 12px sans-serif;padding:4px 9px;border-radius:6px">BANDYMAS – ne vieša versija</div>
@@ -141,7 +141,7 @@
       <div class="drop wide" id="histDrop">
         <h2>Istorinės Lietuvos ribos</h2>
         <label class="row"><input type="checkbox" id="lyr-hist"> Rodyti istorines sienas</label>
-        <div class="hist-opts">
+        <div class="hist-opts no-dot">
           <label><input type="checkbox" id="histPoi" checked> Sostinės, pilys, mūšiai</label>
           <label><input type="checkbox" id="histUnits" checked> Vaivadijos, gubernijos</label>
           <label><input type="checkbox" id="histNb"> Kaimyninės valstybės</label>
@@ -233,6 +233,7 @@
       <button data-tool="rectangle" title="Stačiakampis" aria-label="Stačiakampis"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="6" width="16" height="12" rx="1"/></svg><span>Stačiakampis</span></button>
       <button data-tool="circle" title="Apskritimas" aria-label="Apskritimas"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 12h8"/></svg><span>Apskritimas</span></button>
       <button data-tool="freehand" title="Laisva ranka" aria-label="Laisva ranka"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16c2-6 5-9 7-7s-2 6 1 7 5-5 8-7"/></svg><span>Laisva ranka</span></button>
+      <button data-tool="merge" title="Sudėti teritorijas – spausk sklypus, seniūnijas ar brėžinius" aria-label="Sudėti teritorijas"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h9v7H3z"/><path d="M9 11v5h8v-9h-5"/><path d="M19 17v4M17 19h4"/></svg><b>Sudėti teritorijas</b></button>
     </div>
     <div class="dr-units"><span>Vienetai</span>
       <select id="drUnitA" aria-label="Ploto vienetai"><option value="auto">plotas – auto</option><option value="m2">m²</option><option value="a">arai (a)</option><option value="ha">hektarai (ha)</option><option value="km2">km²</option></select>
@@ -314,39 +315,39 @@
 <script src="vendor/turf.min.js"></script>
 <script src="vendor/terra-draw.umd.js"></script>
 <script src="vendor/terra-draw-maplibre-gl-adapter.umd.js"></script>
-<script>window.APP_V = "202612220130";</script>
-<script src="bandymas/src/config.js?v=202612220130"></script>
+<script>window.APP_V = "202612220200";</script>
+<script src="bandymas/src/config.js?v=202612220200"></script>
 <script src="data/apskritys.js"></script>
 <script src="data/savivaldybes.js"></script>
 <script src="data/seniunijos.js"></script>
 <script src="data/valstybe.js"></script>
 <script src="data/valdzia.js"></script>
-<script src="bandymas/src/lks94.js?v=202612220130"></script>
-<script src="bandymas/src/terrain-export.js?v=202612220130"></script>
-<script src="bandymas/src/model-export.js?v=202612220130"></script>
-<script src="bandymas/src/buildings.js?v=202612220130"></script>
-<script src="bandymas/src/color-scale.js?v=202612220130"></script>
-<script src="bandymas/src/stat-presets.js?v=202612220130"></script>
-<script src="bandymas/src/stat-catalog.js?v=202612220130"></script>
-<script src="bandymas/src/elections.js?v=202612220130"></script>
-<script src="bandymas/src/networks.js?v=202612220130"></script>
-<script src="bandymas/src/osm-networks.js?v=202612220130"></script>
-<script src="bandymas/src/legend-dock.js?v=202612220130"></script>
-<script src="bandymas/src/geo-lt.js?v=202612220130"></script>
-<script src="bandymas/src/overlay-warp.js?v=202612220130"></script>
-<script src="bandymas/src/geo-layers.js?v=202612220130"></script>
-<script src="bandymas/src/plans.js?v=202612220130"></script>
-<script src="bandymas/src/kml.js?v=202612220130"></script>
-<script src="bandymas/src/drawings.js?v=202612220130"></script>
-<script src="bandymas/src/government.js?v=202612220130"></script>
-<script src="bandymas/src/about.js?v=202612220130"></script>
-<script src="bandymas/src/roadmap.js?v=202612220130"></script>
+<script src="bandymas/src/lks94.js?v=202612220200"></script>
+<script src="bandymas/src/terrain-export.js?v=202612220200"></script>
+<script src="bandymas/src/model-export.js?v=202612220200"></script>
+<script src="bandymas/src/buildings.js?v=202612220200"></script>
+<script src="bandymas/src/color-scale.js?v=202612220200"></script>
+<script src="bandymas/src/stat-presets.js?v=202612220200"></script>
+<script src="bandymas/src/stat-catalog.js?v=202612220200"></script>
+<script src="bandymas/src/elections.js?v=202612220200"></script>
+<script src="bandymas/src/networks.js?v=202612220200"></script>
+<script src="bandymas/src/osm-networks.js?v=202612220200"></script>
+<script src="bandymas/src/legend-dock.js?v=202612220200"></script>
+<script src="bandymas/src/geo-lt.js?v=202612220200"></script>
+<script src="bandymas/src/overlay-warp.js?v=202612220200"></script>
+<script src="bandymas/src/geo-layers.js?v=202612220200"></script>
+<script src="bandymas/src/plans.js?v=202612220200"></script>
+<script src="bandymas/src/kml.js?v=202612220200"></script>
+<script src="bandymas/src/drawings.js?v=202612220200"></script>
+<script src="bandymas/src/government.js?v=202612220200"></script>
+<script src="bandymas/src/about.js?v=202612220200"></script>
+<script src="bandymas/src/roadmap.js?v=202612220200"></script>
 <script src="vendor/maplibre-contour.min.js"></script>
-<script src="bandymas/src/packages.js?v=202612220130"></script>
-<script src="bandymas/src/address-search.js?v=202612220130"></script>
-<script src="bandymas/src/themes.js?v=202612220130"></script>
-<script src="bandymas/src/history.js?v=202612220130"></script>
-<script src="bandymas/src/welcome.js?v=202612220130" defer></script>
-<script src="bandymas/src/app.js?v=202612220130"></script>
+<script src="bandymas/src/packages.js?v=202612220200"></script>
+<script src="bandymas/src/address-search.js?v=202612220200"></script>
+<script src="bandymas/src/themes.js?v=202612220200"></script>
+<script src="bandymas/src/history.js?v=202612220200"></script>
+<script src="bandymas/src/welcome.js?v=202612220200" defer></script>
+<script src="bandymas/src/app.js?v=202612220200"></script>
 </body>
 </html>

@@ -5,6 +5,7 @@
   const CONTACT_EMAIL = ['lt.zemelapis', 'gmail.com'].join('@');
   const DONATE_URL = '';      // aukų nuoroda (Contribee, Buy Me a Coffee ir pan.) – kai bus sukurta paskyra
   const NEWS = [
+    ['2026-12-22', 'Braižyme – „Sudėti teritorijas“: spaudi sklypus, seniūnijas, savivaldybes, gyvenamąsias vietoves ar savo brėžinius, ir jie sujungiami į vieną plotą (spausk dar kartą – atimama). Tą patį galima pradėti iš sklypo ar savivaldybės kortelės'],
     ['2026-12-22', 'Visos legendos – viename lange, be persidengimų; ▲▼ keičia, kuris sluoksnis rodomas viršuje (pvz., CORINE virš planų). Paketuose – diagramos, gyventojų kaita, aukščių pasiskirstymas ir kiekvieno sluoksnio žemėlapio vaizdas'],
     ['2026-12-22', 'Informaciniai paketai: projektuotojo (sklypui ar nubraižytam plotui), gamtos ir žemės, teritorijos apžvalga (savivaldybei, seniūnijai, apskričiai) – spausdinama ataskaita; 3D failuose – sluoksniai, spalvos, horizontalės su aukščiais, sklypo riba ir savybės; linijos automatiškai virš plotų, tvarką galima keisti legendoje'],
     ['2026-12-21', '3D sukimas kaip Google Earth: du kartus spustelėk, antrą kartą laikyk nuspaudęs ir tempk – vaizdas sukasi ir verčiasi aplink tą tašką'],

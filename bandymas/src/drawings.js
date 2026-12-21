@@ -2,7 +2,8 @@
 // sąrašas su matomumu, pavadinimu, aprašymu, paveikslėliais ir stiliumi; saugoma naršyklėje (IndexedDB);
 // eksportas į KMZ / KML / GeoJSON ir importas iš jų. Terra Draw naudojamas tik braižant ir keičiant formą.
 (function () {
-  const KIND = { Polygon: 'Poligonas', LineString: 'Linija', Point: 'Taškas' };
+  const KIND = { Polygon: 'Poligonas', MultiPolygon: 'Sudėtinis plotas', LineString: 'Linija', Point: 'Taškas' };
+  const isPolyT = t => t === 'Polygon' || t === 'MultiPolygon';
   const MODE = { Polygon: 'polygon', LineString: 'linestring', Point: 'point' };
   const PALETTE = ['#ff5a1f', '#e63946', '#f4c430', '#2a9d8f', '#3a86ff', '#7b2cbf', '#ffffff', '#1d1d1d'];
   const PATTERNS = { solid: 'Vientisas', none: 'Be užpildo', diag: 'Įstrižas brūkšniavimas', cross: 'Langeliai', dots: 'Taškeliai', horiz: 'Horizontalios linijos', vert: 'Vertikalios linijos' };
@@ -55,7 +56,7 @@
     function addLayers() {
       map.addSource('my-draw', { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, promoteId: '_id' });
       const before = tdFirst();
-      const isPoly = ['==', ['geometry-type'], 'Polygon'];
+      const isPoly = ['in', ['geometry-type'], ['literal', ['Polygon', 'MultiPolygon']]];
       const L = (o) => map.addLayer({ source: 'my-draw', ...o }, before);
       L({ id: 'dr-hit', type: 'fill', filter: isPoly, paint: { 'fill-color': '#000', 'fill-opacity': 0 } });
       L({ id: 'dr-fill', type: 'fill', filter: ['all', isPoly, ['==', ['get', 'pat'], 'solid']], paint: { 'fill-color': ['get', 'fill'], 'fill-opacity': ['get', 'fop'] } });
@@ -125,7 +126,7 @@
     // ---------- sąrašas ----------
     const measure = it => {
       const g = it.geometry, f = feat(it);
-      if (g.type === 'Polygon') return A.fmtArea(turf.area(f));
+      if (isPolyT(g.type)) return A.fmtArea(turf.area(f));
       if (g.type === 'LineString') return A.fmtLen(turf.length(f) * 1000);
       return `${g.coordinates[1].toFixed(5)}, ${g.coordinates[0].toFixed(5)}`;
     };
@@ -168,7 +169,7 @@
             <label>Dydis</label>${rng('size', 3, 20, 1, px)}` : `
             <label>Linija</label><span class="dr-row"><input type="color" data-k="stroke" value="${s.stroke}"><select data-k="dash">${opt(DASHES, s.dash)}</select></span>
             <label>Storis</label>${rng('width', 0, 12, 0.5, px)}`}
-          ${g === 'Polygon' ? `
+          ${isPolyT(g) ? `
             <label>Užpildas</label><span class="dr-row"><input type="color" data-k="fill" value="${s.fill}"><select data-k="pattern">${opt(PATTERNS, s.pattern)}</select></span>
             <label>Ryškumas</label>${rng('fillOpacity', 0, 1, 0.05, pct)}
             ${s.pattern !== 'solid' && s.pattern !== 'none' ? `
@@ -181,10 +182,10 @@
         <label class="filebtn dr-addimg">Pridėti paveikslėlį<input type="file" accept="image/*" multiple data-dr="img"></label>
         ${isNew ? '<div class="btnrow dr-new"><button class="primary" data-dr="ok">Išsaugoti</button><button data-dr="discard">Atmesti</button></div>' : ''}
         <div class="btnrow">
-          ${it.geometry.type !== 'Point' ? '<button data-dr="undo" title="Grąžinti formą, kokia buvo pasirinkus">Atšaukti formos pakeitimus</button>' : ''}<button data-dr="zoom">Rodyti</button><button data-dr="kmz">Atsisiųsti KMZ</button>
-          ${g === 'Polygon' ? '<button data-dr="ifc" title="Revit, ArchiCAD">3D modelis IFC</button><button data-dr="dxf" title="AutoCAD, Civil 3D">3D modelis DXF</button><button data-dr="obj">3D reljefas (.obj)</button><button data-dr="r16">Aukščių žemėlapis (.r16)</button>' : ''}
+          ${it.geometry.type !== 'Point' && g !== 'MultiPolygon' ? '<button data-dr="undo" title="Grąžinti formą, kokia buvo pasirinkus">Atšaukti formos pakeitimus</button>' : ''}<button data-dr="zoom">Rodyti</button><button data-dr="kmz">Atsisiųsti KMZ</button>
+          ${isPolyT(g) ? '<button data-dr="ifc" title="Revit, ArchiCAD">3D modelis IFC</button><button data-dr="dxf" title="AutoCAD, Civil 3D">3D modelis DXF</button><button data-dr="obj">3D reljefas (.obj)</button><button data-dr="r16">Aukščių žemėlapis (.r16)</button>' : ''}
           <button class="danger" data-dr="del">Ištrinti</button>
-        </div>${g === 'Polygon' && A.pkgButtons ? A.pkgButtons() : ''}<p class="prog" id="drProg"></p>`;
+        </div>${isPolyT(g) && A.pkgButtons ? A.pkgButtons() : ''}<p class="prog" id="drProg"></p>`;
       box.hidden = false;
       if (isNew) { const n = box.querySelector('.dr-name'); n.focus(); n.select(); }
     }
@@ -233,6 +234,7 @@
     // live: forma redaguojama iškart pasirinkus brėžinį (taškai tempiami, pakeitimai saugomi iš karto)
     function startGeom(id, { live = false } = {}) {
       const it = byId(id); if (!it || geom) return;
+      if (it.geometry.type === 'MultiPolygon') { if (!live) $('#drProg').textContent = 'Sudėtinio ploto iš kelių dalių taškų keisti negalima – naudok „Sudėti teritorijas“.'; return; }
       if (!live) closeNew(true);
       const st = it.style, noFill = st.pattern === 'none';
       const res = draw.addFeatures([{ type: 'Feature', geometry: it.geometry, properties: { mode: MODE[it.geometry.type],
@@ -390,7 +392,7 @@
     ed.addEventListener('click', e => {
       const it = byId(selId); if (!it) return;
       const c = e.target.closest('[data-color]')?.dataset.color;
-      if (c) { it.style.stroke = c; if (it.geometry.type === 'Polygon') it.style.fill = c; changed(it); editor(it.id); return; }
+      if (c) { it.style.stroke = c; if (isPolyT(it.geometry.type)) it.style.fill = c; changed(it); editor(it.id); return; }
       const pk = e.target.closest('[data-dr-pkg]')?.dataset.drPkg; if (pk) { A.openPackage?.(pk, feat(it)); return; }
       const a = e.target.closest('[data-dr]')?.dataset.dr; if (!a) return;
       if (a === 'close' || a === 'ok') { closeNew(true); select(null); }
@@ -428,13 +430,26 @@
       const hs = map.queryRenderedFeatures([[pt.x - 3, pt.y - 3], [pt.x + 3, pt.y + 3]], { layers: HIT.filter(l => map.getLayer(l)) });
       // mažiausias (smulkiausias) brėžinys pirmas – kad vidinis poligonas būtų pasiekiamas
       const ids = [...new Set(hs.map(h => h.properties._id))].map(byId).filter(Boolean);
-      const size = it => it.geometry.type === 'Polygon' ? turf.area(it.geometry) : 0;
+      const size = it => isPolyT(it.geometry.type) ? turf.area(it.geometry) : 0;
       return ids.sort((a, b) => size(a) - size(b))[0];
     };
 
     addLayers(); load();
 
+    // teritorijų sudėjimui: brėžinys taške, naujas brėžinys iš geometrijos, esamo brėžinio formos pakeitimas
+    function addGeometry(geometry, name) {
+      closeNew(true);
+      const it = mkItem(geometry, name ? { name } : {}); items.push(it); persist(); select(it.id, { zoom: false }); return it.id;
+    }
+    function setGeometry(id, geometry) {
+      const it = byId(id); if (!it) return;
+      if (geom?.id === id) endGeom(false, { keepEditor: false });
+      it.geometry = geometry; changed(it); select(id);
+    }
     return {
+      polyAt: pt => { const it = hitAt(pt); return it && isPolyT(it.geometry.type) ? { id: it.id, name: it.name, geometry: it.geometry } : null; },
+      selectedPoly: () => { const it = byId(selId); return it && isPolyT(it.geometry.type) ? { id: it.id, name: it.name, geometry: it.geometry } : null; },
+      addGeometry, setGeometry,
       onFinish, startGeom, endGeom, liveGeom,
       isGeom: () => !!geom,
       // užbaigimo paspaudimas dar pasiekia žemėlapio „click“ – jį praleidžiame
