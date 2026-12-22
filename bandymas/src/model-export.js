@@ -263,7 +263,7 @@
   // Sluoksniai: RELJEFAS (3DFACE), HORIZONTALES ir HORIZ_PAGRINDINES (3D polilinijos aukštyje), HORIZ_ZYMES (aukščių užrašai),
   // SKLYPO_RIBA (3D polilinija ant reljefo) ir SKLYPO_RIBA_2D (z = 0, planui), PASTATAI (sienos ir stogai), PASTATU_KONTURAI,
   // PASTATU_AUKSCIAI (užrašai), INFO (aprašas: koordinatės, šaltiniai, tikslumas). Absoliučios LKS94 koordinatės, metrai.
-  function dxf({ mesh, buildings = [], ground, boundary, props = {}, name = '', useName = () => '', extras = null }) {
+  function dxf({ mesh, buildings = [], ground, boundary, props = {}, name = '', useName = () => '', extras = null, origin = null }) {
     const o = []; const g = (c, v) => o.push(c, v);
     const f = x => (+x).toFixed(3);
     g(999, 'lt-zemelapis.lt: ' + name); g(999, 'Koordinatės LKS94 (EPSG:3346), aukštis LAS07, metrai');
@@ -392,6 +392,21 @@
       for (const ln of extras.lines) if (ln.pts.length > 1) poly3(ln.layer, ln.pts.map(A), false);
     }
     g(0, 'ENDSEC'); g(0, 'EOF');
+    // Revit variantas: visos koordinatės nuo to paties taško kaip IFC (Link CAD „Origin to Origin“ – sutampa su IFC modeliu)
+    if (origin) {
+      let sec = '', tab = '', hv = '';
+      for (let i = 0; i < o.length; i += 2) {
+        const c = o[i], v = o[i + 1];
+        if (c === 2 && o[i - 2] === 0 && o[i - 1] === 'SECTION') sec = v;
+        if (c === 2 && o[i - 2] === 0 && o[i - 1] === 'TABLE') tab = v;
+        if (c === 9) hv = v;
+        const shift = sec === 'ENTITIES' || (sec === 'HEADER' && /EXT|LIM/.test(hv)) || (sec === 'TABLES' && tab === 'VPORT' && (c === 12 || c === 22));
+        if (!shift) continue;
+        if (sec === 'TABLES' && !(c === 12 || c === 22)) continue;
+        if (c >= 10 && c <= 18) o[i + 1] = f(+v - origin.E); else if (c >= 20 && c <= 28) o[i + 1] = f(+v - origin.N); else if (c >= 30 && c <= 38) o[i + 1] = f(+v - origin.H);
+      }
+      o.splice(2, 0, 999, `Revit: koordinatės nuo taško LKS94 X ${origin.E.toFixed(0)}, Y ${origin.N.toFixed(0)}, aukštis ${origin.H} m (kaip IFC)`);
+    }
     let s = ''; for (let i = 0; i < o.length; i += 2) s += String(o[i]).padStart(3) + '\r\n' + o[i + 1] + '\r\n';
     return cp1257(s);
   }

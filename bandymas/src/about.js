@@ -5,6 +5,7 @@
   const CONTACT_EMAIL = ['lt.zemelapis', 'gmail.com'].join('@');
   const DONATE_URL = '';      // aukų nuoroda (Contribee, Buy Me a Coffee ir pan.) – kai bus sukurta paskyra
   const NEWS = [
+    ['2026-12-22', 'Projektuotojo paketas: atskiras DXF planas Revit plano vaizdui (sutampa su IFC modeliu), OBJ modelis su spalvomis Blender programai.'],
     ['2026-12-22', '3D failai – pagal tikrą ploto formą: „be aplinkos“ – tik pats sklypas ar nubraižytas plotas (be kvadrato aplink), su aplinka – juosta pasirinkto pločio aplink formą; keliai, vanduo ir sklypai apkerpami pagal ją'],
     ['2026-12-22', 'DXF planas – švarus: pastatai, keliai ir vanduo užpildais (be trikampių), kelių kraštai ir krantai, aukščių užrašai išilgai horizontalių, trumpi pastatų aukščiai (paskirtis – atskiras sluoksnis); 3D paviršiai – atskiri, išjungti sluoksniai. OBJ – ties pradžia (Blender rodo iškart). Instrukcijos: Revit plano vaizdas, Blender'],
     ['2026-12-22', 'Projektuotojo ataskaitoje – du reljefo pjūviai (išilgai ir skersai ploto) su schema, kur jie eina; skyriuje „Teritorijų planavimas“ – bendrųjų ir detaliųjų planų vaizdai su ploto riba ir jame esančių zonų legenda (TPDR)'],
