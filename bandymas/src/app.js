@@ -894,7 +894,8 @@ async function exportCurrent(kind, f = cardFeature?.f, prog = $('#prog'), opts =
       const km2 = turf.area(f) / 1e6;
       // aplinka: pasirinkta (opts.margin, m) arba automatiškai; 0 – tik pats plotas
       const margin = opts.margin != null ? +opts.margin : km2 > 4 ? Math.min(150, size * 0.05) : Math.max(40, Math.min(200, size * 0.35));
-      if (margin > 0) area = turf.bboxPolygon(turf.bbox(turf.buffer(f, margin / 1000, { units: 'kilometers' })));
+      // aplinka – juosta aplink tikrą formą (ne stačiakampis); 0 – tik pats plotas
+      if (margin > 0) { const bf = turf.buffer(f, margin / 1000, { units: 'kilometers', steps: 8 }); area = bf.geometry.type === 'Polygon' ? bf : turf.feature(bf.geometry); }
     }
     const res = await exportTerrain(area, { tiles: C.dem.tiles, onProgress: x => prog.textContent = `Renkami aukščių duomenys… ${Math.round(x * 100)}%` });
     const base = (f.properties?.name || 'reljefas').replace(/[^\p{L}\p{N} _-]/gu, '').trim().replace(/\s+/g, '_') || 'reljefas';
