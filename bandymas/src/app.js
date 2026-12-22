@@ -206,6 +206,14 @@ async function init() {
       senPop: loadSenPop, popReady: () => loadPopGrid(), highlight: f => setSel(f), exportFile: (k, f, prog, o) => exportCurrent(k, f, prog, o) });
   } catch (e) { console.warn('paketai', e); }
   try { AddressSearch({ map, esc, pointRows, button: $('#addrBtn'), showCard: html => { cardFeature = null; setSel(null); showCard(html); } }); } catch (e) { console.warn('adresai', e); }
+  try {
+    lidar = Lidar({ map, cfg: C.lidar, esc, fmt, before: () => map.getLayer('sel-line') ? 'sel-line' : undefined, showCard: html => { cardFeature = null; setSel(null); showCard(html); },
+      onBldToggle: on => { if (on && $('#bld3d').checked) { $('#bld3d').checked = false; buildings?.setOn(false); } } });
+    if (lidar) { lidar.bind($('#lyr-lidar-rel'), 'rel'); lidar.bind($('#lyr-lidar-bld'), 'bld'); lidar.bind($('#lyr-lidar-med'), 'med');
+      // eksportui: jei plotas LiDAR aprėptyje – tikslus reljefas ir išmatuoti pastatai
+      window.ltLidarDem = poly => lidar.covers(poly) ? lidar.demUrl() : null;
+      window.ltLidarBld = poly => lidar.covers(poly) ? lidar.bldUrl() : null; window.ltLidarYear = C.lidar.year; window.ltLidarAttr = lidar.attribution; }
+  } catch (e) { console.warn('lidar', e); }
   try { osmRoads = OsmRoads({ map, checkbox: $('#lyr-osmr'), danga: $('#lyr-danga'), note: t => { const n = $('#osmrNote'); n.hidden = !t; n.textContent = t; }, esc, fmt, beforeLayer: 'sel-line', showCard: html => { cardFeature = null; setSel(null); showCard(html); } }); } catch (e) { console.warn('keliai', e); }
   try { themes = Themes({ map, esc, pointRows, beforeLayer: 'dr-hit', showCard: html => { cardFeature = null; setSel(null); showCard(html); } }); } catch (e) { console.warn('temos', e); }
   bindUI();
@@ -714,7 +722,7 @@ function pointRows(lngLat) {
   return row('WGS84', `${lngLat.lat.toFixed(5)}, ${lngLat.lng.toFixed(5)}`) + row('LKS94 (E, N)', `${fmt(E, 1)}; ${fmt(N, 1)}`) + h;
 }
 
-let cardFeature = null, osmRoads = null;
+let cardFeature = null, osmRoads = null, lidar = null;
 let mergeApi = null; // teritorijų sudėjimas (žr. žemiau)
 // Herbas: Wikidata savybė P94 (herbo paveikslas) → Wikimedia Commons. Jei savivaldybės įraše herbo nėra,
 // imamas jos centro (P36) herbas. Įkeliama naršyklėje, rezultatas įsimenamas.
@@ -1402,7 +1410,7 @@ function bindUI() {
     cardStack = { n: 0 };
     let parcel = null;
     try {
-      rcExtraClick(e); osmRoads?.click(e); themes?.click(e); osmNets?.click(e); nets?.click(e);
+      lidar?.click(e); rcExtraClick(e); osmRoads?.click(e); themes?.click(e); osmNets?.click(e); nets?.click(e);
       const pl = parcelFillIds().filter(id => map.getLayer(id) && map.getLayoutProperty(id, 'visibility') === 'visible');
       if (pl.length) { const p = map.queryRenderedFeatures(e.point, { layers: pl })[0]; if (p) parcel = parcelCard(p, e.lngLat); }
       buildings?.click(e); elections?.click(e);

@@ -44,6 +44,8 @@ window.CONFIG = {
   // Dideli duomenys (LiDAR ir kt.) – Cloudflare R2 kibiras „lt-zemelapis“. Laikinas viešas adresas (r2.dev, ribotas srautas);
   // prijungus domeną bus https://duomenys.lt-zemelapis.lt
   r2: 'https://pub-ec4e03d0d5b84dc0b9758cc9cd53d4d3.r2.dev/',
+  // LiDAR bandymas (scripts/lidar.py): Kauno 4 lapai (M1:10 000), 2021 m. skenavimas
+  lidar: { base: 'data/lidar/kaunas/', dem: 'reljefas.pmtiles', bld: 'pastatai.pmtiles', med: 'medziai.pmtiles', name: 'Kaunas', year: '2021', got: '2026-12' },
 
   // Statistikos duomenų aplankas (žr. scripts/stat-update.py). Pagrindinių rodiklių kategorijos – src/stat-presets.js.
   statBase: 'data/stat/'

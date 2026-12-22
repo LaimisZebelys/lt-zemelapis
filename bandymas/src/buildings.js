@@ -179,14 +179,18 @@
       const t = (lo, la) => { const r = la * Math.PI / 180, N = 2 ** z; return [Math.floor((lo + 180) / 360 * N), Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * N)]; };
       const [x0, y0] = t(w, n), [x1, y1] = t(e, s);
       const pieces = new Map();
-      for (const r of meta.regions) {
-        const [rw, rs, re, rn] = r.bbox; if (re < w || rw > e || rn < s || rs > n) continue;
+      // LiDAR aprėptyje – išmatuoti aukščiai (vidutinis stogo aukštis) vietoje DBSM įverčių
+      const lid = window.ltLidarBld?.(poly);
+      const regs = lid ? [{ id: 'lidar', lidar: true }] : meta.regions;
+      if (lid && !files.has('lidar')) files.set('lidar', new pmtiles.PMTiles(lid));
+      for (const r of regs) {
+        if (!r.lidar) { const [rw, rs, re, rn] = r.bbox; if (re < w || rw > e || rn < s || rs > n) continue; }
         const pm = files.get(r.id);
         for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
           const tile = await pm.getZxy(z, x, y); if (!tile?.data) continue;
           for (const f of decodeTile(tile.data, 'b')) {
             const mp = toLonLat(f, z, x, y); if (!mp.length) continue;
-            const k = r.id + ':' + f.id; if (!pieces.has(k)) pieces.set(k, { props: f.props, parts: [] });
+            const k = r.id + ':' + (f.id ?? f.props.id); if (!pieces.has(k)) pieces.set(k, { props: f.props, parts: [] });
             pieces.get(k).parts.push(mp);
           }
         }
@@ -197,10 +201,10 @@
         if (parts.length > 1) { try { g = turf.union(turf.featureCollection(parts.flat().map(c => turf.polygon(c)))) || g; } catch {} }
         const c = turf.centroid(g).geometry.coordinates;
         if (!turf.booleanPointInPolygon(c, poly)) continue;
-        list.push({ geom: g.geometry, h: props.h, c, p: props });
+        list.push({ geom: g.geometry, h: props.hm ?? props.h, c, p: props });
         if (list.length >= maxCount) break;
       }
-      return { list, note: list.length >= maxCount ? `įtraukta tik ${maxCount} pastatų` : '' };
+      return { list, lidar: !!lid, note: list.length >= maxCount ? `įtraukta tik ${maxCount} pastatų` : lid ? 'pastatų aukščiai – LiDAR matavimas' : '' };
     }
 
     return { setOn, isOn: () => on, click, within, layerIds: ids, useName: u => meta?.uses?.[u], srcName: s => SRC[s] };

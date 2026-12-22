@@ -464,7 +464,7 @@ window.Packages = function (A) {
         const by = new Map(); for (const x of b.list) { const u = A.buildings.useName(x.p?.u) || 'Kita'; by.set(u, (by.get(u) || 0) + 1); }
         return row('Pastatų plote', fmt(inside.length)) + row('Pastatų plote ir 50 m aplink', fmt(b.list.length)) + row('Aukštis', `${fmt(hs[0], 1)}–${fmt(hs[hs.length - 1], 1)} m <small>(mediana ${fmt(hs[hs.length >> 1], 1)} m)</small>`)
           + [...by.entries()].sort((a, c2) => c2[1] - a[1]).slice(0, 8).map(([u, n]) => row(esc(u), fmt(n))).join('')
-          + '<p class="src">Kontūrai – GRPK (SSVA), aukščiai – ES DBSM, OSM arba įvertis pagal paskirtį. Pastatai įtraukiami į 3D failus.</p>';
+          + `<p class="src">Kontūrai – GRPK (SSVA), aukščiai – ${b.lidar ? 'LiDAR matavimas (vidutinis stogo aukštis; NŽT Lidar_DR_LT)' : 'ES DBSM, OSM arba įvertis pagal paskirtį'}. Pastatai įtraukiami į 3D failus.</p>`;
       }),
       section(w, 'Gyventojai aplink', async () => {
         await A.popReady?.();
@@ -676,7 +676,7 @@ KOORDINAČIŲ IR AUKŠČIŲ SISTEMOS
   Geografinės koordinatės – WGS84 (EPSG:4326).
 
 TIKSLUMAS
-  Reljefas – atviras aukščių modelis (žingsnis ~5 m); pastatų aukščiai – ES DBSM, OSM arba įvertis pagal paskirtį.
+${window.ltLidarDem?.(meta.poly || {}) ? '  Reljefas ir pastatų aukščiai – LiDAR matavimas (NŽT Lidar_DR_LT, ' + (window.ltLidarYear || '') + ' m., reljefo tinklelis 1–2 m); paklaida ~0,1–0,3 m.\n  Šaltinis: ' + (window.ltLidarAttr || '') : '  Reljefas – atviras aukščių modelis (žingsnis ~5 m); pastatų aukščiai – ES DBSM, OSM arba įvertis pagal paskirtį.'}
   Duomenys tinka ankstyvai projekto stadijai ir galimybių studijai. Jie nepakeičia geodezinės nuotraukos,
   inžinerinių tyrinėjimų ir oficialių registrų išrašų.
 
@@ -716,7 +716,7 @@ TIKSLUMAS
         if (k === 'obj') add(`3D/${r.name.replace(/\.obj$/, '.mtl')}`, MTL);
       }
     }
-    add('SKAITYK.txt', readme(type, meta, list.slice(), turf.area(poly)));
+    add('SKAITYK.txt', readme(type, { ...meta, poly }, list.slice(), turf.area(poly)));
     pr.textContent = 'Glaudinama…';
     const z = zipSync(files);
     const url = URL.createObjectURL(new Blob([z], { type: 'application/zip' }));

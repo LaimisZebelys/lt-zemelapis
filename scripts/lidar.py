@@ -230,7 +230,7 @@ def fill(a, max_dist=400):
     m = ~np.isnan(a)
     if m.all() or not m.any(): return a
     b = np.where(m, a, 0).astype(np.float32)
-    r = fillnodata(b, mask=m.astype(np.uint8), max_search_distance=max_dist, smoothing_iterations=0)
+    r = fillnodata(b, mask=m.astype(np.uint8), max_search_distance=max_dist, smoothing_iterations=2)
     r[~m & (r == 0)] = np.nan if not m.any() else r[~m & (r == 0)]
     return r
 
@@ -322,7 +322,11 @@ def buildings(pts, dtm, dsm, x0, y1, bounds, cache):
     ok = (ix >= 0) & (ix < W) & (iy >= 0) & (iy < H)
     has6 = (c == 6).any()
     sel = ok & ((c == 6) if has6 else ~np.isin(c, (2,) + NOISE))
-    li = lab[iy[sel], ix[sel]]; zz = z[sel]; m = li > 0
+    # kontūro vidus be 0,5 m krašto – kad į mažą priestatą nepatektų gretimo aukšto pastato sienos ar stogo krašto taškai
+    core = lab.copy()
+    for sh in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        core[np.roll(lab, sh, axis=(0, 1)) != lab] = 0
+    li = core[iy[sel], ix[sel]]; zz = z[sel]; m = li > 0
     li, zz = li[m], zz[m]
     order = np.argsort(li, kind='stable'); li, zz = li[order], zz[order]
     starts = np.searchsorted(li, np.arange(1, len(shapes) + 2))
@@ -440,8 +444,10 @@ def terrarium(hm):
 
 
 def png(rgb):
+    # WebP be nuostolių; aukštis suapvalinamas iki 1/32 m (~3 cm, mažiau nei LiDAR paklaida) – failas ~2,5 karto mažesnis už PNG
     from PIL import Image
-    bio = io.BytesIO(); Image.fromarray(rgb, 'RGB').save(bio, 'PNG', compress_level=6); return bio.getvalue()
+    rgb = rgb.copy(); rgb[..., 2] = (np.round(rgb[..., 2].astype(np.int32) / 8) * 8).clip(0, 248).astype(np.uint8)
+    bio = io.BytesIO(); Image.fromarray(rgb, 'RGB').save(bio, 'WEBP', lossless=True, method=6); return bio.getvalue()
 
 
 def dem_pmtiles(tifs, out, zmax=17, zmin=12):
@@ -491,7 +497,7 @@ def dem_pmtiles(tifs, out, zmax=17, zmin=12):
             if np.isnan(a).any():  # už lapų ribų – kraštinė reikšmė, kad nebūtų „sienos“ šešėliuose
                 a = fill(a, 600); a = np.where(np.isnan(a), np.nanmean(a), a)
             w.write_tile(tid, png(terrarium(a)))
-        w.finalize({'tile_type': TileType.PNG, 'tile_compression': Compression.NONE, 'min_zoom': zmin, 'max_zoom': zmax,
+        w.finalize({'tile_type': TileType.WEBP, 'tile_compression': Compression.NONE, 'min_zoom': zmin, 'max_zoom': zmax,
                     'min_lon_e7': int(lon0 * 1e7), 'min_lat_e7': int(lat0 * 1e7), 'max_lon_e7': int(lon1 * 1e7), 'max_lat_e7': int(lat1 * 1e7),
                     'center_zoom': zmax - 2, 'center_lon_e7': int((lon0 + lon1) / 2 * 1e7), 'center_lat_e7': int((lat0 + lat1) / 2 * 1e7)},
                    {'name': 'LiDAR reljefas', 'encoding': 'terrarium', 'attribution': attr(), 'description': 'DTM 0,5 m (Terrarium), aukščiai LAS07'})
@@ -516,16 +522,44 @@ def cmd_zemelapis(a):
                'r': ROOF, 'rs': 'stogo nuolydis °', 'rk': 'kraigo kryptis ° nuo šiaurės', 'q': '0 – per mažai taškų, 1 – gerai, 2 – retai'},
                'pastatai': list(best.values())}, open(P('isvestis', 'pastatai-lidar.json'), 'w'), ensure_ascii=False)
     log(f'pastatai: {len(best)} → pastatai-lidar.json (sujungti su scripts/pastatai.py pagal localid)')
+    # 3D pastatai žemėlapiui: GRPK kontūrai + LiDAR aukščiai → PMTiles (sluoksnis „b“, kaip pastatai.py)
+    import geopandas as gpd, pandas as pd
+    parts = [gpd.read_file(os.path.join(d, 'grpk.geojson')) for d in dirs if os.path.exists(os.path.join(d, 'grpk.geojson'))]
+    if parts:
+        g = pd.concat(parts).drop_duplicates('localid')
+        g = gpd.GeoDataFrame(g, crs=CRS)
+        rows = {k: v for k, v in best.items() if v.get('q')}
+        g = g[g['localid'].isin(rows)].copy()
+        for k in ('h', 'he', 'hm', 'z0', 'r', 'rs', 'rk', 'q'):
+            g[k] = [rows[i].get(k) for i in g['localid']]
+        g['a'] = g.geometry.area.round(1)
+        g = g.to_crs('EPSG:4326')
+        gj = P('isvestis', 'pastatai-lidar.geojson'); g.rename(columns={'localid': 'id'}).to_file(gj, driver='GeoJSON')
+        if subprocess.run(['which', 'tippecanoe'], capture_output=True).returncode == 0:
+            subprocess.run(['tippecanoe', '-o', P('isvestis', 'pastatai-lidar.pmtiles'), '--force', '-l', 'b', '-Z13', '-z16', '--no-tile-size-limit',
+                            '--no-feature-limit', '--buffer=4', '--quiet', '--attribution', attr(), gj], check=True)
+        log(f'3D pastatai: {len(g)} → pastatai-lidar.pmtiles')
+    # aprėptis (lapų ribos) – kad žemėlapis žinotų, kur LiDAR duomenys yra
+    from shapely.geometry import box, mapping
+    from shapely.ops import unary_union, transform as stf
+    cov = unary_union([box(*json.load(open(os.path.join(d, 'baigta.json')))['bbox']) for d in dirs])
+    tf2 = Transformer.from_crs(CRS, 'EPSG:4326', always_xy=True).transform
+    json.dump({'type': 'Feature', 'properties': {'saltinis': attr(), 'lapai': len(dirs)}, 'geometry': mapping(stf(tf2, cov.simplify(1)))}, open(P('isvestis', 'apreptis.geojson'), 'w'))
     tf = Transformer.from_crs(CRS, 'EPSG:4326', always_xy=True)
     feats = []
     for d in dirs:
         for t in json.load(open(os.path.join(d, 'medziai.json'))):
+            if t['h'] < 4: continue  # krūmai ir jauni medeliai – nerodomi
             lon, lat = tf.transform(t['x'], t['y'])
-            feats.append({'type': 'Feature', 'geometry': {'type': 'Point', 'coordinates': [round(lon, 7), round(lat, 7)]}, 'properties': {'h': t['h'], 'rl': t['rl']}})
+            # laja – šešiakampis (3D žemėlapyje išspaudžiamas nuo ~⅓ aukščio iki viršūnės)
+            r = max(1.0, min(t['rl'], 12.0))
+            ring = [tf.transform(t['x'] + r * math.cos(k * math.pi / 3), t['y'] + r * math.sin(k * math.pi / 3)) for k in range(6)]
+            ring = [[round(a, 7), round(b, 7)] for a, b in ring]; ring.append(ring[0])
+            feats.append({'type': 'Feature', 'geometry': {'type': 'Polygon', 'coordinates': [ring]}, 'properties': {'h': t['h'], 'rl': t['rl']}})
     gj = P('isvestis', 'medziai.geojson')
     json.dump({'type': 'FeatureCollection', 'features': feats}, open(gj, 'w'))
     if feats and subprocess.run(['which', 'tippecanoe'], capture_output=True).returncode == 0:
-        subprocess.run(['tippecanoe', '-o', P('isvestis', 'medziai.pmtiles'), '--force', '-l', 't', '-Z14', '-z16', '-r1',
+        subprocess.run(['tippecanoe', '-o', P('isvestis', 'medziai.pmtiles'), '--force', '-l', 't', '-Z15', '-z16', '-r1', '--no-feature-limit', '--no-tiny-polygon-reduction',
                         '--no-tile-size-limit', '--quiet', '--attribution', attr(), gj], check=True)
     log(f'medžiai: {len(feats)} → medziai.geojson / medziai.pmtiles')
 

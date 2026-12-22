@@ -771,3 +771,4 @@ canvas.merging{cursor:copy}
 .osmr-segs .seg{flex:1;white-space:nowrap;background:none;border:0;color:inherit;font:inherit;font-size:12px;padding:4px 10px;cursor:pointer}
 .osmr-segs .seg.on{background:#5c7cfa;color:#fff}
 .osmr-cats{margin-top:4px;font-size:12px}.osmr-cats summary{cursor:pointer;opacity:.85}
+.ld-txt{margin:4px 0;font-size:12px;opacity:.8}
