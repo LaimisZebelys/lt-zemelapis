@@ -5,6 +5,10 @@
   const CONTACT_EMAIL = ['lt.zemelapis', 'gmail.com'].join('@');
   const DONATE_URL = '';      // aukų nuoroda (Contribee, Buy Me a Coffee ir pan.) – kai bus sukurta paskyra
   const NEWS = [
+    ['2026-12-22', 'Projektuotojo ataskaitoje – du reljefo pjūviai (išilgai ir skersai ploto) su schema, kur jie eina; skyriuje „Teritorijų planavimas“ – bendrųjų ir detaliųjų planų vaizdai su ploto riba ir jame esančių zonų legenda (TPDR)'],
+    ['2026-12-22', 'Ribos: „Keliai pagal kategoriją“ (OpenStreetMap) – magistraliniai, krašto, rajoniniai, gatvės, takai; linijos storis – tikras plotis metrais, kelių numeriai (A1, 141) ir pavadinimai, paspaudus – juostos, danga, greitis'],
+    ['2026-12-22', 'Ribos: gatvių pavadinimai (pasirinktinai) ir „Kelių ir gatvių danga“ – tikri važiuojamosios dalies plotai su pločiu (GRPK). 3D: pasirenkama aplinka (0–200 m), sklypas ir aplinka – atskiri sluoksniai; AutoCAD atsidaro ties plotu; Revit – modelis ties projekto pradžia ir reljefo taškų failas redaguojamam Toposolid. Brėžinių gyventojai – pagal 1 km² gardeles'],
+    ['2026-12-22', '3D modeliai (IFC, DXF, OBJ) – su aplinka: reljefas iki ~200 m aplink plotą, visi pastatai (nebereikia įjungti sluoksnio), keliai ir takai juostomis ant reljefo, geležinkeliai, upės ir telkiniai (OpenStreetMap), kaimyniniai sklypai (RC). Revit – per Insert › Link IFC'],
     ['2026-12-22', 'Ataskaitų žemėlapio vaizdai ruošiami atskirai – pagrindinis žemėlapis nejuda, gali toliau naršyti. Paketų lange – „Kaip atsidaryti failus“ (Revit, ArchiCAD, AutoCAD, Blender, QGIS). DXF: lietuviškos raidės, plane – riba, horizontalės ir pastatai (3D reljefas – sluoksnis RELJEFAS). Kortelių mygtukai suskirstyti grupėmis'],
     ['2026-12-22', 'Paketuose – „Atsisiųsti viską (ZIP)“: ataskaita, 3D failai (IFC, DXF, OBJ), kontūras (GeoJSON, KML), kontūro taškai LKS94 (CSV) ir aprašas viename faile. Ataskaitoje – numeris, santrauka, puslapių numeriai spausdinant'],
     ['2026-12-22', 'Kiekvienoje legendos skiltyje – savas ryškumo slankiklis. Rinkimų rezultatai ir nustatymai (balsavimas, apylinkės / apygardos / savivaldybės, spalvos) perkelti į legendą dešinėje, meniu liko tik rinkimų pasirinkimas'],

@@ -450,6 +450,7 @@
       polyAt: pt => { const it = hitAt(pt); return it && isPolyT(it.geometry.type) ? { id: it.id, name: it.name, geometry: it.geometry } : null; },
       selectedPoly: () => { const it = byId(selId); return it && isPolyT(it.geometry.type) ? { id: it.id, name: it.name, geometry: it.geometry } : null; },
       addGeometry, setGeometry,
+      refreshMeasure: () => { const it = byId(selId), m = $('#drEditor .dr-meas'); if (it && m) m.innerHTML = A.measureRows(feat(it), true); },
       onFinish, startGeom, endGeom, liveGeom,
       isGeom: () => !!geom,
       // užbaigimo paspaudimas dar pasiekia žemėlapio „click“ – jį praleidžiame
