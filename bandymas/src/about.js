@@ -5,6 +5,7 @@
   const CONTACT_EMAIL = ['lt.zemelapis', 'gmail.com'].join('@');
   const DONATE_URL = '';      // aukų nuoroda (Contribee, Buy Me a Coffee ir pan.) – kai bus sukurta paskyra
   const NEWS = [
+    ['2026-12-22', 'Legendoje prie kiekvieno sluoksnio – mygtukas ×: sluoksnį išjungsi neieškodamas jo meniu.'],
     ['2026-12-22', 'LiDAR bandymas Kaune (100 km²): tikslus reljefas 0,5 m, išmatuoti pastatų aukščiai su stogo tipais ir medžiai 3D (meniu Reljefas). Projektuotojo paketas šioje teritorijoje naudoja LiDAR reljefą (1–2 m tinklelis) ir išmatuotus pastatų aukščius.'],
     ['2026-12-22', 'Vienas sluoksnis „Keliai ir gatvės“: visi keliai, gatvės, privažiavimai ir takai visoje Lietuvoje (OpenFreeMap). Legendoje renkiesi – linijos ar tikras plotis, spalvos pagal kategoriją, pavadinimai, numeriai, pločio užrašai ir kurios kategorijos rodomos.'],
     ['2026-12-22', 'Projektuotojo paketas: atskiras DXF planas Revit plano vaizdui (sutampa su IFC modeliu), OBJ modelis su spalvomis Blender programai.'],

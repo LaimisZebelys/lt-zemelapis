@@ -712,7 +712,8 @@ details.serv li{margin:3px 0}
 #legendDock .ld-el .legend{background:none;box-shadow:none;padding:4px 0 0;border-radius:0;width:auto;max-height:none}
 #legendDock .ld-el > .legend > .leg-head b{display:none}
 #legendDock .ld-sec{position:relative}
-#legendDock .ld-el > .legend > .leg-head{position:absolute;top:3px;right:50px;margin:0}
+#legendDock .ld-el > .legend > .leg-head{position:static;display:flex;justify-content:flex-end;margin:0 0 4px}
+#legendDock .ld-el > .legend > .leg-head > b{display:none}
 
 /* teritorijų sudėjimas */
 canvas.merging{cursor:copy}
@@ -772,3 +773,6 @@ canvas.merging{cursor:copy}
 .osmr-segs .seg.on{background:#5c7cfa;color:#fff}
 .osmr-cats{margin-top:4px;font-size:12px}.osmr-cats summary{cursor:pointer;opacity:.85}
 .ld-txt{margin:4px 0;font-size:12px;opacity:.8}
+.ld-tools{display:inline-flex;align-items:center;gap:2px;margin-left:auto}
+.ld-x{background:none;border:0;color:inherit;opacity:.55;font-size:16px;line-height:1;padding:0 4px;cursor:pointer;border-radius:4px}
+.ld-x:hover{opacity:1;background:rgba(255,255,255,.12)}
