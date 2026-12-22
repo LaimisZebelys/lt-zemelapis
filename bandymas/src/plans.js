@@ -336,6 +336,37 @@
       await Promise.all(jobs);
     }
 
-    return { click, active: () => on.size > 0, showMunicipality, fillMunicipalityCard, focusName: () => focus?.name || null };
+    // ---------- ataskaitoms: planų vaizdas nurodytam plotui ir jame esančių zonų legenda ----------
+    const REPORT = [
+      { id: 'sav', title: 'Savivaldybės bendrasis planas – funkcinės zonos', ids: [14, 28, 208] },
+      { id: 'vt', title: 'Miesto ar miestelio bendrasis planas', ids: [210, 42, 55, 68, 69, 70, 71] },
+      { id: 'dp', title: 'Detalieji planai – reglamentai, statybos zonos, sklypai', ids: [82, 83, 84, 85, 86, 87] }
+    ];
+    // bbox – [vakarai, pietūs, rytai, šiaurė] (lon/lat), W×H – paveikslėlio dydis taškais
+    async function reportPlans(b, W, H) {
+      const [x0, y0] = merc(b[0], b[1]), [x1, y1] = merc(b[2], b[3]), env = { xmin: x0, ymin: y0, xmax: x1, ymax: y1, spatialReference: { wkid: 3857 } };
+      const ld = await loadLegend().catch(() => null), out = [];
+      for (const g of REPORT) {
+        let res = [];
+        try {
+          const j = await getJSON(`${SVC.spr}/identify?geometry=${encodeURIComponent(JSON.stringify(env))}&geometryType=esriGeometryEnvelope&sr=3857&layers=all:${g.ids.join(',')}&tolerance=0` +
+            `&mapExtent=${x0},${y0},${x1},${y1}&imageDisplay=${W},${H},96&returnGeometry=false&f=json`);
+          res = j.results || [];
+        } catch { continue; }
+        if (!res.length) continue;
+        // legendos įrašai, kurių reikšmės yra šiame plote
+        const vals = new Set(res.flatMap(r => Object.values(r.attributes || {}).map(String))), items = [], seen = new Set();
+        for (const id of g.ids) for (const it of ld?.get(id)?.legend || []) {
+          if (!(it.values || []).some(v => vals.has(String(v))) && !(it.label && vals.has(it.label))) continue;
+          const lab = it.label || ld.get(id)?.layerName || ''; if (seen.has(lab)) continue; seen.add(lab);
+          items.push({ label: lab, img: `data:${it.contentType};base64,${it.imageData}` });
+        }
+        const docs = [...new Set(res.map(r => r.attributes?.TPD_PAVAD || r.attributes?.['Dokumento pavadinimas'] || '').filter(Boolean))].slice(0, 4);
+        const url = `${SVC.spr}/export?bbox=${x0},${y0},${x1},${y1}&bboxSR=3857&imageSR=3857&size=${W},${H}&dpi=96&format=png32&transparent=true&layers=show:${g.ids.join(',')}&f=image`;
+        out.push({ ...g, url, legend: items.slice(0, 30), docs, n: res.length });
+      }
+      return out;
+    }
+    return { click, active: () => on.size > 0, showMunicipality, fillMunicipalityCard, focusName: () => focus?.name || null, reportPlans, merc };
   };
 })();

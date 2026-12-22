@@ -53,6 +53,8 @@ window.Packages = function (A) {
     h1{font:700 26px/1.2 Lora,Georgia,serif;margin:4px 0 2px} .sub{color:#6b665e;margin:0}
     .tools{display:flex;gap:8px;flex-wrap:wrap} .tools button,.files button{font:500 13px Inter,sans-serif;border:1px solid #c9c4ba;background:#fff;border-radius:8px;padding:7px 12px;cursor:pointer}
     .tools button.primary{background:#1f1e1c;color:#fff;border-color:#1f1e1c} .tools button:disabled{opacity:.55;cursor:default} .tools{align-items:center;justify-content:flex-end;max-width:340px} #zipProg{width:100%;text-align:right}
+    .plan-vis{grid-template-columns:1.4fr 1fr} .plan-legend{list-style:none;margin:0;padding:0;font-size:11.5px;display:grid;gap:3px} .plan-legend li{display:flex;gap:6px;align-items:center} .vis .plan-legend img{width:16px;height:16px;flex:none;border-radius:2px;max-height:none;aspect-ratio:auto;object-fit:contain;box-shadow:none;border:0}
+    .sec{margin:10px 0 4px;break-inside:avoid} .sec-h{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12px;margin-bottom:2px} .sec-h span{color:#5f5a52}
     .ctxrow{margin:6px 0} .ctxrow select{font:inherit;padding:3px 6px;border-radius:6px;border:1px solid #c9c4ba;margin-left:6px}
     .howto{margin:-10px 0 22px;border:1px solid #e3e0da;border-radius:8px;padding:8px 12px;background:#fbfaf8} .howto summary{cursor:pointer;font-weight:600} .howto table{margin-top:6px} .howto th{width:150px;vertical-align:top} .howto th small{font-weight:400;color:#7a756c} .howto td{font-size:12.5px}
     .facts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:-6px 0 22px} .facts:empty{display:none}
@@ -254,6 +256,29 @@ window.Packages = function (A) {
       return M.getCanvas().toDataURL('image/jpeg', 0.86);
     } finally { cleanup?.(); }
   }
+  // teritorijų planavimo dokumentų vaizdai ataskaitai (TPDR) – tame pačiame paslėptame žemėlapyje su ploto riba
+  function planShots(w, poly) {
+    return queueSnap(async () => {
+      if (!A.plans?.reportPlans) return [];
+      const M = await popupMap(w);
+      M.getSource('snap-ol').setData(poly);
+      let [x0, y0, x1, y1] = turf.bbox(poly); const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, mx = 0.0032, my = 0.0019;
+      if (x1 - x0 < mx * 2 && y1 - y0 < my * 2) { x0 = Math.min(x0, cx - mx); x1 = Math.max(x1, cx + mx); y0 = Math.min(y0, cy - my); y1 = Math.max(y1, cy + my); }
+      M.fitBounds([[x0, y0], [x1, y1]], { padding: 40, animate: false, maxZoom: 18 });
+      const bb = M.getBounds(), b = [bb.getWest(), bb.getSouth(), bb.getEast(), bb.getNorth()], cv = M.getCanvas();
+      const list = await A.plans.reportPlans(b, cv.clientWidth, cv.clientHeight), out = [];
+      for (const g of list) {
+        const id = 'snap-plan';
+        M.addSource(id, { type: 'image', url: g.url, coordinates: [[b[0], b[3]], [b[2], b[3]], [b[2], b[1]], [b[0], b[1]]] });
+        M.addLayer({ id, type: 'raster', source: id, paint: { 'raster-opacity': 0.85, 'raster-fade-duration': 0 } }, 'snap-ol-case');
+        try {
+          await new Promise(r => { const t = setTimeout(r, 25000); M.once('idle', () => { clearTimeout(t); r(); }); M.triggerRepaint(); });
+          out.push({ ...g, img: M.getCanvas().toDataURL('image/jpeg', 0.86) });
+        } finally { M.removeLayer(id); M.removeSource(id); }
+      }
+      return out;
+    }).catch(() => []);
+  }
   // atsarginis būdas (jei paslėpto žemėlapio sukurti nepavyko) – pagrindiniame žemėlapyje
   async function snapshotMain(poly, layerKeys) {
     let restore = null, fills = [];
@@ -286,6 +311,74 @@ window.Packages = function (A) {
     const c = turf.pointOnFeature(poly).geometry.coordinates;
     const hs = []; for (let k = 2; k < m.pos.length; k += 3) hs.push(m.pos[k]);
     return { min: i.rawMin, max: i.rawMax, step: i.step, mean: n ? sl / n : 0, maxS, center: res.ground(c[0], c[1]), hs };
+  }
+  // ---------- reljefo pjūviai: A–A′ išilgai ilgiausios ploto krypties, B–B′ statmenai, abu per centrą, šiek tiek už ribos ----------
+  async function profilesHtml(poly) {
+    const c = turf.centroid(poly).geometry.coordinates, kx = Math.cos(c[1] * Math.PI / 180) * 111320, ky = 110574;
+    const toXY = ([lo, la]) => [(lo - c[0]) * kx, (la - c[1]) * ky], toLL = ([x, y]) => [c[0] + x / kx, c[1] + y / ky];
+    let V = (poly.geometry.type === 'Polygon' ? [poly.geometry.coordinates] : poly.geometry.coordinates).flatMap(p => p[0]).map(toXY);
+    if (V.length > 400) V = V.filter((_, i) => i % Math.ceil(V.length / 400) === 0);
+    // mažiausias apgaubiantis stačiakampis (kryptys – pagal kraštines); A – jo ilgoji kraštinė
+    let bestA = Infinity, dA = [1, 0], R = 100;
+    for (let i = 0; i + 1 < V.length; i++) {
+      const ex = V[i + 1][0] - V[i][0], ey = V[i + 1][1] - V[i][1], l = Math.hypot(ex, ey); if (l < 0.5) continue;
+      const u = [ex / l, ey / l], v = [-u[1], u[0]]; let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+      for (const [x, y] of V) { const p = x * u[0] + y * u[1], q = x * v[0] + y * v[1]; a0 = Math.min(a0, p); a1 = Math.max(a1, p); b0 = Math.min(b0, q); b1 = Math.max(b1, q); }
+      const ar = (a1 - a0) * (b1 - b0); if (ar < bestA) { bestA = ar; dA = (a1 - a0) >= (b1 - b0) ? u : v; R = Math.hypot(a1 - a0, b1 - b0); }
+    }
+    const dB = [-dA[1], dA[0]];
+    const span = dir => { let t0 = null, t1 = null; for (let k = -300; k <= 300; k++) { const t = k / 300 * R; if (turf.booleanPointInPolygon(toLL([dir[0] * t, dir[1] * t]), poly)) { if (t0 === null) t0 = t; t1 = t; } } return t0 === null ? [-R / 4, R / 4] : [t0, t1]; };
+    const mk = (dir, lab) => { const [a, b] = span(dir), e = Math.max(10, (b - a) * 0.15); return { lab, dir, a, b, s: a - e, f: b + e }; };
+    const secs = [mk(dA, 'A'), mk(dB, 'B')];
+    // reljefas abiem linijoms
+    const ends = secs.flatMap(q => [toLL([q.dir[0] * q.s, q.dir[1] * q.s]), toLL([q.dir[0] * q.f, q.dir[1] * q.f])]);
+    const area = turf.bboxPolygon(turf.bbox(turf.buffer(turf.multiPoint(ends), 0.01, { units: 'kilometers' })));
+    const res = await window.exportTerrain(area, { tiles: A.demTiles, maxSide: 160 });
+    for (const q of secs) {
+      q.pts = []; const N = 160;
+      for (let k = 0; k <= N; k++) { const t = q.s + (q.f - q.s) * k / N, z = res.ground(...toLL([q.dir[0] * t, q.dir[1] * t])); q.pts.push([t - q.s, Number.isFinite(z) ? z : null]); }
+    }
+    const allZ = secs.flatMap(q => q.pts.map(p => p[1]).filter(z => z !== null)); if (!allZ.length) return '';
+    let zmin = Math.min(...allZ), zmax = Math.max(...allZ); const zr = Math.max(2, zmax - zmin); zmin -= zr * 0.15; zmax += zr * 0.1;
+    // planas su pjūvių linijomis
+    const ring = (poly.geometry.type === 'Polygon' ? [poly.geometry.coordinates] : poly.geometry.coordinates).map(p => p[0].map(toXY));
+    const xs = [...ring.flat(), ...secs.flatMap(q => [[q.dir[0] * q.s, q.dir[1] * q.s], [q.dir[0] * q.f, q.dir[1] * q.f]])];
+    const bx0 = Math.min(...xs.map(p => p[0])), bx1 = Math.max(...xs.map(p => p[0])), by0 = Math.min(...xs.map(p => p[1])), by1 = Math.max(...xs.map(p => p[1]));
+    const PW = 320, PH = 240, pd = 26, sc = Math.min((PW - 2 * pd) / (bx1 - bx0 || 1), (PH - 2 * pd) / (by1 - by0 || 1));
+    const PX = x => pd + (x - bx0) * sc + ((PW - 2 * pd) - (bx1 - bx0) * sc) / 2, PY = y => PH - pd - (y - by0) * sc - ((PH - 2 * pd) - (by1 - by0) * sc) / 2;
+    const COL = { A: '#d1421b', B: '#1c6dd0' };
+    const plan = `<svg viewBox="0 0 ${PW} ${PH}" class="chart" role="img" aria-label="Pjūvių vieta"><rect width="${PW}" height="${PH}" fill="#f6f5f2" rx="8"/>
+      ${ring.map(r => `<path d="M${r.map(([x, y]) => `${PX(x).toFixed(1)},${PY(y).toFixed(1)}`).join('L')}Z" fill="#e6efe0" stroke="#3d5a2a" stroke-width="1.6"/>`).join('')}
+      ${secs.map(q => { const p0 = [q.dir[0] * q.s, q.dir[1] * q.s], p1 = [q.dir[0] * q.f, q.dir[1] * q.f];
+        return `<line x1="${PX(p0[0])}" y1="${PY(p0[1])}" x2="${PX(p1[0])}" y2="${PY(p1[1])}" stroke="${COL[q.lab]}" stroke-width="2" stroke-dasharray="7 4"/>
+          <text x="${PX(p0[0])}" y="${PY(p0[1])}" dy="-5" font-size="13" font-weight="700" fill="${COL[q.lab]}" text-anchor="middle">${q.lab}</text>
+          <text x="${PX(p1[0])}" y="${PY(p1[1])}" dy="-5" font-size="13" font-weight="700" fill="${COL[q.lab]}" text-anchor="middle">${q.lab}′</text>`; }).join('')}
+      <g transform="translate(${PW - 22},30)"><path d="M0,-14 L6,4 L0,0 L-6,4Z" fill="#1f1e1c"/><text y="16" font-size="10" text-anchor="middle">Š</text></g></svg>`;
+    // pjūvių grafikai (vienodas aukščių mastelis abiem)
+    const chart = q => {
+      const W = 760, H = 190, L = 46, Rr = 12, T = 16, Bm = 28, len = q.f - q.s;
+      const X = t => L + t / len * (W - L - Rr), Y = z => T + (zmax - z) / (zmax - zmin) * (H - T - Bm);
+      const ok = q.pts.filter(p => p[1] !== null), path = ok.map((p, i) => `${i ? 'L' : 'M'}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join('');
+      const ia = q.a - q.s, ib = q.b - q.s, inside = ok.filter(p => p[0] >= ia && p[0] <= ib);
+      const zi = inside.map(p => p[1]), dz = zi.length ? Math.max(...zi) - Math.min(...zi) : 0;
+      let mx = 0, sum = 0; for (let k = 1; k < inside.length; k++) { const g = Math.abs(inside[k][1] - inside[k - 1][1]) / ((inside[k][0] - inside[k - 1][0]) || 1) * 100; mx = Math.max(mx, g); sum += g; } const slope = inside.length > 1 ? sum / (inside.length - 1) : 0;
+      const ticks = [0, 1, 2, 3].map(k => zmin + (zmax - zmin) * (k + 0.5) / 4);
+      const xt = []; const stp = [5, 10, 20, 25, 50, 100, 200, 250, 500, 1000].find(v => len / v <= 8) || 1000; for (let t = 0; t <= len; t += stp) xt.push(t);
+      return `<div class="sec"><div class="sec-h"><b style="color:${COL[q.lab]}">Pjūvis ${q.lab}–${q.lab}′</b><span>plote: ilgis ${fmt(ib - ia, 0)} m · aukščių skirtumas ${fmt(dz, 1)} m · vid. nuolydis ${fmt(slope, 1)} % · didž. ${fmt(mx, 0)} %</span></div>
+        <svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="Pjūvis ${q.lab}">
+        <rect x="${X(ia)}" y="${T}" width="${X(ib) - X(ia)}" height="${H - T - Bm}" fill="#eef4ea"/>
+        ${ticks.map(z => `<line x1="${L}" x2="${W - Rr}" y1="${Y(z)}" y2="${Y(z)}" stroke="#e3e0da"/><text x="${L - 6}" y="${Y(z) + 4}" font-size="10" text-anchor="end" fill="#7a756c">${fmt(z, 1)}</text>`).join('')}
+        ${xt.map(t => `<text x="${X(t)}" y="${H - 10}" font-size="10" text-anchor="middle" fill="#7a756c">${fmt(t, 0)}</text>`).join('')}
+        <path d="${path}L${X(ok[ok.length - 1][0])},${H - Bm}L${X(ok[0][0])},${H - Bm}Z" fill="${COL[q.lab]}" fill-opacity=".12"/>
+        <path d="${path}" fill="none" stroke="${COL[q.lab]}" stroke-width="2"/>
+        <line x1="${X(ia)}" x2="${X(ia)}" y1="${T}" y2="${H - Bm}" stroke="#3d5a2a" stroke-dasharray="3 3"/><line x1="${X(ib)}" x2="${X(ib)}" y1="${T}" y2="${H - Bm}" stroke="#3d5a2a" stroke-dasharray="3 3"/>
+        <text x="${(X(ia) + X(ib)) / 2}" y="${T + 12}" font-size="10" text-anchor="middle" fill="#3d5a2a">plotas</text>
+        <text x="${L}" y="${T - 4}" font-size="12" font-weight="700" fill="${COL[q.lab]}">${q.lab}</text><text x="${W - Rr}" y="${T - 4}" font-size="12" font-weight="700" fill="${COL[q.lab]}" text-anchor="end">${q.lab}′</text>
+        <text x="${W - Rr}" y="${H - 1}" font-size="9" text-anchor="end" fill="#9a958c">atstumas, m · aukštis LAS07, m</text></svg></div>`;
+    };
+    const ve = ((secs[0].f - secs[0].s) / 760) / ((zmax - zmin) / 146);
+    return `<h3>Reljefo pjūviai</h3><div class="vis">${plan}<div><p class="hint">Pjūviai nubrėžti automatiškai per ploto centrą: <b style="color:${COL.A}">A–A′</b> – išilgai ploto (ilgąja kraštine), <b style="color:${COL.B}">B–B′</b> – statmenai jai. Linijos tęsiasi ~15 % už ploto ribos, kad matytųsi aplinka; žalsvas fonas – pats plotas.</p>
+      <p class="src">Aukščiai paryškinti ~${fmt(ve, 0)} kartų (vertikalus mastelis didesnis už horizontalų).</p></div></div>${secs.map(chart).join('')}`;
   }
   const PROT = { np: 'Nacionalinis parkas', rp: 'Regioninis parkas', rez: 'Rezervatas', dr: 'Draustinis', bios: 'Biosferos poligonas', kt: 'Kita' };
   const HER = { pil: 'Piliakalnis', baz: 'Bažnyčia', dvr: 'Dvaras', kar: 'Karinis paveldas', kap: 'Kapinės', arc: 'Archeologija', pam: 'Paminklas', ind: 'Industrinis', sod: 'Sodyba', urb: 'Urbanistika', prk: 'Parkas', kt: 'Kita' };
@@ -357,7 +450,7 @@ window.Packages = function (A) {
         const t = await terrainStats(poly);
         return row('Aukštis centre', fmt(t.center, 1) + ' m') + row('Žemiausias / aukščiausias taškas', `${fmt(t.min, 1)} / ${fmt(t.max, 1)} m`) + row('Aukščių skirtumas', fmt(t.max - t.min, 1) + ' m')
           + row('Vidutinis nuolydis', fmt(t.mean, 1) + '°') + row('Didžiausias nuolydis', fmt(t.maxS, 1) + '°')
-          + histogram(t.hs) + `<p class="src">Aukščiai – atviras aukščių modelis (žingsnis ~${fmt(t.step, 1)} m), aukščių sistema LAS07. Tikslesniam projektavimui reikalinga topografinė nuotrauka.</p>`;
+          + await profilesHtml(poly).catch(e => { console.warn('pjūviai', e); return `<p class="hint">Pjūvių nepavyko paruošti: ${esc(e.message || String(e))}</p>`; }) + `<p class="src">Aukščiai – atviras aukščių modelis (žingsnis ~${fmt(t.step, 1)} m), aukščių sistema LAS07. Tikslesniam projektavimui reikalinga topografinė nuotrauka.</p>`;
       }),
       section(w, 'Gruntai, dirvožemis ir žemės danga', geoSec(poly, ['litho', 'geom', 'soil', 'erosion', 'peat', 'corine', 'agri', 'gwb'])),
       section(w, 'Apribojimai', () => constraintsHtml(poly, area)),
@@ -379,8 +472,15 @@ window.Packages = function (A) {
         return row('Gyventojai iki 1 km ≈', fmt(Math.round(r1.sum / 10) * 10)) + (r1.grid ? '<p class="src">Pagal 1 km² gardeles (2021 m. surašymas, VDA).</p>' : '<p class="src">Įvertis pagal savivaldybių gyventojų tankį (VDA).</p>');
       }),
       section(w, 'Teritorijų planavimas', async s => {
-        s.innerHTML = '<h2>Teritorijų planavimas</h2><div id="bp"><p class="load">Ieškoma galiojančių bendrųjų planų…</p></div><h3>Nuorodos</h3>' + linksHtml(poly, place)
-          + '<p class="src">Detaliųjų ir specialiųjų planų sprendinius ir sklypo reglamentus tikslinti TPDR ir savivaldybėje.</p>';
+        s.innerHTML = '<h2>Teritorijų planavimas</h2><div id="tpdImgs"><p class="load">Ruošiami planų vaizdai (TPDR)…</p></div><div id="bp"><p class="load">Ieškoma galiojančių bendrųjų planų…</p></div><h3>Nuorodos</h3>' + linksHtml(poly, place)
+          + '<p class="src">Planų vaizdai – Teritorijų planavimo dokumentų registras (TPDR), orientaciniai. Sprendinius ir sklypo reglamentus tikslinti TPDR dokumentuose ir savivaldybėje.</p>';
+        await planShots(w, poly).then(list => {
+          const el = s.querySelector('#tpdImgs'); if (!el) return;
+          el.innerHTML = list.length ? list.map(g => `<h3>${esc(g.title)}</h3><div class="vis plan-vis"><img src="${g.img}" alt="${esc(g.title)}">
+            <div>${g.legend.length ? `<ul class="plan-legend">${g.legend.map(it => `<li><img src="${it.img}" alt="">${esc(it.label)}</li>`).join('')}</ul>` : '<p class="hint">Legendos įrašų šiam plotui nerasta – žr. TPDR.</p>'}
+            ${g.docs.length ? `<p class="src">${g.docs.map(esc).join('<br>')}</p>` : ''}</div></div>`).join('')
+            : '<p class="hint">Šiam plotui TPDR registre bendrųjų ar detaliųjų planų sprendinių nerasta (arba TPDR serveris neatsakė).</p>';
+        });
         if (A.plans?.fillMunicipalityCard) await A.plans.fillMunicipalityCard(s.querySelector('#bp'), { lng: c[0], lat: c[1] });
         else s.querySelector('#bp').innerHTML = '';
         return null;
