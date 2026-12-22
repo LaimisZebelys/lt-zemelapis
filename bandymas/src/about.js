@@ -5,6 +5,7 @@
   const CONTACT_EMAIL = ['lt.zemelapis', 'gmail.com'].join('@');
   const DONATE_URL = '';      // aukų nuoroda (Contribee, Buy Me a Coffee ir pan.) – kai bus sukurta paskyra
   const NEWS = [
+    ['2026-12-22', 'LiDAR medžiai patikslinti: tiltai, stulpai, žibintai ir pastatų kraštai nebelaikomi medžiais – jie rodomi kaip atskiri objektai (tiltai, stulpai, registre nesantys statiniai).'],
     ['2026-12-22', 'LiDAR „Tikslus reljefas“ dabar tikras 3D: žemėlapio paviršius iškeliamas pagal LiDAR (realiu masteliu), pastatai ir medžiai stovi ant jo; už LiDAR ribų – įprastas reljefas.'],
     ['2026-12-22', 'Legendoje prie kiekvieno sluoksnio – mygtukas ×: sluoksnį išjungsi neieškodamas jo meniu.'],
     ['2026-12-22', 'LiDAR bandymas Kaune (100 km²): tikslus reljefas 0,5 m, išmatuoti pastatų aukščiai su stogo tipais ir medžiai 3D (meniu Reljefas). Projektuotojo paketas šioje teritorijoje naudoja LiDAR reljefą (1–2 m tinklelis) ir išmatuotus pastatų aukščius.'],

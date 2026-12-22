@@ -178,11 +178,11 @@ def read_laz(fn, need_extra=False):
     import laspy
     with laspy.open(fn) as f:
         h = f.header
-        xs, ys, zs, cs, rn = [], [], [], [], []
+        xs, ys, zs, cs, rn, nr = [], [], [], [], [], []
         for ch in f.chunk_iterator(5_000_000):
             xs.append(np.asarray(ch.x)); ys.append(np.asarray(ch.y)); zs.append(np.asarray(ch.z, dtype=np.float32))
-            cs.append(np.asarray(ch.classification, dtype=np.uint8)); rn.append(np.asarray(ch.return_number, dtype=np.uint8))
-    return dict(x=np.concatenate(xs), y=np.concatenate(ys), z=np.concatenate(zs), c=np.concatenate(cs), r=np.concatenate(rn), header=h)
+            cs.append(np.asarray(ch.classification, dtype=np.uint8)); rn.append(np.asarray(ch.return_number, dtype=np.uint8)); nr.append(np.asarray(ch.number_of_returns, dtype=np.uint8))
+    return dict(x=np.concatenate(xs), y=np.concatenate(ys), z=np.concatenate(zs), c=np.concatenate(cs), r=np.concatenate(rn), n=np.concatenate(nr), header=h)
 
 
 def cmd_info(a):
@@ -273,6 +273,7 @@ def footprints(bounds, cache):
     return gdf
 
 
+LAB = {}
 ROOF = ['plokščias', 'vienšlaitis', 'dvišlaitis', 'keturšlaitis', 'sudėtingas']
 
 
@@ -316,6 +317,7 @@ def buildings(pts, dtm, dsm, x0, y1, bounds, cache):
     tr = from_origin(x0, y1, RES, RES)
     shapes = [(g, i + 1) for i, g in enumerate(gdf.geometry) if g is not None and not g.is_empty]
     lab = rasterize(shapes, out_shape=(H, W), transform=tr, fill=0, dtype='int32', all_touched=False)
+    LAB['lab'] = lab
     # pastatų taškai (6 kl.; jei klasifikacijos nėra – visi ne žemės taškai > 2 m)
     x, y, z, c = pts['x'], pts['y'], pts['z'], pts['c']
     ix = ((x - x0) / RES).astype(np.int64); iy = ((y1 - y) / RES).astype(np.int64)
@@ -361,26 +363,85 @@ def buildings(pts, dtm, dsm, x0, y1, bounds, cache):
 
 
 # ───────────────────────── medžiai ─────────────────────────
-def trees(chm, x0, y1, min_h=3.0):
-    from scipy.ndimage import gaussian_filter, maximum_filter, label
+def vegetation(pts, chm, dtm, x0, y1, footprints_lab, min_h=3.0):
+    """Augmenijos klasės (3–5) taškai → medžiai, stulpai, tiltai / kiti statiniai.
+    Automatinė NŽT klasifikacija į „aukštą augmeniją“ kartais priskiria ir tiltus, stulpus, žibintus, pastatų kraštus.
+    Skiriama pagal: (1) ar lazeris praeina kiaurai (medžio lajoje vienas impulsas duoda kelis atspindžius, plokščiame
+    paviršiuje – vieną), (2) paviršiaus nelygumą (laja nelygi, tilto denis lygus), (3) dydį (stulpas – siauras),
+    (4) atstumą iki pastato (sienų ir stogų kraštų taškai)."""
+    from scipy.ndimage import gaussian_filter, maximum_filter, label, binary_dilation, binary_opening, uniform_filter, find_objects
     from scipy.spatial import cKDTree
-    c = np.nan_to_num(chm, nan=0.0)
-    s = gaussian_filter(c, 1.0)
-    mx = maximum_filter(s, size=7)  # ~3,5 m langas
-    peaks = (s == mx) & (s >= min_h)
+    from rasterio.features import shapes
+    H, W = chm.shape
+    x, y, c, nret = pts['x'], pts['y'], pts['c'], pts['n']
+    v = np.isin(c, VEG)
+    ix = ((x[v] - x0) / RES).astype(np.int64); iy = ((y1 - y[v]) / RES).astype(np.int64)
+    ok = (ix >= 0) & (ix < W) & (iy >= 0) & (iy < H)
+    k = iy[ok] * W + ix[ok]
+    cnt = np.bincount(k, minlength=W * H).reshape(H, W).astype(np.float32)
+    mul = np.bincount(k, (nret[v][ok] > 1).astype(np.float64), minlength=W * H).reshape(H, W).astype(np.float32)
+    # 3×3 langelių (1,5 m) vidurkiai – kad pavieniai taškai nelemtų
+    cs, ms = uniform_filter(cnt, 3), uniform_filter(mul, 3)
+    multi = np.where(cs > 0, ms / np.maximum(cs, 1e-6), 0)
+    c0 = np.nan_to_num(chm, nan=0.0)
+    m1 = uniform_filter(c0, 3); m2 = uniform_filter(c0 * c0, 3)
+    rough = np.sqrt(np.maximum(m2 - m1 * m1, 0))
+    high = c0 > 2.0
+    inbld = footprints_lab > 0 if footprints_lab is not None else np.zeros_like(high)
+    # „pastatų“ (6 kl.) taškai be GRPK kontūro – tiltai, estakados, stogeliai, tribūnos (pvz. pėsčiųjų tiltas į Nemuno salą)
+    b = pts['c'] == 6
+    bx = ((x[b] - x0) / RES).astype(np.int64); by = ((y1 - y[b]) / RES).astype(np.int64)
+    okb = (bx >= 0) & (bx < W) & (by >= 0) & (by < H)
+    zt = np.full(W * H, np.nan, np.float32); kk = by[okb] * W + bx[okb]; zz = pts['z'][b][okb]
+    if len(kk):
+        o = np.lexsort((zz, kk)); kk, zz = kk[o], zz[o]; last = np.r_[kk[1:] != kk[:-1], True]; zt[kk[last]] = zz[last]
+    zt = zt.reshape(H, W) - dtm
+    b6 = np.nan_to_num(zt, nan=0) > 2.0
+    b6 &= ~binary_dilation(inbld, iterations=6)  # stogų iškyšos ir sienų taškai iki 3 m nuo kontūro – ne atskiri statiniai
+    b6 = binary_opening(binary_dilation(b6, iterations=1), iterations=1)
+    near_bld = binary_dilation(inbld, iterations=4)
+    # plokšti, kiaurai nepraleidžiantys augmenijos klasės paviršiai – irgi statiniai
+    flat = high & (multi < 0.12) & (rough < 0.35) & ~near_bld
+    flat = binary_opening(flat, iterations=2) | b6
+    c0 = np.where(b6 & ~high, np.nan_to_num(zt, nan=0), c0)
+    objs = []
+    lab_f, nf = label(flat)
+    for i, sl in enumerate(find_objects(lab_f), 1):
+        m = lab_f[sl] == i; a = m.sum() * RES * RES
+        if a < 30: continue
+        hh = c0[sl][m]; top = float(np.median(hh))
+        hs, ws = m.shape; elong = max(hs, ws) / max(1, min(hs, ws))
+        for geom, val in shapes(m.astype(np.uint8), mask=m, transform=(RES, 0, x0 + sl[1].start * RES, 0, -RES, y1 - sl[0].start * RES)):
+            if val != 1: continue
+            from shapely.geometry import shape as shp
+            g = shp(geom).simplify(0.4)
+            if g.area < 30: continue
+            mrr = g.minimum_rotated_rectangle; cc = list(mrr.exterior.coords)
+            e1 = math.dist(cc[0], cc[1]); e2 = math.dist(cc[1], cc[2]); Lm, Wm = max(e1, e2), max(min(e1, e2), 0.1)
+            # tiltas / estakada – ilgas ir siauras (bent 4 kartus ilgesnis už plotį, ne platesnis nei 35 m)
+            kind = 'tiltas' if Lm / Wm >= 4 and 3 <= Wm <= 35 and Lm >= 30 and g.area >= 150 and top >= 3 else 'statinys'
+            objs.append({'t': kind, 'h': round(top, 1), 'a': round(g.area), 'g': [[round(px, 2), round(py, 2)] for px, py in g.exterior.coords]})
+    # medžiai: laja be plokščių paviršių ir be pastatų kraštų
+    near_st = binary_dilation(flat, iterations=4)  # turėklai, tilto kraštai, statinio sienos
+    canopy = high & ~flat & ~near_bld & ~near_st
+    sm = gaussian_filter(np.where(canopy, c0, 0), 1.0)
+    mx = maximum_filter(sm, size=7)
+    peaks = (sm == mx) & (sm >= min_h) & canopy
     py, px = np.nonzero(peaks)
-    if not len(py): return []
-    canopy = s > 2.0
-    cy, cx = np.nonzero(canopy)
-    tree = cKDTree(np.c_[py, px])
-    d, nn = tree.query(np.c_[cy, cx], distance_upper_bound=20)
-    okk = np.isfinite(d)
-    area = np.bincount(nn[okk], minlength=len(py)) * RES * RES
-    out = []
-    for i in range(len(py)):
-        out.append({'x': round(x0 + (px[i] + 0.5) * RES, 2), 'y': round(y1 - (py[i] + 0.5) * RES, 2),
-                    'h': round(float(c[py[i], px[i]]), 1), 'rl': round(math.sqrt(area[i] / math.pi), 1)})
-    return out
+    trees = []
+    if len(py):
+        cy, cx = np.nonzero(canopy)
+        d, nn = cKDTree(np.c_[py, px]).query(np.c_[cy, cx], distance_upper_bound=20)
+        okk = np.isfinite(d)
+        area = np.bincount(nn[okk], minlength=len(py)) * RES * RES
+        mfrac = np.bincount(nn[okk], multi[cy[okk], cx[okk]], minlength=len(py)) / np.maximum(np.bincount(nn[okk], minlength=len(py)), 1)
+        for i in range(len(py)):
+            hx = float(c0[py[i], px[i]]); X = round(x0 + (px[i] + 0.5) * RES, 2); Y = round(y1 - (py[i] + 0.5) * RES, 2)
+            # stulpas / žibintas: siauras ir aukštas, lazeris kiaurai beveik nepraeina
+            if area[i] < 3.0 or (area[i] < 6 and hx > 3 * math.sqrt(area[i]) and mfrac[i] < 0.2):
+                objs.append({'t': 'stulpas', 'h': round(hx, 1), 'x': X, 'y': Y}); continue
+            trees.append({'x': X, 'y': Y, 'h': round(hx, 1), 'rl': round(math.sqrt(area[i] / math.pi), 1)})
+    return trees, objs
 
 
 # ───────────────────────── apdorojimas ─────────────────────────
@@ -407,14 +468,16 @@ def process_tile(fn, force=False):
     write_tif(os.path.join(od, 'dtm.tif'), dtm, x0, y1, desc='Žemės paviršius (DTM), LAS07, m')
     write_tif(os.path.join(od, 'dsm.tif'), dsm, x0, y1, desc='Paviršius su objektais (DSM), LAS07, m')
     write_tif(os.path.join(od, 'chm.tif'), chm, x0, y1, nodata=None, desc='Augmenijos aukštis virš žemės, m')
+    LAB.clear()
     bl = buildings(pts, dtm, dsm, x0, y1, (x0, y0, x1, y1), os.path.join(od, 'grpk.geojson'))
-    tr = trees(chm, x0, y1)
+    tr, ob = vegetation(pts, chm, dtm, x0, y1, LAB.get('lab'))
     json.dump(bl, open(os.path.join(od, 'pastatai.json'), 'w'), ensure_ascii=False)
     json.dump(tr, open(os.path.join(od, 'medziai.json'), 'w'))
+    json.dump(ob, open(os.path.join(od, 'objektai.json'), 'w'))
     area = (h.maxs[0] - h.mins[0]) * (h.maxs[1] - h.mins[1])
     info = {'lapas': name, 'taskai': int(h.point_count), 'tankis': round(h.point_count / max(area, 1), 1),
             'zeme_dalis': round(float(np.isfinite(dtm_raw).mean()), 3), 'bbox': [x0, y0, x1, y1],
-            'pastatai': len(bl), 'pastatai_su_aukstu': sum(1 for b in bl if b.get('q')), 'medziai': len(tr),
+            'pastatai': len(bl), 'pastatai_su_aukstu': sum(1 for b in bl if b.get('q')), 'medziai': len(tr), 'objektai': len(ob),
             'sek': round(time.time() - t0, 1), 'data': str(h.creation_date or '')}
     json.dump(info, open(done, 'w'), ensure_ascii=False, indent=1)
     return info
@@ -562,6 +625,27 @@ def cmd_zemelapis(a):
         subprocess.run(['tippecanoe', '-o', P('isvestis', 'medziai.pmtiles'), '--force', '-l', 't', '-Z15', '-z16', '-r1', '--no-feature-limit', '--no-tiny-polygon-reduction',
                         '--no-tile-size-limit', '--quiet', '--attribution', attr(), gj], check=True)
     log(f'medžiai: {len(feats)} → medziai.geojson / medziai.pmtiles')
+    # kiti objektai, kuriuos automatinė klasifikacija buvo priskyrusi augmenijai ar pastatams be kontūro
+    of = []
+    for d in dirs:
+        fn = os.path.join(d, 'objektai.json')
+        if not os.path.exists(fn): continue
+        for o in json.load(open(fn)):
+            if o['t'] == 'stulpas':
+                r = 0.25; ring = [(o['x'] - r, o['y'] - r), (o['x'] + r, o['y'] - r), (o['x'] + r, o['y'] + r), (o['x'] - r, o['y'] + r)]
+                hb = 0
+            else:
+                ring = [tuple(p) for p in o['g'][:-1]]
+                hb = round(max(0.0, o['h'] - 1.2), 1) if o['t'] == 'tiltas' else 0
+            ring = [[round(a, 7), round(b, 7)] for a, b in (tf.transform(px, py) for px, py in ring)]; ring.append(ring[0])
+            of.append({'type': 'Feature', 'geometry': {'type': 'Polygon', 'coordinates': [ring]}, 'properties': {'t': o['t'], 'h': o['h'], 'hb': hb, 'a': o.get('a')}})
+    gj2 = P('isvestis', 'objektai.geojson')
+    json.dump({'type': 'FeatureCollection', 'features': of}, open(gj2, 'w'))
+    if of and subprocess.run(['which', 'tippecanoe'], capture_output=True).returncode == 0:
+        subprocess.run(['tippecanoe', '-o', P('isvestis', 'objektai.pmtiles'), '--force', '-l', 'o', '-Z13', '-z16', '--no-feature-limit', '--no-tiny-polygon-reduction',
+                        '--no-tile-size-limit', '--quiet', '--attribution', attr(), gj2], check=True)
+    import collections
+    log(f'kiti objektai: {dict(collections.Counter(f["properties"]["t"] for f in of))} → objektai.pmtiles')
 
 
 # ───────────────────────── sintetinis testas ─────────────────────────

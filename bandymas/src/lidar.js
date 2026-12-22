@@ -56,6 +56,10 @@
         map.addLayer({ id: 'lidar-bld', type: 'fill-extrusion', source: 'lidar-bld', 'source-layer': 'b', minzoom: 13,
           paint: { 'fill-extrusion-color': ['match', ['get', 'r'], 0, ROOF_COL[0], 1, ROOF_COL[1], 2, ROOF_COL[2], 3, ROOF_COL[3], ROOF_COL[4]],
             'fill-extrusion-height': ['interpolate', ['linear'], ['zoom'], 13, 0, 13.8, ['coalesce', ['get', 'hm'], ['get', 'h']]], 'fill-extrusion-opacity': 0.92, 'fill-extrusion-vertical-gradient': true } }, before());
+        map.addSource('lidar-obj', { type: 'vector', url: url(cfg.obj), attribution: ATTR });
+        map.addLayer({ id: 'lidar-obj', type: 'fill-extrusion', source: 'lidar-obj', 'source-layer': 'o', minzoom: 14,
+          paint: { 'fill-extrusion-color': ['match', ['get', 't'], 'tiltas', '#ced4da', 'stulpas', '#495057', '#9aa0a6'],
+            'fill-extrusion-base': ['get', 'hb'], 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-opacity': 0.95 } }, before());
         map.addLayer({ id: 'lidar-med', type: 'fill-extrusion', source: 'lidar-med', 'source-layer': 't', minzoom: 14,
           paint: { 'fill-extrusion-color': ['interpolate', ['linear'], ['get', 'h'], 3, '#b2f2bb', 10, '#51cf66', 20, '#2b8a3e', 30, '#1b4d2a'],
             'fill-extrusion-base': ['*', ['get', 'h'], 0.35], 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-opacity': 0.85 } }, before());
@@ -63,7 +67,7 @@
     }
     const vis = (id, v) => map.getLayer(id) && map.setLayoutProperty(id, 'visibility', v ? 'visible' : 'none');
     function apply() {
-      vis('lidar-hill', st.rel); vis('lidar-bld', st.bld); vis('lidar-med', st.med);
+      vis('lidar-hill', st.rel); vis('lidar-bld', st.bld); vis('lidar-med', st.med); vis('lidar-obj', st.med);
       vis('lidar-cov', st.rel || st.bld || st.med);
       legend();
     }
@@ -71,7 +75,7 @@
       if (!(st.rel || st.bld || st.med)) return LegendDock.remove('lidar');
       LegendDock.set('lidar', { match: '^lidar-', title: `LiDAR · ${esc(cfg.name)}`,
         html: `${st.bld ? `<p class="ld-txt">Pastatai pagal stogo tipą:</p><ul class="geo-sw">${ROOF.map((r, i) => `<li><i style="background:${ROOF_COL[i]}"></i>${r}</li>`).join('')}</ul>` : ''}
-          ${st.med ? '<p class="ld-txt">Medžiai – lajos aukštis ir plotis (žalesnis – aukštesnis).</p>' : ''}
+          ${st.med ? `<p class="ld-txt">Medžiai – lajos aukštis ir plotis (žalesnis – aukštesnis).</p><ul class="geo-sw"><li><i style="background:#ced4da"></i>tiltai, estakados</li><li><i style="background:#9aa0a6"></i>statiniai, kurių nėra pastatų registre</li><li><i style="background:#495057"></i>stulpai, žibintai</li></ul>` : ''}
           <p class="ld-txt">Mėlyna punktyrinė linija – kur LiDAR duomenys jau paruošti.</p>`,
         about: `Lėktuvu skenuotas taškų debesis (${esc(cfg.year)} m., ~15 tšk./m²), apdorotas mūsų: reljefas 0,5 m, pastatų aukščiai ir stogo forma pagal GRPK kontūrus, medžiai. ${ATTR}. Duomenys klasifikuoti automatiškai – pasitaiko klaidų.` });
     }
@@ -95,10 +99,17 @@
       bldUrl: () => new URL(cfg.base + cfg.bld, document.baseURI).href,
       attribution: ATTR,
       click(e) {
-        const L = ['lidar-bld', 'lidar-med'].filter(id => map.getLayer(id) && map.getLayoutProperty(id, 'visibility') !== 'none');
+        const L = ['lidar-bld', 'lidar-med', 'lidar-obj'].filter(id => map.getLayer(id) && map.getLayoutProperty(id, 'visibility') !== 'none');
         if (!L.length) return false;
         const f = map.queryRenderedFeatures(e.point, { layers: L })[0]; if (!f) return false;
         const p = f.properties, row = (k, v) => v != null && v !== '' ? `<div class="kv"><span>${k}</span><b>${v}</b></div>` : '';
+        if (f.layer.id === 'lidar-obj') {
+          const T = { tiltas: ['Tiltas, estakada', 'Ilgas siauras plokščias paviršius virš žemės ar vandens.'], stulpas: ['Stulpas, žibintas ar kitas siauras objektas', 'Aukštas, bet siauras – ne medis.'],
+            statinys: ['Statinys, kurio nėra pastatų registre', 'Pvz. stogelis, tribūna, naujas pastatas ar konstrukcija.'] }[p.t] || ['Objektas', ''];
+          showCard(`<p class="eyebrow">LiDAR objektas</p><h3>${T[0]}</h3>${row('Aukštis virš žemės', fmt(p.h, 1) + ' m')}${p.a ? row('Plotas', fmt(p.a) + ' m²') : ''}
+            <p class="src">${T[1]} Atpažinta automatiškai pagal taškų formą – gali būti klaidų. ${esc(ATTR)}</p>`);
+          return true;
+        }
         if (f.layer.id === 'lidar-med') {
           showCard(`<p class="eyebrow">Medis (LiDAR)</p><h3>${fmt(p.h, 1)} m aukščio</h3>${row('Lajos skersmuo', `≈ ${fmt(p.rl * 2, 1)} m`)}
             <p class="src">Rastas automatiškai iš augmenijos taškų – medžiai, kurių lajos susiliejusios, gali būti sujungti. ${esc(ATTR)}</p>`);
