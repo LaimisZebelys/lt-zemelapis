@@ -492,11 +492,14 @@ window.Packages = function (A) {
     const s = w.document.createElement('section');
     s.innerHTML = `<h2>3D failai</h2><p class="hint noprint">Reljefas, horizontalės, ploto riba, pastatai, keliai ir takai, vanduo, kaimyniniai sklypai. Plotas ir aplinka – atskiri sluoksniai (RELJEFAS ir RELJEFAS_APLINKA), aplinką galima paslėpti. Koordinatės LKS94, aukščiai LAS07.</p>
       <p class="noprint ctxrow"><label>Aplinka aplink plotą <select id="ctxM"><option value="0">be aplinkos – tik plotas</option><option value="50">50 m</option><option value="100">100 m</option><option value="200">200 m</option></select></label> <small class="hint">Galioja failams ir ZIP.</small></p>
+      <p class="noprint ctxrow"><label><input type="checkbox" id="bldDet"> Pastatai su sienomis, aukštais ir stogais</label> <small class="hint">Revit – atskiros sienos, perdangos ir stogas (šlaitinis, kur žinomas iš LiDAR). Rekomenduojama iki 0,5 km² su aplinka (~400 pastatų); didesniam plotui automatiškai – paprasti blokai.</small></p>
       <p class="printonly hint">3D modelius (IFC – Revit, ArchiCAD; DXF – AutoCAD, Civil 3D; OBJ – Blender) su reljefu, horizontalėmis, ploto kontūru ir pastatais atsisiųsi svetainėje lt-zemelapis.lt – atsidarius šią ataskaitą, jos apačioje. PDF faile jų nėra.</p><div class="files"><button data-k="ifc">IFC (Revit, ArchiCAD)</button><button data-k="dxf">DXF (AutoCAD, Civil 3D)</button><button data-k="obj">OBJ (Blender)</button></div><p class="hint" id="fprog"></p>`;
     w.document.getElementById('m').appendChild(s);
     const sel = s.querySelector('#ctxM'); sel.value = localStorage.getItem('ltz-ctx-m') || '100';
     sel.onchange = () => localStorage.setItem('ltz-ctx-m', sel.value);
-    s.querySelector('.files').onclick = e => { const k = e.target.closest('[data-k]')?.dataset.k; if (k) A.exportFile(k, { ...poly, properties: { ...(poly.properties || {}), name: meta.fileName || meta.name } }, s.querySelector('#fprog'), { margin: +sel.value }); };
+    const det = s.querySelector('#bldDet'); det.checked = localStorage.getItem('ltz-bld-det') !== '0';
+    det.onchange = () => localStorage.setItem('ltz-bld-det', det.checked ? '1' : '0');
+    s.querySelector('.files').onclick = e => { const k = e.target.closest('[data-k]')?.dataset.k; if (k) A.exportFile(k, { ...poly, properties: { ...(poly.properties || {}), name: meta.fileName || meta.name } }, s.querySelector('#fprog'), { margin: +sel.value, detail: det.checked }); };
   }
 
   async function nature(w, poly, meta) {
@@ -677,7 +680,7 @@ KOORDINAČIŲ IR AUKŠČIŲ SISTEMOS
 
 TIKSLUMAS
 ${window.ltLidarDem?.(meta.poly || {}) ? '  Reljefas ir pastatų aukščiai – LiDAR matavimas (NŽT Lidar_DR_LT, ' + (window.ltLidarYear || '') + ' m., reljefo tinklelis 1–2 m); paklaida ~0,1–0,3 m.\n  Šaltinis: ' + (window.ltLidarAttr || '') : '  Reljefas – atviras aukščių modelis (žingsnis ~5 m); pastatų aukščiai – ES DBSM, OSM arba įvertis pagal paskirtį.'}
-  Duomenys tinka ankstyvai projekto stadijai ir galimybių studijai. Jie nepakeičia geodezinės nuotraukos,
+${meta.detNote ? '  ' + meta.detNote[0].toUpperCase() + meta.detNote.slice(1) + '.\n' : '  Pastatai – automatinis supaprastintas modelis: išorinės sienos, perdangos kiekviename aukšte (aukštų skaičius – įvertis, ~3 m aukštui), stogas (šlaitinis – kur stogo tipas žinomas iš LiDAR).\n'}  Duomenys tinka ankstyvai projekto stadijai ir galimybių studijai. Jie nepakeičia geodezinės nuotraukos,
   inžinerinių tyrinėjimų ir oficialių registrų išrašų.
 
 ŠALTINIAI IR LICENCIJOS
@@ -707,16 +710,18 @@ ${window.ltLidarDem?.(meta.poly || {}) ? '  Reljefas ir pastatų aukščiai – 
         add('3D/reljefo_taskai_Revit.csv', P.content.revit); add('3D/reljefo_taskai_LKS94.csv', P.content.lks);
         add('3D/Revit_atskaitos_taskas.txt', `Revit modelio (IFC ir reljefo_taskai_Revit.csv) pradžios taškas 0,0,0 atitinka:\r\nLKS94 X (rytai) = ${P.content.origin.E.toFixed(0)} m\r\nLKS94 Y (šiaurė) = ${P.content.origin.N.toFixed(0)} m\r\nAukštis LAS07 = ${P.content.origin.H} m\r\n\r\nRevit: Manage › Coordinates › Specify Coordinates at a Point – įvesk šias reikšmes projekto pradžios taške, kad bendros koordinatės sutaptų su LKS94.\r\n`);
       }
+      let detNote = '';
       for (const [k, o] of [['ifc', {}], ['dxf', {}], ['dxf', { revit: true }], ['obj', {}]]) {
         pr.textContent = o.revit ? 'Kuriamas DXF planas Revit programai…' : `Kuriamas ${k.toUpperCase()}…`;
-        const r = await A.exportFile(k, { ...poly, properties: { ...(poly.properties || {}), name: meta.fileName || meta.name } }, pr, { collect: true, margin, ...o });
+        const r = await A.exportFile(k, { ...poly, properties: { ...(poly.properties || {}), name: meta.fileName || meta.name } }, pr, { collect: true, margin, detail: w.document.getElementById('bldDet')?.checked ?? true, ...o });
+        if (r?.detailNote) detNote = r.detailNote;
         if (!r) continue;
         add(`3D/${r.name}`, typeof r.content === 'string' ? r.content : r.content instanceof Blob ? new Uint8Array(await r.content.arrayBuffer()) : r.content);
         // spalvos Blender ir kitoms programoms
         if (k === 'obj') add(`3D/${r.name.replace(/\.obj$/, '.mtl')}`, MTL);
       }
     }
-    add('SKAITYK.txt', readme(type, { ...meta, poly }, list.slice(), turf.area(poly)));
+    add('SKAITYK.txt', readme(type, { ...meta, poly, detNote: typeof detNote === 'string' ? detNote : '' }, list.slice(), turf.area(poly)));
     pr.textContent = 'Glaudinama…';
     const z = zipSync(files);
     const url = URL.createObjectURL(new Blob([z], { type: 'application/zip' }));

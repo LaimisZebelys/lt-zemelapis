@@ -211,8 +211,20 @@
   };
 
   // OBJ pastatų dalis: ground(lon,lat) → žemės aukštis, toLocal(lon,lat) → [x, z] metrais, vOffset – reljefo viršūnių skaičius
-  window.buildingsOBJ = function (list, { ground, toLocal, vOffset = 0 }) {
+  window.buildingsOBJ = function (list, { ground, toLocal, vOffset = 0, detail = false, E0 = 0, N0 = 0 }) {
     const out = ['o pastatai']; let v = vOffset;
+    if (detail) {  // sienos iki stogo ir šlaitiniai stogai; perdangos – atskiras objektas
+      const V = q => `v ${(q[0] - E0).toFixed(2)} ${q[2].toFixed(2)} ${(-(q[1] - N0)).toFixed(2)}`, roofs = ['o stogai'], floors = ['o perdangos'];
+      const ms = list.map(b => modelExport.bldModel(b, ground)).filter(Boolean);
+      // viršūnės numeruojamos failo eilės tvarka – todėl kiekvienas objektas (sienos, stogai, perdangos) rašomas ištisai
+      for (const m of ms) for (const w of m.walls) { out.push(...w.map(V), `f ${v + 1} ${v + 2} ${v + 3}`, `f ${v + 1} ${v + 3} ${v + 4}`); v += 4; }
+      for (const m of ms) for (const t of m.roof) { roofs.push(...t.map(V), `f ${v + 1} ${v + 3} ${v + 2}`); v += 3; }
+      for (const m of ms) for (const rs of m.rings) for (const fz of m.floors.slice(1)) {
+        let tr; try { tr = turf.tesselate(turf.polygon(rs.map(r => [...r, r[0]]))).features; } catch { tr = []; }
+        for (const t of tr) { floors.push(...t.geometry.coordinates[0].slice(0, 3).map(([E, N]) => V([E, N, fz])), `f ${v + 1} ${v + 3} ${v + 2}`); v += 3; }
+      }
+      return { text: [...out, ...roofs, ...(floors.length > 1 ? floors : [])].join('\n'), vCount: v - vOffset };
+    }
     for (const b of list) {
       const g0 = ground(b.c[0], b.c[1]); if (!Number.isFinite(g0)) continue;
       const polys = b.geom.type === 'Polygon' ? [b.geom.coordinates] : b.geom.coordinates;

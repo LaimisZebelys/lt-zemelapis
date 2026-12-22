@@ -5,6 +5,7 @@
   const CONTACT_EMAIL = ['lt.zemelapis', 'gmail.com'].join('@');
   const DONATE_URL = '';      // aukų nuoroda (Contribee, Buy Me a Coffee ir pan.) – kai bus sukurta paskyra
   const NEWS = [
+    ['2026-12-22', 'Projektuotojo 3D failuose pastatai su sienomis, perdangomis kiekviename aukšte ir stogu (LiDAR zonoje – dvišlaičiai ir keturšlaičiai stogai), iki 0,5 km² ploto. Keliai, geležinkeliai ir vandenys 3D modeliui dabar imami iš OpenFreeMap – greičiau ir patikimiau.'],
     ['2026-12-22', 'LiDAR medžiai patikslinti: tiltai, stulpai, žibintai ir pastatų kraštai nebelaikomi medžiais – jie rodomi kaip atskiri objektai (tiltai, stulpai, registre nesantys statiniai).'],
     ['2026-12-22', 'LiDAR „Tikslus reljefas“ dabar tikras 3D: žemėlapio paviršius iškeliamas pagal LiDAR (realiu masteliu), pastatai ir medžiai stovi ant jo; už LiDAR ribų – įprastas reljefas.'],
     ['2026-12-22', 'Legendoje prie kiekvieno sluoksnio – mygtukas ×: sluoksnį išjungsi neieškodamas jo meniu.'],

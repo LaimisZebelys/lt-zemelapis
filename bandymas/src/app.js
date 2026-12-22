@@ -942,12 +942,16 @@ async function exportCurrent(kind, f = cardFeature?.f, prog = $('#prog'), opts =
     const res = await exportTerrain(area, { tiles: C.dem.tiles, onProgress: x => prog.textContent = `Renkami aukščių duomenys… ${Math.round(x * 100)}%` });
     const base = (f.properties?.name || 'reljefas').replace(/[^\p{L}\p{N} _-]/gu, '').trim().replace(/\s+/g, '_') || 'reljefas';
     const i = res.info;
-    let extra = '', blist = [], extras = null;
+    let extra = '', blist = [], extras = null, detail = false;
     if (model && kind !== 'pts') {
       // pastatai – visada (nebereikia įjungti sluoksnio „3D pastatai“), visame aplinkos stačiakampyje
       prog.textContent = 'Renkami pastatai…';
       const b = buildings ? await buildings.within(area) : { list: [], note: 'pastatų modulis neįkeltas' };
       blist = b.list; res.info.bld = b.list.length; res.info.bldNote = b.note;
+      // detalūs pastatai (sienos, aukštai, stogai) – tik mažesniam plotui, kitaip failai per dideli
+      const aKm2 = turf.area(area) / 1e6;
+      detail = opts.detail !== false && aKm2 <= modelExport.DETAIL_KM2 && b.list.length <= modelExport.DETAIL_MAX;
+      if (opts.detail !== false && !detail) res.info.detailNote = `pastatai – paprasti blokai (plotas su aplinka ${fmt(aKm2, 2)} km², pastatų ${b.list.length}; detalūs – iki ${modelExport.DETAIL_KM2} km² ir ${modelExport.DETAIL_MAX} pastatų)`;
       // vietinės koordinatės (x = E−E0, y = N−N0) ↔ lon/lat (afininis atvaizdis – mažame plote paklaida milimetrų)
       const { E0, N0 } = res.mesh, [w, s, e, n] = turf.bbox(area), [E1, N1] = toLKS94(e, s), [E2, N2] = toLKS94(w, n);
       const a11 = (E1 - E0) / (e - w), a12 = (E2 - E0) / (n - s), a21 = (N1 - N0) / (e - w), a22 = (N2 - N0) / (n - s), det = a11 * a22 - a12 * a21;
@@ -958,7 +962,7 @@ async function exportCurrent(kind, f = cardFeature?.f, prog = $('#prog'), opts =
       } catch (err) { console.warn('aplinka', err); extras = null; }
       if (kind === 'obj') {
         let v = res.vCount;
-        if (b.list.length) { const bo = buildingsOBJ(b.list, { ground: res.ground, toLocal: res.toLocal, vOffset: v }); extra += '\n' + bo.text; v += bo.vCount; }
+        if (b.list.length) { const bo = buildingsOBJ(b.list, { ground: res.ground, toLocal: res.toLocal, vOffset: v, detail, E0: res.mesh.E0, N0: res.mesh.N0 }); extra += '\n' + bo.text; v += bo.vCount; }
         // OBJ: Y aukštyn, z = −(N−N0)
         const V = p => `v ${p[0].toFixed(2)} ${p[2].toFixed(2)} ${(-p[1]).toFixed(2)}`, groups = {};
         for (const sf of extras?.surfaces || []) (groups[sf.layer] ||= []).push(sf);
@@ -993,13 +997,14 @@ async function exportCurrent(kind, f = cardFeature?.f, prog = $('#prog'), opts =
       const withMat = shifted.split('\n').flatMap(l => l.startsWith('o ') ? [l, 'usemtl ' + (MAT[l.slice(2).trim()] || 'kita')] : [l]).join('\n');
       download(base + '.obj', `mtllib ${base}.mtl\n# lt-zemelapis.lt – ${base}\n# Modelio pradžia (0,0,0) = LKS94 X ${O.E.toFixed(0)}, Y ${O.N.toFixed(0)}, aukštis LAS07 ${O.H} m. Y ašis – aukštis, metrai.\n# Blender: File › Import › Wavefront (.obj); paspausk Home (rodyti viską); jei dalis nesimato – N › View › Clip End 10000 m.\n` + withMat, 'text/plain');
     }
-    else if (kind === 'ifc') { prog.textContent = 'Kuriamas IFC…'; download(base + '.ifc', modelExport.ifc({ mesh: res.mesh, buildings: blist, ground: res.ground, name: base, useName: u => buildings?.useName(u), srcName: x => buildings?.srcName(x), boundary: f.geometry?.type?.includes('Polygon') ? f : null, props: f.properties || {}, extras }), 'application/x-step'); }
-    else if (kind === 'dxf') { prog.textContent = 'Kuriamas DXF…'; const org = opts.revit ? modelExport.points({ mesh: res.mesh, boundary: f.geometry?.type?.includes('Polygon') ? f : null }).origin : null; download(base + (org ? '_Revit_planas' : '') + '.dxf', modelExport.dxf({ origin: org, mesh: res.mesh, buildings: blist, ground: res.ground, boundary: f.geometry?.type?.includes('Polygon') ? f : null, props: f.properties || {}, name: base, useName: u => buildings?.useName(u), extras }), 'application/dxf'); }
+    else if (kind === 'ifc') { prog.textContent = 'Kuriamas IFC…'; download(base + '.ifc', modelExport.ifc({ mesh: res.mesh, buildings: blist, ground: res.ground, name: base, useName: u => buildings?.useName(u), srcName: x => buildings?.srcName(x), boundary: f.geometry?.type?.includes('Polygon') ? f : null, props: f.properties || {}, extras, detail }), 'application/x-step'); }
+    else if (kind === 'dxf') { prog.textContent = 'Kuriamas DXF…'; const org = opts.revit ? modelExport.points({ mesh: res.mesh, boundary: f.geometry?.type?.includes('Polygon') ? f : null }).origin : null; download(base + (org ? '_Revit_planas' : '') + '.dxf', modelExport.dxf({ origin: org, mesh: res.mesh, buildings: blist, ground: res.ground, boundary: f.geometry?.type?.includes('Polygon') ? f : null, props: f.properties || {}, name: base, useName: u => buildings?.useName(u), extras, detail }), 'application/dxf'); }
     else download(`${base}_${i.cols}x${i.rows}.r16`, res.r16, 'application/octet-stream');
     const xs = extras ? [...new Set([...extras.surfaces.map(x => x.layer), ...extras.lines.map(x => x.layer)])] : [];
     const coordNote = kind === 'ifc' ? ' Revit: Insert › Link IFC. LKS94 per IfcMapConversion, aukščiai LAS07.' : kind === 'dxf' ? ' LKS94, metrai; 3D reljefas – sluoksnis RELJEFAS.' : '';
     prog.textContent = `Paruošta: reljefas ${fmt(i.widthM, 0)}×${fmt(i.heightM, 0)} m (žingsnis ${fmt(i.step, 1)} m), aukščiai ${fmt(i.rawMin, 0)}–${fmt(i.rawMax, 0)} m` + (model ? `, pastatų ${fmt(i.bld || 0)}${i.bldNote ? ' (' + i.bldNote + ')' : ''}${xs.length ? ', ' + xs.join(', ').toLowerCase().replace(/_/g, ' ') : ''}.` : '.') + coordNote + (extras?.notes?.length ? ' Šaltiniai: ' + extras.notes.join('; ') + '.' : '');
     res.info.notes = extras?.notes || []; res.info.layers = xs;
+    if (got) { got.detailNote = res.info.detailNote || ''; got.detail = detail; }
     return got;
   } catch (e) { prog.textContent = 'Nepavyko: ' + e.message; if (opts.collect) throw e; }
 }
