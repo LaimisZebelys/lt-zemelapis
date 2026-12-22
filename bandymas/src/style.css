@@ -760,3 +760,10 @@ canvas.merging{cursor:copy}
 #sharePop .sh-copy{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600;white-space:nowrap}
 #sharePop .sh-copy.ok{background:#2e8b57;border-color:#2e8b57}
 #sharePop .sh-net{display:flex;flex-wrap:wrap;gap:6px}
+
+.osmr-leg label{display:flex;align-items:center;gap:6px;cursor:pointer}
+.osmr-leg input,.osmr-opts input{margin:0;accent-color:#5c7cfa}
+.osmr-opts{display:flex;flex-wrap:wrap;gap:6px 12px;margin:6px 0 2px;font-size:12px;align-items:center}
+.osmr-opts label{display:flex;align-items:center;gap:5px;cursor:pointer}
+.osmr-opts select{font:inherit;padding:1px 4px;border-radius:6px}
+.osmr-opts .linkbtn{background:none;border:0;color:#748ffc;cursor:pointer;padding:0;font:inherit;text-decoration:underline}

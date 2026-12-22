@@ -470,13 +470,16 @@ function toggleRcExtra() {
     src('rc-kd', 'data/rc/keliu-danga.pmtiles');
     map.addLayer({ id: 'kd-fill', type: 'fill', source: 'rc-kd', 'source-layer': 'r', minzoom: 13,
       paint: { 'fill-color': ['step', ['get', 'w'], '#b9b2a6', 4, '#9f978a', 6, '#857d71', 8, '#6b6458', 11, '#4f4a42'], 'fill-opacity': 0.75 } }, 'sel-line');
-    map.addLayer({ id: 'kd-line', type: 'line', source: 'rc-kd', 'source-layer': 'r', minzoom: 15,
-      paint: { 'line-color': '#3d3a35', 'line-width': 0.5, 'line-opacity': 0.6 } }, 'sel-line');
+    map.addLayer({ id: 'kd-line', type: 'line', source: 'rc-kd', 'source-layer': 'r', minzoom: 13,
+      paint: { 'line-color': '#3d3a35', 'line-width': 0.5, 'line-opacity': ['interpolate', ['linear'], ['zoom'], 14.5, 0, 15, 0.6] } }, 'sel-line');
     map.addLayer({ id: 'kd-label', type: 'symbol', source: 'rc-kd', 'source-layer': 'r', minzoom: 16.5, filter: ['>', ['get', 'a'], 150],
       layout: { 'text-field': ['concat', '≈', ['to-string', ['get', 'w']], ' m'], 'text-font': ['Noto Sans Regular'], 'text-size': 10, 'symbol-placement': 'point', 'text-padding': 8 },
       paint: { 'text-color': '#ffffff', 'text-halo-color': 'rgba(0,0,0,.65)', 'text-halo-width': 1.2 } });
   }
-  for (const id of ['kd-fill', 'kd-line', 'kd-label']) setVis(id, !!kd);
+  for (const id of ['kd-fill', 'kd-line']) setVis(id, !!kd);
+  if (kd) kdStyle();
+  setVis('kd-label', !!kd && kdSt.lbl);
+  kdLegend(!!kd);
   if (gv && !map.getLayer('gyv-fill')) {
     src('rc-gyv', C.residential);
     map.addLayer({ id: 'gyv-fill', type: 'fill', source: 'rc-gyv', 'source-layer': 'residential_areas', paint: { 'fill-color': '#f4a261', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 10, 0.18, 15, 0.06] } }, 'sel-line');
@@ -500,9 +503,41 @@ function toggleRcExtra() {
   for (const id of ['gyv-fill', 'gyv-line']) setVis(id, gv);
   for (const id of ['gat-line', 'gat-case']) setVis(id, gt);
   setVis('gat-label', !!gl);
-  const lr = $('#lyr-gatves-lbl')?.closest('label'); if (lr) lr.hidden = !gt;
+  const lr = $('#lyr-gatves-lbl')?.closest('label'); if (lr) lr.hidden = true;  // valdoma legendoje
+  if (gt) LegendDock.set('gat', { match: '^gat-', title: 'Gatvės', html: `<div class="osmr-opts"><label><input type="checkbox" data-gat-lbl ${$('#lyr-gatves-lbl').checked ? 'checked' : ''}> Gatvių pavadinimai <small>nuo 14 mast.</small></label></div>`,
+    about: 'Gatvių ašys iš adresų registro (Registrų centras, CC BY 4.0). Kategorijos ir takai – sluoksnis „Keliai pagal kategoriją“, tikras plotis – „Kelių ir gatvių danga“.' });
+  else LegendDock.remove('gat');
   rcExtraTheme();
 }
+// kelių dangos spalva ir užrašai – pasirenkama legendoje
+const KD_COL = { pilka: ['Pilka pagal plotį', null], tamsi: ['Asfalto tamsi', '#3f3f46'], sviesi: ['Šviesi', '#f1f3f5'], geltona: ['Geltona', '#ffd43b'], oranzine: ['Oranžinė', '#ff922b'], kontur: ['Tik kontūras', null] };
+let kdSt = { col: 'pilka', lbl: true };
+try { kdSt = { ...kdSt, ...JSON.parse(localStorage.getItem('ltz-kd') || '{}') }; } catch {}
+function kdStyle() {
+  if (!map.getLayer('kd-fill')) return;
+  const c = KD_COL[kdSt.col] ? kdSt.col : 'pilka', k = c === 'kontur';
+  map.setPaintProperty('kd-fill', 'fill-color', KD_COL[c][1] || ['step', ['get', 'w'], '#b9b2a6', 4, '#9f978a', 6, '#857d71', 8, '#6b6458', 11, '#4f4a42']);
+  map.setPaintProperty('kd-fill', 'fill-opacity', k ? 0 : c === 'pilka' ? 0.75 : 0.85);
+  map.setPaintProperty('kd-line', 'line-color', k ? '#ffd43b' : '#3d3a35');
+  map.setPaintProperty('kd-line', 'line-width', k ? ['interpolate', ['linear'], ['zoom'], 13, 0.8, 18, 2] : 0.5);
+  map.setPaintProperty('kd-line', 'line-opacity', k ? 1 : ['interpolate', ['linear'], ['zoom'], 14.5, 0, 15, 0.6]);
+}
+function kdLegend(on) {
+  if (!on) return LegendDock.remove('kd');
+  LegendDock.set('kd', { match: '^kd-', title: 'Kelių ir gatvių danga',
+    html: `<div class="osmr-opts"><label>Spalva <select data-kd-col>${Object.entries(KD_COL).map(([k, v]) => `<option value="${k}" ${k === kdSt.col ? 'selected' : ''}>${v[0]}</option>`).join('')}</select></label>
+      <label><input type="checkbox" data-kd-lbl ${kdSt.lbl ? 'checked' : ''}> Pločio užrašai <small>nuo 16,5 mast.</small></label></div>`,
+    about: 'Tikri važiuojamosios dalies plotai iš GRPK (1:10 000, SSVA, CC BY 4.0); plotis apskaičiuotas iš ploto ir perimetro. Kategorijų čia nėra – jos sluoksnyje „Keliai pagal kategoriją“.' });
+}
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.matches?.('[data-kd-col]')) { kdSt.col = t.value; kdStyle(); }
+  else if (t.matches?.('[data-kd-lbl]')) { kdSt.lbl = t.checked; setVis('kd-label', kdSt.lbl && $('#lyr-danga').checked); }
+  else if (t.matches?.('[data-gat-lbl]')) { $('#lyr-gatves-lbl').checked = t.checked; toggleRcExtra(); return; }
+  else return;
+  try { localStorage.setItem('ltz-kd', JSON.stringify(kdSt)); } catch {}
+  kdLegend(true);
+});
 // gatvių ir vietovių spalvos pagal pagrindą: ant ortofoto ir tamsaus – ryškiai geltona su tamsiu apvadu
 function rcExtraTheme(base = window.currentBase?.()) {
   const dark = base === 'sat' || base === 'dark';
