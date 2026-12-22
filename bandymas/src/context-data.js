@@ -98,6 +98,7 @@
     }
     const tris = [];
     for (let i = 0; i < P.length - 1; i++) tris.push(L[i], R[i], L[i + 1], L[i + 1], R[i], R[i + 1]);
+    tris.L = L; tris.R = R; // kraštai – plano linijoms
     return tris;
   }
   // poligonas → plokščias paviršius (vanduo – žemiausio kranto aukštyje)
@@ -142,15 +143,16 @@
               const tris = ribbon(part, w, toLocal, groundL, t.bridge ? 0.6 : 0.15); if (!tris.length) continue;
               res.surfaces.push({ layer: major ? 'KELIAI' : 'TAKAI', name: nm, type: 'road', color: major ? [0.36, 0.36, 0.38] : [0.72, 0.66, 0.55], tris, props: { Tipas: ROAD_LT[t.highway] || t.highway, Plotis: w, Danga: t.surface || '' } });
               res.lines.push({ layer: major ? 'KELIU_ASYS' : 'TAKU_ASYS', name: nm, pts: drape(part, toLocal, groundL, 0.1), color: [0.2, 0.2, 0.2] }); nr++;
+              if (major) for (const e of [tris.L, tris.R]) res.lines.push({ layer: 'KELIU_KRASTAI', name: nm, pts: e, color: [0.3, 0.3, 0.3] });
             }
           } else if (t.railway) {
             for (const part of clipLine(g, bbox)) { res.surfaces.push({ layer: 'GELEZINKELIAI', name: t.name || 'Geležinkelis', type: 'rail', color: [0.45, 0.35, 0.3], tris: ribbon(part, 3.5, toLocal, groundL, 0.1), props: { Tipas: t.railway } }); }
           } else if (t.waterway && !/riverbank/.test(t.waterway)) {
             const w = t.width ? +t.width : t.waterway === 'river' ? 12 : t.waterway === 'canal' ? 6 : 2;
-            for (const part of clipLine(g, bbox)) { res.surfaces.push({ layer: 'VANDUO', name: t.name || 'Vandens tėkmė', type: 'water', color: [0.36, 0.6, 0.85], tris: ribbon(part, w, toLocal, groundL, 0.08), props: { Tipas: t.waterway } }); nw++; }
+            for (const part of clipLine(g, bbox)) { const tris = ribbon(part, w, toLocal, groundL, 0.08); res.surfaces.push({ layer: 'VANDUO', name: t.name || 'Vandens tėkmė', type: 'water', color: [0.36, 0.6, 0.85], tris, props: { Tipas: t.waterway } }); if (tris.L) for (const e of [tris.L, tris.R]) res.lines.push({ layer: 'VANDENS_KRANTAI', name: t.name || 'Vandens tėkmė', pts: e, color: [0.2, 0.45, 0.8] }); nw++; }
           } else if (t.natural === 'water' || t.landuse === 'reservoir' || t.waterway === 'riverbank') {
             const ring = g[0][0] === g[g.length - 1][0] && g[0][1] === g[g.length - 1][1] ? g : [...g, g[0]];
-            for (const rings of clipPoly([ring], bbox)) { const tris = flatSurface(rings, toLocal, groundL); if (tris.length) { res.surfaces.push({ layer: 'VANDUO', name: t.name || 'Vandens telkinys', type: 'water', color: [0.36, 0.6, 0.85], tris, props: { Tipas: 'Vandens telkinys' } }); nw++; } }
+            for (const rings of clipPoly([ring], bbox)) { const tris = flatSurface(rings, toLocal, groundL); if (tris.length) { res.surfaces.push({ layer: 'VANDUO', name: t.name || 'Vandens telkinys', type: 'water', color: [0.36, 0.6, 0.85], tris, props: { Tipas: 'Vandens telkinys' } }); const z = tris[0][2]; res.lines.push({ layer: 'VANDENS_KRANTAI', name: t.name || 'Vandens telkinys', pts: rings[0].map(([lo, la]) => [...toLocal(lo, la), z]), color: [0.2, 0.45, 0.8] }); nw++; } }
           }
         }
         res.notes.push(`keliai ir vandenys – OpenStreetMap (${nr} kelių atkarpų, ${nw} vandens objektų)`);

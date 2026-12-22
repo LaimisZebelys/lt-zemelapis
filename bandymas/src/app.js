@@ -924,7 +924,7 @@ async function exportCurrent(kind, f = cardFeature?.f, prog = $('#prog'), opts =
           for (const sf of list) for (let k = 0; k + 2 < sf.tris.length; k += 3) { o.push(V(sf.tris[k]), V(sf.tris[k + 1]), V(sf.tris[k + 2]), `f ${v + 1} ${v + 3} ${v + 2}`); v += 3; }
           extra += '\n' + o.join('\n');
         }
-        const lg = {}; for (const ln of extras?.lines || []) (lg[ln.layer] ||= []).push(ln);
+        const lg = {}; for (const ln of extras?.lines || []) if (!/KRASTAI/.test(ln.layer)) (lg[ln.layer] ||= []).push(ln);
         // ploto riba
         if (f.geometry?.type === 'Polygon') (lg.SKLYPO_RIBA ||= []).push({ pts: f.geometry.coordinates[0].map(([lo, la]) => { const [x, y] = toLocal(lo, la); return [x, y, groundL(x, y) + 0.1]; }) });
         for (const [layer, list] of Object.entries(lg)) {
@@ -942,7 +942,10 @@ async function exportCurrent(kind, f = cardFeature?.f, prog = $('#prog'), opts =
       const fl = (nm, tri) => tri.length ? [`o ${nm}`, ...Array.from({ length: tri.length / 3 }, (_, k) => `f ${tri[3 * k] + 1} ${tri[3 * k + 1] + 1} ${tri[3 * k + 2] + 1}`)] : [];
       const head = o.filter(l => l.startsWith('#')), verts = o.filter(l => l.startsWith('v '));
       res.obj = [...head, ...verts, ...fl(sp.outer.length ? 'reljefas_sklypas' : 'reljefas', sp.inner), ...fl('reljefas_aplinka', sp.outer)].join('\n');
-      download(base + '.obj', res.obj + extra, 'text/plain');
+      // Blender: modelis ties pradžia (ploto centras, žemiausias reljefas ≈ 0) – kitaip jis toli nuo kubo ir už kameros matymo ribos
+      const O = modelExport.points({ mesh: m, boundary: f.geometry?.type?.includes('Polygon') ? f : null }).origin, dx = O.E - m.E0, dy = O.N - m.N0, dz = O.H;
+      const shifted = (res.obj + extra).split('\n').map(l => { if (!l.startsWith('v ')) return l; const [, x, y, z] = l.split(' '); return `v ${(+x - dx).toFixed(2)} ${(+y - dz).toFixed(2)} ${(+z + dy).toFixed(2)}`; }).join('\n');
+      download(base + '.obj', `# lt-zemelapis.lt – ${base}\n# Modelio pradžia (0,0,0) = LKS94 X ${O.E.toFixed(0)}, Y ${O.N.toFixed(0)}, aukštis LAS07 ${O.H} m. Y ašis – aukštis, metrai.\n# Blender: File › Import › Wavefront (.obj); paspausk Home (rodyti viską); jei dalis nesimato – N › View › Clip End 10000 m.\n` + shifted, 'text/plain');
     }
     else if (kind === 'ifc') { prog.textContent = 'Kuriamas IFC…'; download(base + '.ifc', modelExport.ifc({ mesh: res.mesh, buildings: blist, ground: res.ground, name: base, useName: u => buildings?.useName(u), srcName: x => buildings?.srcName(x), boundary: f.geometry?.type?.includes('Polygon') ? f : null, props: f.properties || {}, extras }), 'application/x-step'); }
     else if (kind === 'dxf') { prog.textContent = 'Kuriamas DXF…'; download(base + '.dxf', modelExport.dxf({ mesh: res.mesh, buildings: blist, ground: res.ground, boundary: f.geometry?.type?.includes('Polygon') ? f : null, props: f.properties || {}, name: base, useName: u => buildings?.useName(u), extras }), 'application/dxf'); }
