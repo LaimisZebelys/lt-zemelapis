@@ -3,7 +3,8 @@
 
 Eiga (viskas laikoma ../lt-zemelapis-lidar/, ne repozitorijoje – atsisiuntimo nuorodos asmeninės, jų platinti negalima):
   python3 scripts/lidar.py nuorodos lapai.zip      # geoportal.lt užsakymo Shape failas (lapų schema su nuorodomis)
-  python3 scripts/lidar.py siusti                  # LAZ failai pagal nuorodas (tęsia nutrūkusius)
+  python3 scripts/lidar.py siusti                  # LAZ failai pagal nuorodas (tęsia nutrūkusius); ZIP išskleidžiami
+  python3 scripts/lidar.py isskleisti              # ranka įkelti ZIP iš zip/ aplanko → laz/
   python3 scripts/lidar.py info [failas.laz]       # taškų skaičius, tankis, klasės, papildomi laukai, metai
   python3 scripts/lidar.py apdoroti                # kiekvienam lapui: DTM/DSM/CHM GeoTIFF, pastatai, medžiai
   python3 scripts/lidar.py zemelapis               # žemėlapiui: reljefas Terrarium PMTiles, pastatai JSON, medžiai PMTiles
@@ -49,6 +50,18 @@ def log(*a):
 def cmd_nuorodos(a):
     import geopandas as gpd
     src = a.failas
+    if src.lower().endswith('.csv'):  # geoportal.lt LiDAR_lapai_URL.csv: INDEKSAS, PAVAD, LIDAR_LAZ
+        rows = []
+        for r in csv.DictReader(open(src, encoding='utf-8-sig')):
+            url = next((v for v in r.values() if str(v).startswith('http')), None)
+            if not url: continue
+            nm = re.sub(r'[^\w.-]+', '_', r.get('INDEKSAS') or os.path.basename(url)).strip('_')
+            rows.append({'lapas': re.sub(r'\.(zip|la[sz])$', '', nm, flags=re.I), 'url': url, 'pavad': r.get('PAVAD', '')})
+        os.makedirs(P(), exist_ok=True)
+        with open(P('nuorodos.csv'), 'w', newline='') as f:
+            w = csv.DictWriter(f, fieldnames=['lapas', 'url', 'pavad']); w.writeheader(); w.writerows(rows)
+        log(f'{len(rows)} lapai → {P("nuorodos.csv")}. Nuorodos asmeninės – nekelti į repozitoriją.')
+        return
     if src.lower().endswith('.zip'):
         gdf = gpd.read_file('zip://' + os.path.abspath(src))
     else:
@@ -92,16 +105,72 @@ def cmd_siusti(a):
                 if not b: break
                 f.write(b)
         with open(tmp, 'rb') as f: head = f.read(4)
-        if head == b'PK\x03\x04':  # kartais atiduodama ZIP
-            with zipfile.ZipFile(tmp) as z:
-                inner = next(n for n in z.namelist() if n.lower().endswith(('.laz', '.las')))
-                with z.open(inner) as s, open(dst, 'wb') as d: d.write(s.read())
-            os.remove(tmp)
+        if head == b'PK\x03\x04':  # geoportal.lt atiduoda ZIP (M1:10 000 lapas, gali būti keli LAZ)
+            extract_zip(tmp, r['lapas']); os.remove(tmp); open(dst, 'w').close()  # tuščias žymeklis – lapas jau išskleistas
         elif head == b'LASF':
             os.replace(tmp, dst)
         else:
             sys.exit(f'{r["lapas"]}: gautas ne LAZ failas ({ctype}); gal baigėsi nuorodos galiojimas?')
         log(f'[{i}/{len(rows)}] {r["lapas"]}: {os.path.getsize(dst)/1e6:.0f} MB per {time.time()-t0:.0f} s')
+
+
+def extract_zip(zfn, base):
+    """ZIP → LAZ failai laz/ aplanke (dideli vėliau skaidomi į 1 km lapus)."""
+    with zipfile.ZipFile(zfn) as z:
+        for n in z.namelist():
+            if not n.lower().endswith(('.laz', '.las')): continue
+            out = P('laz', re.sub(r'[^\w.-]+', '_', os.path.basename(n)))
+            with z.open(n) as src, open(out, 'wb') as d:
+                while True:
+                    b = src.read(1 << 24)
+                    if not b: break
+                    d.write(b)
+            log(f'   išskleista: {os.path.basename(out)} ({os.path.getsize(out)/1e6:.0f} MB)')
+
+
+def cmd_isskleisti(a):
+    """Jau atsisiųsti ZIP (pvz. įkelti ranka į zip/ aplanką) → laz/."""
+    os.makedirs(P('laz'), exist_ok=True)
+    for z in sorted(glob.glob(P('zip', '*.zip'))):
+        log(os.path.basename(z)); extract_zip(z, os.path.basename(z)[:-4])
+
+
+SPLIT = 1000.0   # lapo dydis m
+BUF = 25.0       # persidengimas, kad pastatai ir reljefas lapų kraštuose būtų vientisi
+
+
+def split_large(fn):
+    """Didelį LAZ (pvz. 5×5 km M1:10 000 lapą) suskaido į 1 km lapus su 25 m persidengimu; originalas perkeliamas į laz/didieji/."""
+    import laspy
+    with laspy.open(fn) as f:
+        h = f.header
+        if (h.maxs[0] - h.mins[0]) <= SPLIT * 1.2 and (h.maxs[1] - h.mins[1]) <= SPLIT * 1.2: return False
+        base = re.sub(r'\.la[sz]$', '', os.path.basename(fn), flags=re.I)
+        log(f'{base}: {h.point_count:,} tšk., skaidoma į {SPLIT:.0f} m lapus…')
+        writers = {}
+        try:
+            for ch in f.chunk_iterator(3_000_000):
+                x, y = np.asarray(ch.x), np.asarray(ch.y)
+                keys = set()
+                for dx in (-BUF, BUF):
+                    for dy in (-BUF, BUF):
+                        keys |= set(zip(np.floor((x + dx) / SPLIT).astype(int).tolist(), np.floor((y + dy) / SPLIT).astype(int).tolist()))
+                for (i, j) in keys:
+                    m = (x >= i * SPLIT - BUF) & (x < (i + 1) * SPLIT + BUF) & (y >= j * SPLIT - BUF) & (y < (j + 1) * SPLIT + BUF)
+                    if not m.any(): continue
+                    w = writers.get((i, j))
+                    if w is None:
+                        hh = laspy.LasHeader(point_format=h.point_format, version=h.version)
+                        hh.scales, hh.offsets = h.scales, h.offsets
+                        for v in h.vlrs: hh.vlrs.append(v)
+                        w = writers[(i, j)] = laspy.open(P('laz', f'{base}_{i}_{j}.laz'), mode='w', header=hh)
+                    w.write_points(ch[m])
+        finally:
+            for w in writers.values(): w.close()
+    os.makedirs(P('laz', 'didieji'), exist_ok=True)
+    os.replace(fn, P('laz', 'didieji', os.path.basename(fn)))
+    log(f'   → {len(writers)} lapai')
+    return True
 
 
 # ───────────────────────── skaitymas ─────────────────────────
@@ -348,7 +417,9 @@ def process_tile(fn, force=False):
 
 
 def cmd_apdoroti(a):
-    files = sorted(glob.glob(P('laz', '*.la[sz]')))
+    for fn in sorted(glob.glob(P('laz', '*.la[sz]'))):
+        if os.path.getsize(fn) > 0: split_large(fn)
+    files = sorted(f for f in glob.glob(P('laz', '*.la[sz]')) if os.path.getsize(f) > 0)
     if not files: sys.exit(f'Nėra LAZ failų: {P("laz")}')
     for i, fn in enumerate(files, 1):
         inf = process_tile(fn, a.is_naujo)
@@ -537,7 +608,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sp = ap.add_subparsers(dest='cmd', required=True)
     s = sp.add_parser('nuorodos'); s.add_argument('failas')
-    sp.add_parser('siusti')
+    sp.add_parser('siusti'); sp.add_parser('isskleisti')
     s = sp.add_parser('info'); s.add_argument('failas', nargs='?')
     s = sp.add_parser('apdoroti'); s.add_argument('--is-naujo', action='store_true')
     s = sp.add_parser('zemelapis'); s.add_argument('--zmax', type=int, default=17)
