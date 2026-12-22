@@ -100,5 +100,7 @@ window.AddressSearch = function ({ map, esc, showCard, pointRows, button }) {
   function close() { box.hidden = true; button?.setAttribute('aria-pressed', 'false'); }
   if (button) button.onclick = e => { e.stopPropagation(); box.hidden ? open() : close(); };
   document.addEventListener('keydown', e => { if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) { e.preventDefault(); open(); } });
+  // pasirinkto adreso smeigtukas dingsta, kai paspaudžiama kitur žemėlapyje
+  map.on('click', () => marker?.remove());
   return { open, close, clearMarker: () => marker?.remove() };
 };
