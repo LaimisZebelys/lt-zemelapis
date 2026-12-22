@@ -1,0 +1,550 @@
+#!/usr/bin/env python3
+"""LiDAR (NŽT Lidar_DR_LT, LAZ lapai 1 km², LKS94 / LAS07) → reljefas, pastatų aukščiai ir stogai, medžiai.
+
+Eiga (viskas laikoma ../lt-zemelapis-lidar/, ne repozitorijoje – atsisiuntimo nuorodos asmeninės, jų platinti negalima):
+  python3 scripts/lidar.py nuorodos lapai.zip      # geoportal.lt užsakymo Shape failas (lapų schema su nuorodomis)
+  python3 scripts/lidar.py siusti                  # LAZ failai pagal nuorodas (tęsia nutrūkusius)
+  python3 scripts/lidar.py info [failas.laz]       # taškų skaičius, tankis, klasės, papildomi laukai, metai
+  python3 scripts/lidar.py apdoroti                # kiekvienam lapui: DTM/DSM/CHM GeoTIFF, pastatai, medžiai
+  python3 scripts/lidar.py zemelapis               # žemėlapiui: reljefas Terrarium PMTiles, pastatai JSON, medžiai PMTiles
+  python3 scripts/lidar.py testas                  # sintetinis lapas su tikrais GRPK kontūrais – patikrina visą eigą
+
+Lapo produktai (0,5 m gardelė):
+  DTM – žemė (2 kl.), vidurkis langelyje; tuštumos po pastatais užpildomos interpoliacija;
+  DSM – aukščiausias taškas (be triukšmo 7/18 kl.); CHM – augmenijos (3–5 kl.) aukštis virš žemės.
+Pastatai (GRPK kontūrai iš INSPIRE WFS, raktas – localid): žemės aukštis aplink, karnizo (p10) ir aukščiausio taško (p99)
+  aukštis, stogo tipas (plokščias / vienšlaitis / dvišlaitis / keturšlaitis / sudėtingas), nuolydis, kraigo kryptis.
+Medžiai: CHM vietiniai maksimumai ≥ 3 m – vieta, aukštis, lajos spindulys.
+
+Šaltinio nurodymas (geoportal.lt sąlygos + NŽT, CC BY 4.0): „Lidar_DR_LT © Nacionalinė žemės tarnyba prie Aplinkos
+ministerijos, <atsisiuntimo metai-mėnuo>“ – įrašoma į visų produktų metaduomenis (žr. ATTR).
+Reikia: laspy[lazrs], numpy, scipy, rasterio, shapely, geopandas, pyproj, pmtiles; medžiams PMTiles – tippecanoe.
+"""
+import argparse, csv, glob, io, json, math, os, re, subprocess, sys, time, urllib.request, zipfile
+import numpy as np
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+WORK = os.environ.get('LIDAR_DIR') or os.path.join(os.path.dirname(ROOT), 'lt-zemelapis-lidar')
+RES = 0.5
+CRS = 'EPSG:3346'
+WFS = ('https://www.inspire-geoportal.lt/geoserver/bu/wfs?service=WFS&version=2.0.0&request=GetFeature'
+       '&typeNames=bu:BU.Building_polygon&outputFormat=application/json&srsName=EPSG:3346')
+NOISE = (7, 18)
+VEG = (3, 4, 5)
+
+
+def attr(month=None):
+    return f"Lidar_DR_LT © Nacionalinė žemės tarnyba prie Aplinkos ministerijos, {month or time.strftime('%Y-%m')}"
+
+
+def P(*a):
+    return os.path.join(WORK, *a)
+
+
+def log(*a):
+    print(*a, flush=True)
+
+
+# ───────────────────────── nuorodos ir atsisiuntimas ─────────────────────────
+def cmd_nuorodos(a):
+    import geopandas as gpd
+    src = a.failas
+    if src.lower().endswith('.zip'):
+        gdf = gpd.read_file('zip://' + os.path.abspath(src))
+    else:
+        gdf = gpd.read_file(src)
+    gdf = gdf.to_crs(CRS) if gdf.crs else gdf.set_crs(CRS)
+    url_col = next((c for c in gdf.columns if c != 'geometry' and gdf[c].astype(str).str.match(r'https?://').mean() > 0.5), None)
+    if not url_col:
+        sys.exit(f'Nerastas laukas su nuorodomis. Laukai: {list(gdf.columns)}')
+    name_col = next((c for c in gdf.columns if re.search(r'(name|pavad|lapas|tile|nr|id)', c, re.I) and c not in ('geometry', url_col)), None)
+    os.makedirs(P(), exist_ok=True)
+    rows = []
+    for i, r in gdf.iterrows():
+        url = str(r[url_col]).strip()
+        nm = str(r[name_col]) if name_col else None
+        nm = re.sub(r'[^\w.-]+', '_', nm or os.path.basename(url.split('?')[0]) or f'lapas_{i}')
+        nm = re.sub(r'\.la[sz]$', '', nm, flags=re.I)
+        b = r.geometry.bounds
+        year = next((str(r[c]) for c in gdf.columns if re.search(r'(year|metai|data|date)', c, re.I) and c != 'geometry'), '')
+        rows.append({'lapas': nm, 'url': url, 'xmin': round(b[0]), 'ymin': round(b[1]), 'xmax': round(b[2]), 'ymax': round(b[3]), 'metai': year})
+    with open(P('nuorodos.csv'), 'w', newline='') as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
+    gdf[[c for c in gdf.columns if c != url_col]].to_file(P('lapai.geojson'), driver='GeoJSON')
+    log(f'{len(rows)} lapai → {P("nuorodos.csv")} (laukas „{url_col}“). Nuorodos asmeninės – nekelti į repozitoriją.')
+
+
+def cmd_siusti(a):
+    rows = list(csv.DictReader(open(P('nuorodos.csv'))))
+    os.makedirs(P('laz'), exist_ok=True)
+    for i, r in enumerate(rows, 1):
+        dst = P('laz', r['lapas'] + '.laz')
+        if os.path.exists(dst) and os.path.getsize(dst) > 0:
+            log(f'[{i}/{len(rows)}] {r["lapas"]}: jau yra'); continue
+        tmp = dst + '.part'
+        have = os.path.getsize(tmp) if os.path.exists(tmp) else 0
+        req = urllib.request.Request(r['url'], headers={'Range': f'bytes={have}-'} if have else {})
+        t0 = time.time()
+        with urllib.request.urlopen(req, timeout=120) as resp, open(tmp, 'ab' if have and resp.status == 206 else 'wb') as f:
+            ctype = resp.headers.get('Content-Type', '')
+            while True:
+                b = resp.read(1 << 20)
+                if not b: break
+                f.write(b)
+        with open(tmp, 'rb') as f: head = f.read(4)
+        if head == b'PK\x03\x04':  # kartais atiduodama ZIP
+            with zipfile.ZipFile(tmp) as z:
+                inner = next(n for n in z.namelist() if n.lower().endswith(('.laz', '.las')))
+                with z.open(inner) as s, open(dst, 'wb') as d: d.write(s.read())
+            os.remove(tmp)
+        elif head == b'LASF':
+            os.replace(tmp, dst)
+        else:
+            sys.exit(f'{r["lapas"]}: gautas ne LAZ failas ({ctype}); gal baigėsi nuorodos galiojimas?')
+        log(f'[{i}/{len(rows)}] {r["lapas"]}: {os.path.getsize(dst)/1e6:.0f} MB per {time.time()-t0:.0f} s')
+
+
+# ───────────────────────── skaitymas ─────────────────────────
+def read_laz(fn, need_extra=False):
+    import laspy
+    with laspy.open(fn) as f:
+        h = f.header
+        xs, ys, zs, cs, rn = [], [], [], [], []
+        for ch in f.chunk_iterator(5_000_000):
+            xs.append(np.asarray(ch.x)); ys.append(np.asarray(ch.y)); zs.append(np.asarray(ch.z, dtype=np.float32))
+            cs.append(np.asarray(ch.classification, dtype=np.uint8)); rn.append(np.asarray(ch.return_number, dtype=np.uint8))
+    return dict(x=np.concatenate(xs), y=np.concatenate(ys), z=np.concatenate(zs), c=np.concatenate(cs), r=np.concatenate(rn), header=h)
+
+
+def cmd_info(a):
+    import laspy
+    files = [a.failas] if a.failas else sorted(glob.glob(P('laz', '*.la[sz]')))
+    for fn in files:
+        with laspy.open(fn) as f:
+            h = f.header
+            extra = [d.name for d in h.point_format.extra_dimensions]
+            crs = None
+            try: crs = h.parse_crs()
+            except Exception: pass
+            cls = np.zeros(256, np.int64); zmin, zmax = 1e9, -1e9
+            for ch in f.chunk_iterator(5_000_000):
+                cls += np.bincount(np.asarray(ch.classification, dtype=np.uint8), minlength=256)
+                zmin = min(zmin, float(ch.z.min())); zmax = max(zmax, float(ch.z.max()))
+        area = (h.maxs[0] - h.mins[0]) * (h.maxs[1] - h.mins[1])
+        log(f'{os.path.basename(fn)}: {h.point_count:,} tšk., {h.point_count/max(area,1):.1f} tšk./m², LAS {h.version}, formatas {h.point_format.id}, '
+            f'data {h.creation_date}, CRS {crs.to_epsg() if crs else "nenurodyta (laikoma LKS94)"}')
+        log(f'   X {h.mins[0]:.0f}–{h.maxs[0]:.0f}, Y {h.mins[1]:.0f}–{h.maxs[1]:.0f}, Z {zmin:.1f}–{zmax:.1f}')
+        log('   klasės: ' + ', '.join(f'{k}: {v:,}' for k, v in enumerate(cls) if v))
+        if extra: log(f'   papildomi laukai (ne visos programos juos skaito; čia nesvarbu): {extra}')
+
+
+# ───────────────────────── gardelė ─────────────────────────
+def grid(pts, x0, y1, W, H, sel, how):
+    x, y, z = pts['x'][sel], pts['y'][sel], pts['z'][sel]
+    ix = ((x - x0) / RES).astype(np.int64); iy = ((y1 - y) / RES).astype(np.int64)
+    ok = (ix >= 0) & (ix < W) & (iy >= 0) & (iy < H)
+    k = iy[ok] * W + ix[ok]; z = z[ok]
+    out = np.full(W * H, np.nan, np.float32)
+    if not len(k): return out.reshape(H, W)
+    if how == 'mean':
+        s = np.bincount(k, z.astype(np.float64), W * H); n = np.bincount(k, None, W * H)
+        m = n > 0; out[m] = (s[m] / n[m]).astype(np.float32)
+    else:  # max
+        o = np.lexsort((z, k)); k, z = k[o], z[o]
+        last = np.r_[k[1:] != k[:-1], True]
+        out[k[last]] = z[last]
+    return out.reshape(H, W)
+
+
+def fill(a, max_dist=400):
+    from rasterio.fill import fillnodata
+    m = ~np.isnan(a)
+    if m.all() or not m.any(): return a
+    b = np.where(m, a, 0).astype(np.float32)
+    r = fillnodata(b, mask=m.astype(np.uint8), max_search_distance=max_dist, smoothing_iterations=0)
+    r[~m & (r == 0)] = np.nan if not m.any() else r[~m & (r == 0)]
+    return r
+
+
+def write_tif(fn, arr, x0, y1, nodata=np.nan, desc=None):
+    import rasterio
+    from rasterio.transform import from_origin
+    prof = dict(driver='GTiff', height=arr.shape[0], width=arr.shape[1], count=1, dtype='float32', crs=CRS,
+                transform=from_origin(x0, y1, RES, RES), nodata=nodata, compress='deflate', predictor=3, tiled=True,
+                blockxsize=256, blockysize=256)
+    with rasterio.open(fn, 'w', **prof) as d:
+        d.write(arr.astype(np.float32), 1)
+        d.update_tags(SOURCE=attr(), **({'DESCRIPTION': desc} if desc else {}))
+
+
+# ───────────────────────── pastatai ─────────────────────────
+def footprints(bounds, cache):
+    import geopandas as gpd
+    if os.path.exists(cache):
+        return gpd.read_file(cache)
+    x0, y0, x1, y1 = bounds
+    feats, start = [], 0
+    while True:
+        url = f'{WFS}&bbox={x0},{y0},{x1},{y1},EPSG:3346&count=5000&startIndex={start}&sortBy=ogc_fid'
+        for t in range(3):
+            try:
+                with urllib.request.urlopen(url, timeout=120) as r: js = json.load(r); break
+            except Exception as e:
+                if t == 2: raise
+                time.sleep(5)
+        fs = js.get('features', []); feats += fs
+        if len(fs) < 5000: break
+        start += 5000
+    gdf = gpd.GeoDataFrame.from_features(feats, crs=CRS)
+    if len(gdf):
+        gdf = gdf[['localid', 'geometry']]
+    else:
+        gdf = gpd.GeoDataFrame({'localid': []}, geometry=[], crs=CRS)
+    gdf.to_file(cache, driver='GeoJSON')
+    return gdf
+
+
+ROOF = ['plokščias', 'vienšlaitis', 'dvišlaitis', 'keturšlaitis', 'sudėtingas']
+
+
+def roof_shape(dsm_cells, mask):
+    """Stogo tipas pagal DSM nuolydžius kontūro viduje."""
+    gy, gx = np.gradient(dsm_cells, RES)
+    slope = np.degrees(np.arctan(np.hypot(gx, gy)))
+    inner = mask.copy()
+    # be kraštinių langelių (sienos)
+    from scipy.ndimage import binary_erosion
+    inner = binary_erosion(mask, iterations=2) if binary_erosion(mask, iterations=2).sum() >= 8 else mask
+    s = slope[inner]; s = s[np.isfinite(s)]
+    if len(s) < 6: return 4, 0.0, None
+    steep = np.isfinite(slope) & inner & (slope > 8) & (slope < 70)
+    fr = steep.sum() / max(inner.sum(), 1)
+    med = float(np.median(slope[steep])) if steep.any() else 0.0
+    if fr < 0.35: return 0, float(np.median(s)), None
+    # nuolydžio kryptis (aspektas): rodo į kurią pusę leidžiasi; 0° – šiaurė
+    asp = (np.degrees(np.arctan2(-gx, gy)) + 360) % 360  # eilutės auga į pietus → gy>0 reiškia kyla į pietus
+    asp = asp[steep]
+    bins = np.bincount(((asp + 45) % 360 // 90).astype(int), minlength=4) / len(asp)
+    o = np.argsort(bins)[::-1]
+    if bins[o[0]] > 0.75: t = 1
+    elif bins[o[0]] + bins[o[1]] > 0.8 and (o[0] - o[1]) % 2 == 0: t = 2
+    elif (bins > 0.12).sum() >= 4: t = 3
+    else: t = 4
+    ridge = None
+    if t == 2:  # kraigas statmenas vyraujančiam nuolydžiui; tiksliau – pagal vidutinę ašį
+        a2 = np.radians(asp * 2); ang = (np.degrees(np.arctan2(np.sin(a2).mean(), np.cos(a2).mean())) / 2) % 180
+        ridge = round((ang + 90) % 180)
+    return t, med, ridge
+
+
+def buildings(pts, dtm, dsm, x0, y1, bounds, cache):
+    from rasterio.features import rasterize
+    from rasterio.transform import from_origin
+    from scipy.ndimage import binary_dilation, find_objects
+    gdf = footprints(bounds, cache)
+    if not len(gdf): return []
+    H, W = dtm.shape
+    tr = from_origin(x0, y1, RES, RES)
+    shapes = [(g, i + 1) for i, g in enumerate(gdf.geometry) if g is not None and not g.is_empty]
+    lab = rasterize(shapes, out_shape=(H, W), transform=tr, fill=0, dtype='int32', all_touched=False)
+    # pastatų taškai (6 kl.; jei klasifikacijos nėra – visi ne žemės taškai > 2 m)
+    x, y, z, c = pts['x'], pts['y'], pts['z'], pts['c']
+    ix = ((x - x0) / RES).astype(np.int64); iy = ((y1 - y) / RES).astype(np.int64)
+    ok = (ix >= 0) & (ix < W) & (iy >= 0) & (iy < H)
+    has6 = (c == 6).any()
+    sel = ok & ((c == 6) if has6 else ~np.isin(c, (2,) + NOISE))
+    li = lab[iy[sel], ix[sel]]; zz = z[sel]; m = li > 0
+    li, zz = li[m], zz[m]
+    order = np.argsort(li, kind='stable'); li, zz = li[order], zz[order]
+    starts = np.searchsorted(li, np.arange(1, len(shapes) + 2))
+    objs = find_objects(lab)
+    out = []
+    for k in range(1, len(shapes) + 1):
+        sl = objs[k - 1] if k - 1 < len(objs) else None
+        if sl is None: continue
+        zs = zz[starts[k - 1]:starts[k]]
+        # žemė: DTM žiede 1–3 m aplink kontūrą
+        pad = 8
+        ys_, xs_ = slice(max(sl[0].start - pad, 0), min(sl[0].stop + pad, H)), slice(max(sl[1].start - pad, 0), min(sl[1].stop + pad, W))
+        mk = lab[ys_, xs_] == k
+        ring = binary_dilation(mk, iterations=6) & ~binary_dilation(mk, iterations=2) & (lab[ys_, xs_] == 0)
+        gv = dtm[ys_, xs_][ring]; gv = gv[np.isfinite(gv)]
+        if not len(gv): gv = dtm[ys_, xs_][mk]; gv = gv[np.isfinite(gv)]
+        if not len(gv): continue
+        g = float(np.median(gv)); gmin = float(np.percentile(gv, 5))
+        lid = gdf.iloc[k - 1]['localid']
+        rec = {'id': lid, 'z0': round(g, 2), 'z0min': round(gmin, 2), 'n': int(len(zs)), 'a': round(float(mk.sum() * RES * RES), 1)}
+        dens = len(zs) / max(rec['a'], 1)
+        if len(zs) < 8 or dens < 0.5:
+            rec['q'] = 0  # per mažai taškų (naujas / nugriautas pastatas ar neklasifikuota)
+            out.append(rec); continue
+        p = np.percentile(zs, [10, 50, 99])
+        rec.update(he=round(float(p[0]) - g, 2), hm=round(float(p[1]) - g, 2), h=round(float(p[2]) - g, 2), zt=round(float(p[2]), 2))
+        t, sl_deg, ridge = roof_shape(dsm[ys_, xs_].astype(np.float64), mk)
+        rec.update(r=t, rs=round(sl_deg), q=1 if dens >= 2 else 2)
+        if ridge is not None: rec['rk'] = ridge
+        out.append(rec)
+    return out
+
+
+# ───────────────────────── medžiai ─────────────────────────
+def trees(chm, x0, y1, min_h=3.0):
+    from scipy.ndimage import gaussian_filter, maximum_filter, label
+    from scipy.spatial import cKDTree
+    c = np.nan_to_num(chm, nan=0.0)
+    s = gaussian_filter(c, 1.0)
+    mx = maximum_filter(s, size=7)  # ~3,5 m langas
+    peaks = (s == mx) & (s >= min_h)
+    py, px = np.nonzero(peaks)
+    if not len(py): return []
+    canopy = s > 2.0
+    cy, cx = np.nonzero(canopy)
+    tree = cKDTree(np.c_[py, px])
+    d, nn = tree.query(np.c_[cy, cx], distance_upper_bound=20)
+    okk = np.isfinite(d)
+    area = np.bincount(nn[okk], minlength=len(py)) * RES * RES
+    out = []
+    for i in range(len(py)):
+        out.append({'x': round(x0 + (px[i] + 0.5) * RES, 2), 'y': round(y1 - (py[i] + 0.5) * RES, 2),
+                    'h': round(float(c[py[i], px[i]]), 1), 'rl': round(math.sqrt(area[i] / math.pi), 1)})
+    return out
+
+
+# ───────────────────────── apdorojimas ─────────────────────────
+def process_tile(fn, force=False):
+    name = re.sub(r'\.la[sz]$', '', os.path.basename(fn), flags=re.I)
+    od = P('lapai', name); done = os.path.join(od, 'baigta.json')
+    if os.path.exists(done) and not force:
+        return json.load(open(done))
+    os.makedirs(od, exist_ok=True)
+    t0 = time.time()
+    pts = read_laz(fn)
+    h = pts['header']
+    x0 = math.floor(h.mins[0] / RES) * RES; y0 = math.floor(h.mins[1] / RES) * RES
+    x1 = math.ceil(h.maxs[0] / RES) * RES; y1 = math.ceil(h.maxs[1] / RES) * RES
+    W, H = int(round((x1 - x0) / RES)), int(round((y1 - y0) / RES))
+    c = pts['c']
+    good = ~np.isin(c, NOISE)
+    dtm_raw = grid(pts, x0, y1, W, H, c == 2, 'mean')
+    dtm = fill(dtm_raw)
+    dsm = grid(pts, x0, y1, W, H, good, 'max')
+    dsm = np.where(np.isnan(dsm), dtm, dsm)
+    veg = grid(pts, x0, y1, W, H, np.isin(c, VEG), 'max')
+    chm = np.clip(np.nan_to_num(veg - dtm, nan=0.0), 0, 80)
+    write_tif(os.path.join(od, 'dtm.tif'), dtm, x0, y1, desc='Žemės paviršius (DTM), LAS07, m')
+    write_tif(os.path.join(od, 'dsm.tif'), dsm, x0, y1, desc='Paviršius su objektais (DSM), LAS07, m')
+    write_tif(os.path.join(od, 'chm.tif'), chm, x0, y1, nodata=None, desc='Augmenijos aukštis virš žemės, m')
+    bl = buildings(pts, dtm, dsm, x0, y1, (x0, y0, x1, y1), os.path.join(od, 'grpk.geojson'))
+    tr = trees(chm, x0, y1)
+    json.dump(bl, open(os.path.join(od, 'pastatai.json'), 'w'), ensure_ascii=False)
+    json.dump(tr, open(os.path.join(od, 'medziai.json'), 'w'))
+    area = (h.maxs[0] - h.mins[0]) * (h.maxs[1] - h.mins[1])
+    info = {'lapas': name, 'taskai': int(h.point_count), 'tankis': round(h.point_count / max(area, 1), 1),
+            'zeme_dalis': round(float(np.isfinite(dtm_raw).mean()), 3), 'bbox': [x0, y0, x1, y1],
+            'pastatai': len(bl), 'pastatai_su_aukstu': sum(1 for b in bl if b.get('q')), 'medziai': len(tr),
+            'sek': round(time.time() - t0, 1), 'data': str(h.creation_date or '')}
+    json.dump(info, open(done, 'w'), ensure_ascii=False, indent=1)
+    return info
+
+
+def cmd_apdoroti(a):
+    files = sorted(glob.glob(P('laz', '*.la[sz]')))
+    if not files: sys.exit(f'Nėra LAZ failų: {P("laz")}')
+    for i, fn in enumerate(files, 1):
+        inf = process_tile(fn, a.is_naujo)
+        log(f'[{i}/{len(files)}] {inf["lapas"]}: {inf["tankis"]} tšk./m², pastatų {inf["pastatai_su_aukstu"]}/{inf["pastatai"]}, '
+            f'medžių {inf["medziai"]}, {inf["sek"]} s')
+
+
+# ───────────────────────── žemėlapio produktai ─────────────────────────
+def merc_bounds(z, x, y):
+    n = 2 ** z; R = 6378137.0; s = 2 * math.pi * R / n; o = math.pi * R
+    return (x * s - o, o - (y + 1) * s, (x + 1) * s - o, o - y * s)
+
+
+def terrarium(hm):
+    v = np.clip(np.nan_to_num(hm, nan=0.0) + 32768.0, 0, 65535.99)
+    r = np.floor(v / 256); g = np.floor(v - r * 256); b = np.floor((v - np.floor(v)) * 256)
+    return np.dstack([r, g, b]).astype(np.uint8)
+
+
+def png(rgb):
+    from PIL import Image
+    bio = io.BytesIO(); Image.fromarray(rgb, 'RGB').save(bio, 'PNG', compress_level=6); return bio.getvalue()
+
+
+def dem_pmtiles(tifs, out, zmax=17, zmin=12):
+    import rasterio
+    from rasterio.warp import reproject, Resampling, transform_bounds
+    from rasterio.transform import from_bounds
+    from pmtiles.writer import Writer
+    from pmtiles.tile import zxy_to_tileid, TileType, Compression
+    srcs = [rasterio.open(t) for t in tifs]
+    bb = [transform_bounds(s.crs, 'EPSG:4326', *s.bounds) for s in srcs]
+    lon0, lat0 = min(b[0] for b in bb), min(b[1] for b in bb); lon1, lat1 = max(b[2] for b in bb), max(b[3] for b in bb)
+
+    def tx(lon, z): return int((lon + 180) / 360 * 2 ** z)
+    def ty(lat, z): r = math.radians(lat); return int((1 - math.log(math.tan(r) + 1 / math.cos(r)) / math.pi) / 2 * 2 ** z)
+    tiles = {}
+    z = zmax
+    for x in range(tx(lon0, z), tx(lon1, z) + 1):
+        for y in range(ty(lat1, z), ty(lat0, z) + 1):
+            mb = merc_bounds(z, x, y)
+            dst = np.full((256, 256), np.nan, np.float32)
+            for s, b in zip(srcs, bb):
+                tb = transform_bounds('EPSG:3857', 'EPSG:4326', *mb)
+                if tb[2] < b[0] or tb[0] > b[2] or tb[3] < b[1] or tb[1] > b[3]: continue
+                tmp = np.full((256, 256), np.nan, np.float32)
+                reproject(rasterio.band(s, 1), tmp, dst_transform=from_bounds(*mb, 256, 256), dst_crs='EPSG:3857',
+                          dst_nodata=np.nan, resampling=Resampling.bilinear)
+                dst = np.where(np.isnan(dst), tmp, dst)
+            if np.isfinite(dst).any(): tiles[(z, x, y)] = dst
+    log(f'z{zmax}: {len(tiles)} plytelių')
+    for z in range(zmax - 1, zmin - 1, -1):
+        parents = {}
+        for (cz, cx, cy), a in tiles.items():
+            if cz != z + 1: continue
+            k = (z, cx // 2, cy // 2)
+            p = parents.setdefault(k, np.full((512, 512), np.nan, np.float32))
+            p[(cy % 2) * 256:(cy % 2) * 256 + 256, (cx % 2) * 256:(cx % 2) * 256 + 256] = a
+        for k, p in parents.items():
+            import warnings
+            with np.errstate(all='ignore'), warnings.catch_warnings():
+                warnings.simplefilter('ignore', RuntimeWarning)
+                tiles[k] = np.nanmean(p.reshape(256, 2, 256, 2), axis=(1, 3))
+    ids = sorted((zxy_to_tileid(*k), k) for k in tiles)
+    with open(out, 'wb') as f:
+        w = Writer(f)
+        for tid, k in ids:
+            a = tiles[k]
+            if np.isnan(a).any():  # už lapų ribų – kraštinė reikšmė, kad nebūtų „sienos“ šešėliuose
+                a = fill(a, 600); a = np.where(np.isnan(a), np.nanmean(a), a)
+            w.write_tile(tid, png(terrarium(a)))
+        w.finalize({'tile_type': TileType.PNG, 'tile_compression': Compression.NONE, 'min_zoom': zmin, 'max_zoom': zmax,
+                    'min_lon_e7': int(lon0 * 1e7), 'min_lat_e7': int(lat0 * 1e7), 'max_lon_e7': int(lon1 * 1e7), 'max_lat_e7': int(lat1 * 1e7),
+                    'center_zoom': zmax - 2, 'center_lon_e7': int((lon0 + lon1) / 2 * 1e7), 'center_lat_e7': int((lat0 + lat1) / 2 * 1e7)},
+                   {'name': 'LiDAR reljefas', 'encoding': 'terrarium', 'attribution': attr(), 'description': 'DTM 0,5 m (Terrarium), aukščiai LAS07'})
+    for s in srcs: s.close()
+    return len(ids)
+
+
+def cmd_zemelapis(a):
+    from pyproj import Transformer
+    dirs = sorted(d for d in glob.glob(P('lapai', '*')) if os.path.exists(os.path.join(d, 'baigta.json')))
+    if not dirs: sys.exit('Pirmiausia: apdoroti')
+    os.makedirs(P('isvestis'), exist_ok=True)
+    n = dem_pmtiles([os.path.join(d, 'dtm.tif') for d in dirs], P('isvestis', 'reljefas-lidar.pmtiles'), a.zmax)
+    log(f'reljefas: {n} plytelių → {P("isvestis", "reljefas-lidar.pmtiles")}')
+    # pastatai: geriausias įrašas kiekvienam localid (lapų kraštuose pastatas gali patekti į du lapus)
+    best = {}
+    for d in dirs:
+        for b in json.load(open(os.path.join(d, 'pastatai.json'))):
+            o = best.get(b['id'])
+            if not o or b['n'] > o['n']: best[b['id']] = b
+    json.dump({'saltinis': attr(), 'laukai': {'z0': 'žemės aukštis LAS07', 'he': 'karnizo aukštis virš žemės', 'h': 'aukščiausias taškas virš žemės',
+               'r': ROOF, 'rs': 'stogo nuolydis °', 'rk': 'kraigo kryptis ° nuo šiaurės', 'q': '0 – per mažai taškų, 1 – gerai, 2 – retai'},
+               'pastatai': list(best.values())}, open(P('isvestis', 'pastatai-lidar.json'), 'w'), ensure_ascii=False)
+    log(f'pastatai: {len(best)} → pastatai-lidar.json (sujungti su scripts/pastatai.py pagal localid)')
+    tf = Transformer.from_crs(CRS, 'EPSG:4326', always_xy=True)
+    feats = []
+    for d in dirs:
+        for t in json.load(open(os.path.join(d, 'medziai.json'))):
+            lon, lat = tf.transform(t['x'], t['y'])
+            feats.append({'type': 'Feature', 'geometry': {'type': 'Point', 'coordinates': [round(lon, 7), round(lat, 7)]}, 'properties': {'h': t['h'], 'rl': t['rl']}})
+    gj = P('isvestis', 'medziai.geojson')
+    json.dump({'type': 'FeatureCollection', 'features': feats}, open(gj, 'w'))
+    if feats and subprocess.run(['which', 'tippecanoe'], capture_output=True).returncode == 0:
+        subprocess.run(['tippecanoe', '-o', P('isvestis', 'medziai.pmtiles'), '--force', '-l', 't', '-Z14', '-z16', '-r1',
+                        '--no-tile-size-limit', '--quiet', '--attribution', attr(), gj], check=True)
+    log(f'medžiai: {len(feats)} → medziai.geojson / medziai.pmtiles')
+
+
+# ───────────────────────── sintetinis testas ─────────────────────────
+def cmd_testas(a):
+    """Sintetinis 300×300 m lapas Kauno centre su tikrais GRPK kontūrais: žinomi aukščiai ir stogai → ar atkuriami."""
+    import laspy, geopandas as gpd
+    from shapely import contains_xy
+    global WORK
+    WORK = P('testas'); os.makedirs(P('laz'), exist_ok=True)
+    rng = np.random.default_rng(7)
+    x0, y0, S = 497000.0, 6084000.0, 300.0
+    gdf = footprints((x0, y0, x0 + S, y0 + S), P('grpk-testas.geojson'))
+    dens = a.tankis
+    N = int(S * S * dens)
+    x = x0 + rng.random(N) * S; y = y0 + rng.random(N) * S
+    ground = 70 + 0.02 * (x - x0) + 3 * np.exp(-(((x - x0 - 150) ** 2 + (y - y0 - 150) ** 2) / 4000))
+    z = ground + rng.normal(0, 0.03, N); c = np.full(N, 2, np.uint8)
+    truth = {}
+    kinds = ['plokščias', 'dvišlaitis', 'keturšlaitis']
+    for i, (lid, g) in enumerate(zip(gdf['localid'], gdf.geometry)):
+        if g is None or g.area < 30: continue
+        inside = contains_xy(g, x, y)
+        if not inside.any(): continue
+        hb = float(rng.uniform(4, 25)); kind = kinds[i % 3] if g.area > 60 else 'plokščias'
+        mrr = g.minimum_rotated_rectangle; cx, cy = mrr.centroid.x, mrr.centroid.y
+        co = np.array(mrr.exterior.coords)
+        e1, e2 = co[1] - co[0], co[2] - co[1]
+        L = max(np.hypot(*e1), np.hypot(*e2)); Wd = min(np.hypot(*e1), np.hypot(*e2))
+        ax = e1 if np.hypot(*e1) >= np.hypot(*e2) else e2; ax = ax / np.hypot(*ax)
+        u = (x[inside] - cx) * ax[0] + (y[inside] - cy) * ax[1]; v = -(x[inside] - cx) * ax[1] + (y[inside] - cy) * ax[0]
+        g0 = float(np.median(ground[inside])); pitch = math.tan(math.radians(30))
+        if kind == 'plokščias': roof = np.zeros(inside.sum()); top = 0
+        elif kind == 'dvišlaitis': roof = (Wd / 2 - np.abs(v)) * pitch; top = Wd / 2 * pitch
+        else: roof = np.minimum(Wd / 2 - np.abs(v), L / 2 - np.abs(u)) * pitch; top = Wd / 2 * pitch
+        roof = np.clip(roof, 0, None)
+        z[inside] = g0 + hb + roof + rng.normal(0, 0.03, inside.sum()); c[inside] = 6
+        ridge = round((math.degrees(math.atan2(ax[0], ax[1]))) % 180)
+        truth[lid] = {'h': hb + top, 'he': hb, 'r': kind, 'rk': ridge if kind == 'dvišlaitis' else None}
+    # medžiai
+    T = []
+    for _ in range(40):
+        tx_, ty_ = x0 + rng.random() * S, y0 + rng.random() * S
+        if any(contains_xy(gg, tx_, ty_) for gg in gdf.geometry): continue
+        th, tr_ = rng.uniform(6, 22), rng.uniform(2, 5)
+        d = np.hypot(x - tx_, y - ty_); m = (d < tr_) & (c == 2)
+        z[m] = ground[m] + th * (1 - (d[m] / tr_) ** 2) ** 0.5; c[m] = 5
+        T.append((tx_, ty_, th))
+    hdr = laspy.LasHeader(point_format=6, version='1.4'); hdr.offsets = [x0, y0, 0]; hdr.scales = [0.01, 0.01, 0.01]
+    las = laspy.LasData(hdr); las.x, las.y, las.z, las.classification = x, y, z, c
+    las.return_number = np.ones(N, np.uint8); las.number_of_returns = np.ones(N, np.uint8)
+    las.write(P('laz', 'testas.laz'))
+    inf = process_tile(P('laz', 'testas.laz'), True)
+    log(json.dumps(inf, ensure_ascii=False))
+    res = {b['id']: b for b in json.load(open(P('lapai', 'testas', 'pastatai.json')))}
+    dh, de, okr, nr, dr = [], [], 0, 0, []
+    for lid, t in truth.items():
+        b = res.get(lid)
+        if not b or not b.get('q'): continue
+        dh.append(b['h'] - t['h']); de.append(b['he'] - t['he']); nr += 1
+        okr += ROOF[b['r']] == t['r']
+        if t['rk'] is not None and 'rk' in b: dr.append(min(abs(b['rk'] - t['rk']), 180 - abs(b['rk'] - t['rk'])))
+    dh, de = np.abs(dh), np.abs(de)
+    log(f'Pastatai: {nr}/{len(truth)}; aukščio paklaida med. {np.median(dh):.2f} m (p90 {np.percentile(dh, 90):.2f}); '
+        f'karnizo med. {np.median(de):.2f} m; stogo tipas teisingas {okr}/{nr}; kraigo kryptis med. {np.median(dr) if dr else float("nan"):.0f}°')
+    tt = json.load(open(P('lapai', 'testas', 'medziai.json')))
+    from scipy.spatial import cKDTree
+    if tt:
+        kd = cKDTree([[t['x'], t['y']] for t in tt]); d, j = kd.query([[t[0], t[1]] for t in T])
+        hit = d < 2
+        log(f'Medžiai: rasta {hit.sum()}/{len(T)} (≤2 m), aukščio paklaida med. {np.median([abs(tt[j[i]]["h"] - T[i][2]) for i in range(len(T)) if hit[i]]):.2f} m; '
+            f'iš viso taškų {len(tt)}')
+    a.zmax = 17
+    cmd_zemelapis(a)
+    return 0
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sp = ap.add_subparsers(dest='cmd', required=True)
+    s = sp.add_parser('nuorodos'); s.add_argument('failas')
+    sp.add_parser('siusti')
+    s = sp.add_parser('info'); s.add_argument('failas', nargs='?')
+    s = sp.add_parser('apdoroti'); s.add_argument('--is-naujo', action='store_true')
+    s = sp.add_parser('zemelapis'); s.add_argument('--zmax', type=int, default=17)
+    s = sp.add_parser('testas'); s.add_argument('--tankis', type=float, default=8.0)
+    a = ap.parse_args()
+    globals()['cmd_' + a.cmd](a)
+
+
+if __name__ == '__main__':
+    main()
