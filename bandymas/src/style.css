@@ -727,7 +727,7 @@ canvas.merging{cursor:copy}
 /* ryškumas legendos skiltyje */
 .ld-op{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin:2px 0 6px}
 .ld-op input{flex:1;min-width:0;accent-color:var(--accent)}
-.ld-op output{width:38px;text-align:right;font-variant-numeric:tabular-nums}
+.ld-op output{width:46px;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
 #legendDock .ld-el .plan-opl{display:none}
 #legendDock .el-dock .field{margin:4px 0}
 #legendDock .el-dock .seg{margin:6px 0}
