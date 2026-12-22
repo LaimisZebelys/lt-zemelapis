@@ -5,7 +5,7 @@
   const CONTACT_EMAIL = ['lt.zemelapis', 'gmail.com'].join('@');
   const DONATE_URL = '';      // aukų nuoroda (Contribee, Buy Me a Coffee ir pan.) – kai bus sukurta paskyra
   const NEWS = [
-    ['2026-12-22', 'Keliai pagal kategoriją: visi keliai, gatvės, privažiavimai ir takai visoje Lietuvoje iš karto (OpenFreeMap); kategorijas, pavadinimus ir numerius įjunk legendoje. Kelių dangos spalvą ir užrašus, gatvių pavadinimus taip pat valdai legendoje.'],
+    ['2026-12-22', 'Vienas sluoksnis „Keliai ir gatvės“: visi keliai, gatvės, privažiavimai ir takai visoje Lietuvoje (OpenFreeMap). Legendoje renkiesi – linijos ar tikras plotis, spalvos pagal kategoriją, pavadinimai, numeriai, pločio užrašai ir kurios kategorijos rodomos.'],
     ['2026-12-22', 'Projektuotojo paketas: atskiras DXF planas Revit plano vaizdui (sutampa su IFC modeliu), OBJ modelis su spalvomis Blender programai.'],
     ['2026-12-22', '3D failai – pagal tikrą ploto formą: „be aplinkos“ – tik pats sklypas ar nubraižytas plotas (be kvadrato aplink), su aplinka – juosta pasirinkto pločio aplink formą; keliai, vanduo ir sklypai apkerpami pagal ją'],
     ['2026-12-22', 'DXF planas – švarus: pastatai, keliai ir vanduo užpildais (be trikampių), kelių kraštai ir krantai, aukščių užrašai išilgai horizontalių, trumpi pastatų aukščiai (paskirtis – atskiras sluoksnis); 3D paviršiai – atskiri, išjungti sluoksniai. OBJ – ties pradžia (Blender rodo iškart). Instrukcijos: Revit plano vaizdas, Blender'],

@@ -206,7 +206,7 @@ async function init() {
       senPop: loadSenPop, popReady: () => loadPopGrid(), highlight: f => setSel(f), exportFile: (k, f, prog, o) => exportCurrent(k, f, prog, o) });
   } catch (e) { console.warn('paketai', e); }
   try { AddressSearch({ map, esc, pointRows, button: $('#addrBtn'), showCard: html => { cardFeature = null; setSel(null); showCard(html); } }); } catch (e) { console.warn('adresai', e); }
-  try { osmRoads = OsmRoads({ map, checkbox: $('#lyr-osmr'), note: t => { const n = $('#osmrNote'); n.hidden = !t; n.textContent = t; }, esc, fmt, beforeLayer: 'sel-line', showCard: html => { cardFeature = null; setSel(null); showCard(html); } }); } catch (e) { console.warn('keliai', e); }
+  try { osmRoads = OsmRoads({ map, checkbox: $('#lyr-osmr'), danga: $('#lyr-danga'), note: t => { const n = $('#osmrNote'); n.hidden = !t; n.textContent = t; }, esc, fmt, beforeLayer: 'sel-line', showCard: html => { cardFeature = null; setSel(null); showCard(html); } }); } catch (e) { console.warn('keliai', e); }
   try { themes = Themes({ map, esc, pointRows, beforeLayer: 'dr-hit', showCard: html => { cardFeature = null; setSel(null); showCard(html); } }); } catch (e) { console.warn('temos', e); }
   bindUI();
   const b0 = C.defaultBase || 'sat';
@@ -476,10 +476,7 @@ function toggleRcExtra() {
       layout: { 'text-field': ['concat', '≈', ['to-string', ['get', 'w']], ' m'], 'text-font': ['Noto Sans Regular'], 'text-size': 10, 'symbol-placement': 'point', 'text-padding': 8 },
       paint: { 'text-color': '#ffffff', 'text-halo-color': 'rgba(0,0,0,.65)', 'text-halo-width': 1.2 } });
   }
-  for (const id of ['kd-fill', 'kd-line']) setVis(id, !!kd);
-  if (kd) kdStyle();
-  setVis('kd-label', !!kd && kdSt.lbl);
-  kdLegend(!!kd);
+  for (const id of ['kd-fill', 'kd-line', 'kd-label']) setVis(id, !!kd);  // spalvas ir užrašus valdo „Keliai ir gatvės“ (osm-roads.js)
   if (gv && !map.getLayer('gyv-fill')) {
     src('rc-gyv', C.residential);
     map.addLayer({ id: 'gyv-fill', type: 'fill', source: 'rc-gyv', 'source-layer': 'residential_areas', paint: { 'fill-color': '#f4a261', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 10, 0.18, 15, 0.06] } }, 'sel-line');
@@ -504,7 +501,7 @@ function toggleRcExtra() {
   for (const id of ['gat-line', 'gat-case']) setVis(id, gt);
   setVis('gat-label', !!gl);
   const lr = $('#lyr-gatves-lbl')?.closest('label'); if (lr) lr.hidden = true;  // valdoma legendoje
-  if (gt) LegendDock.set('gat', { match: '^gat-', title: 'Gatvės', html: `<div class="osmr-opts"><label><input type="checkbox" data-gat-lbl ${$('#lyr-gatves-lbl').checked ? 'checked' : ''}> Gatvių pavadinimai <small>nuo 14 mast.</small></label></div>`,
+  if (false) LegendDock.set('gat', { match: '^gat-', title: 'Gatvės', html: `<div class="osmr-opts"><label><input type="checkbox" data-gat-lbl ${$('#lyr-gatves-lbl').checked ? 'checked' : ''}> Gatvių pavadinimai <small>nuo 14 mast.</small></label></div>`,
     about: 'Gatvių ašys iš adresų registro (Registrų centras, CC BY 4.0). Kategorijos ir takai – sluoksnis „Keliai pagal kategoriją“, tikras plotis – „Kelių ir gatvių danga“.' });
   else LegendDock.remove('gat');
   rcExtraTheme();
@@ -540,6 +537,7 @@ document.addEventListener('change', e => {
 });
 // gatvių ir vietovių spalvos pagal pagrindą: ant ortofoto ir tamsaus – ryškiai geltona su tamsiu apvadu
 function rcExtraTheme(base = window.currentBase?.()) {
+  setTimeout(() => window.ltRoadsTheme?.(), 0);
   const dark = base === 'sat' || base === 'dark';
   if (map.getLayer('gat-line')) { map.setPaintProperty('gat-line', 'line-color', dark ? '#ffd60a' : '#6a4c93'); map.setPaintProperty('gat-line', 'line-opacity', dark ? 1 : 0.85);
     setVis('gat-case', $('#lyr-gatves').checked && base === 'sat'); }

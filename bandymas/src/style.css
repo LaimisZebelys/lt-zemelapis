@@ -767,3 +767,7 @@ canvas.merging{cursor:copy}
 .osmr-opts label{display:flex;align-items:center;gap:5px;cursor:pointer}
 .osmr-opts select{font:inherit;padding:1px 4px;border-radius:6px}
 .osmr-opts .linkbtn{background:none;border:0;color:#748ffc;cursor:pointer;padding:0;font:inherit;text-decoration:underline}
+.osmr-segs{display:flex;gap:0;margin:6px 0 4px;border:1px solid rgba(255,255,255,.18);border-radius:8px;overflow:hidden;width:max-content}
+.osmr-segs .seg{background:none;border:0;color:inherit;font:inherit;font-size:12px;padding:4px 10px;cursor:pointer}
+.osmr-segs .seg.on{background:#5c7cfa;color:#fff}
+.osmr-cats{margin-top:4px;font-size:12px}.osmr-cats summary{cursor:pointer;opacity:.85}
