@@ -5,7 +5,27 @@
   const ROOF_COL = ['#adb5bd', '#ffa94d', '#ff6b6b', '#cc5de8', '#4dabf7'];
   const Q = { 1: 'patikimas', 2: 'retai taškų – apytikslis' };
 
-  window.Lidar = function ({ map, cfg, esc, fmt, showCard, before, onBldToggle }) {
+  // Sujungtas aukščių šaltinis 3D reljefui: LiDAR plytelė, jei yra, kitur – įprastas Terrarium (iki z15; z16 – padidinta z15 ketvirtis)
+  function registerProtocol(lidarUrl, fallbackTpl) {
+    if (registerProtocol.done) return; registerProtocol.done = true;
+    const pm = new pmtiles.PMTiles(lidarUrl);
+    const get = async (z, x, y, signal) => {
+      const u = fallbackTpl.replace('{z}', z).replace('{x}', x).replace('{y}', y);
+      const r = await fetch(u, { signal }); if (!r.ok) throw new Error('dem ' + r.status); return r.blob();
+    };
+    maplibregl.addProtocol('ltdem', async (params, abort) => {
+      const [z, x, y] = params.url.replace('ltdem://', '').split('/').map(Number);
+      try { const t = await pm.getZxy(z, x, y); if (t?.data) return { data: t.data }; } catch {}
+      if (z <= 15) return { data: await (await get(z, x, y, abort.signal)).arrayBuffer() };
+      // z16 už LiDAR ribų: imamas z15 tėvinis plytelės ketvirtis ir padidinamas
+      const bmp = await createImageBitmap(await get(15, x >> 1, y >> 1, abort.signal));
+      const cv = new OffscreenCanvas(256, 256), c = cv.getContext('2d'); c.imageSmoothingEnabled = false;
+      c.drawImage(bmp, (x & 1) * 128, (y & 1) * 128, 128, 128, 0, 0, 256, 256);
+      return { data: await (await cv.convertToBlob({ type: 'image/png' })).arrayBuffer() };
+    });
+  }
+
+  window.Lidar = function ({ map, cfg, esc, fmt, showCard, before, onBldToggle, demFallback, terrainOff }) {
     if (!cfg) return null;
     const url = f => 'pmtiles://' + new URL(cfg.base + f, document.baseURI).href;
     const ATTR = `LiDAR: Lidar_DR_LT © Nacionalinė žemės tarnyba prie Aplinkos ministerijos, ${cfg.got}`;
@@ -24,6 +44,10 @@
         map.addSource('lidar-dem', { type: 'raster-dem', url: url(cfg.dem), encoding: 'terrarium', tileSize: 256, attribution: ATTR });
         map.addLayer({ id: 'lidar-hill', type: 'hillshade', source: 'lidar-dem', minzoom: 12,
           paint: { 'hillshade-exaggeration': 0.85, 'hillshade-shadow-color': '#2b2622', 'hillshade-highlight-color': '#ffffff', 'hillshade-illumination-anchor': 'map' } }, before());
+      }
+      if (k === 'rel' && !map.getSource('lidar-terrain')) {
+        registerProtocol(new URL(cfg.base + cfg.dem, document.baseURI).href, demFallback);
+        map.addSource('lidar-terrain', { type: 'raster-dem', tiles: ['ltdem://{z}/{x}/{y}'], encoding: 'terrarium', tileSize: 256, maxzoom: 16 });
       }
       if ((k === 'bld' || k === 'med') && !map.getSource('lidar-bld')) {
         map.addSource('lidar-bld', { type: 'vector', url: url(cfg.bld), attribution: ATTR + '; kontūrai – GRPK (SSVA, CC BY 4.0)' });
@@ -56,12 +80,15 @@
       el.addEventListener('change', () => {
         st[k] = el.checked; if (el.checked) ensure(k); apply();
         if (k === 'bld') onBldToggle?.(el.checked);
-        if (el.checked && cov && map.getZoom() < 12) map.fitBounds(turf.bbox(cov), { padding: 40, pitch: k === 'rel' ? 0 : 55 });
-        else if (el.checked && k !== 'rel' && map.getPitch() < 20 && map.getZoom() >= 13) map.easeTo({ pitch: 55, duration: 800 });
+        // tikras 3D reljefas: žemėlapio paviršius iškeliamas pagal LiDAR (realus mastelis, be perdėjimo)
+        if (k === 'rel') { if (el.checked) map.setTerrain({ source: 'lidar-terrain', exaggeration: 1 }); else terrainOff?.(); }
+        if (el.checked && cov && map.getZoom() < 12) map.fitBounds(turf.bbox(cov), { padding: 40, pitch: 55 });
+        else if (el.checked && map.getPitch() < 20 && map.getZoom() >= 13) map.easeTo({ pitch: 55, duration: 800 });
       });
     }
     return {
       bind,
+      terrainOn: () => st.rel,
       covers(poly) { try { return !!cov && turf.booleanWithin(turf.bboxPolygon(turf.bbox(poly)), cov); } catch { return false; } },
       coverage: () => cov,
       demUrl: () => new URL(cfg.base + cfg.dem, document.baseURI).href,

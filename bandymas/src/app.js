@@ -207,7 +207,8 @@ async function init() {
   } catch (e) { console.warn('paketai', e); }
   try { AddressSearch({ map, esc, pointRows, button: $('#addrBtn'), showCard: html => { cardFeature = null; setSel(null); showCard(html); } }); } catch (e) { console.warn('adresai', e); }
   try {
-    lidar = Lidar({ map, cfg: C.lidar, esc, fmt, before: () => map.getLayer('sel-line') ? 'sel-line' : undefined, showCard: html => { cardFeature = null; setSel(null); showCard(html); },
+    lidar = Lidar({ map, cfg: C.lidar, esc, fmt, demFallback: C.dem.tiles[0],
+      terrainOff: () => map.setTerrain($('#terrain3d').checked ? { source: 'dem-terrain', exaggeration: 2 } : null), before: () => map.getLayer('sel-line') ? 'sel-line' : undefined, showCard: html => { cardFeature = null; setSel(null); showCard(html); },
       onBldToggle: on => { if (on && $('#bld3d').checked) { $('#bld3d').checked = false; buildings?.setOn(false); } } });
     if (lidar) { lidar.bind($('#lyr-lidar-rel'), 'rel'); lidar.bind($('#lyr-lidar-bld'), 'bld'); lidar.bind($('#lyr-lidar-med'), 'med');
       // eksportui: jei plotas LiDAR aprėptyje – tikslus reljefas ir išmatuoti pastatai
@@ -1166,8 +1167,8 @@ function bindUI() {
   $('#hillshade').onchange = e => setVis('hillshade', e.target.checked);
   $('#contours').onchange = e => setContours(e.target.checked);
   $('#terrain3d').onchange = e => {
-    if (e.target.checked) { map.setTerrain({ source: 'dem-terrain', exaggeration: 2 }); map.easeTo({ pitch: 60, duration: 900 }); }
-    else { map.setTerrain(null); map.easeTo({ pitch: 0, duration: 600 }); }
+    if (e.target.checked) { map.setTerrain(lidar?.terrainOn() ? { source: 'lidar-terrain', exaggeration: 1 } : { source: 'dem-terrain', exaggeration: 2 }); map.easeTo({ pitch: 60, duration: 900 }); }
+    else { map.setTerrain(lidar?.terrainOn() ? { source: 'lidar-terrain', exaggeration: 1 } : null); map.easeTo({ pitch: 0, duration: 600 }); }
   };
   for (const l of ORDER) $('#lyr-' + l).onchange = () => { syncAdminVisibility(); if (!$('#lyr-' + l).checked && $('#statLevel').value === l) clearStats(); };
   $('#lyr-official').onchange = syncAdminVisibility;
