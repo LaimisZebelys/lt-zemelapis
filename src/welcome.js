@@ -3,9 +3,9 @@
   const KEY = 'ltz-welcome-v1';
   const openMenu = id => { const b = document.querySelector(`#${id} .menu-btn`); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); };
   const ACTIONS = [
-    ['Mano sklypas', 'Įjunk sklypus ir priartink – paspaudęs matysi paskirtį, plotą, dirvožemį, 3D modelį.', () => {
+    ['Mano sklypas', 'Įvesk savo adresą – nuvesime prie sklypo. Paspaudęs sklypą matysi paskirtį, plotą, dirvožemį, 3D modelį.', () => {
       const c = document.getElementById('lyr-parcels'); if (c && !c.checked) { c.checked = true; c.dispatchEvent(new Event('change')); }
-      window.ltMap?.flyTo({ center: [23.903, 54.897], zoom: 14 }); }],
+      const b = document.getElementById('addrBtn'); if (b && b.getAttribute('aria-pressed') !== 'true') b.click(); }],
     ['Lietuvos istorija', 'Nuo Mindaugo iki šių dienų: sienos, valdovai, mūšiai, pilys.', () => {
       openMenu('histMenu'); setTimeout(() => document.querySelector('#histEras button[data-i="0"]')?.click(), 50); }],
     ['Kas valdo', 'Seimas, savivaldybių tarybos, merai ir biudžetai.', () => document.getElementById('govNowBtn')?.click()],
@@ -30,6 +30,6 @@
   }
   window.showWelcome = show;
   let seen = false; try { seen = !!localStorage.getItem(KEY); } catch (e) {}
-  const start = () => { if (!seen && !/[?&]nowelcome/.test(location.search)) show(); };
+  const start = () => { if (!seen && !/[?&](nowelcome|[blse]=)/.test(location.search)) show(); };
   if (window.ltMap?.loaded()) start(); else setTimeout(function wait() { window.ltMap?.loaded() ? start() : setTimeout(wait, 300); }, 300);
 })();

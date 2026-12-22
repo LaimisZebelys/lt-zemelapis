@@ -739,3 +739,24 @@ canvas.merging{cursor:copy}
 .act-l{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
 .act-g .btnrow{margin:0}
 .row.sub{padding-left:24px;font-size:13px}
+
+/* dalintis */
+#shareBtn{display:flex;align-items:center;gap:8px;border:1px solid #4a4946;background:transparent;color:var(--bar-ink);border-radius:999px;padding:7px 14px 7px 10px;cursor:pointer;font-weight:500;white-space:nowrap;flex:none}
+#shareBtn:hover{background:rgba(255,255,255,.07)}
+#shareBtn[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+@media (max-width:900px){#shareBtn span{display:none}#shareBtn{padding:7px 9px}}
+#sharePop{position:fixed;top:calc(var(--barh) + 10px);right:12px;width:min(380px,calc(100vw - 24px));z-index:40;background:var(--panel,#2b2a28);color:var(--ink);border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.35);padding:14px 14px 12px}
+#sharePop h3{margin:0 0 10px;font-size:15px}
+#sharePop .sh-opts{display:grid;gap:6px;margin-bottom:10px}
+#sharePop .sh-opts label{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid rgba(127,127,127,.35);border-radius:9px;cursor:pointer}
+#sharePop .sh-opts label:has(input:checked){border-color:var(--accent);background:rgba(127,127,255,.08)}
+#sharePop .sh-opts input{margin-top:3px;accent-color:var(--accent)}
+#sharePop .sh-opts span{display:flex;flex-direction:column;gap:2px}
+#sharePop .sh-opts small{color:var(--muted);font-size:12px}
+#sharePop .sh-link{display:flex;gap:6px;margin-bottom:10px}
+#sharePop .sh-link input{flex:1;min-width:0;border:1px solid rgba(127,127,127,.35);border-radius:8px;background:transparent;color:var(--ink);padding:8px;font-size:13px}
+#sharePop button{border:1px solid rgba(127,127,127,.4);background:transparent;color:var(--ink);border-radius:8px;padding:7px 10px;cursor:pointer;font:inherit;font-size:13px}
+#sharePop button:hover{background:rgba(127,127,127,.12)}
+#sharePop .sh-copy{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600;white-space:nowrap}
+#sharePop .sh-copy.ok{background:#2e8b57;border-color:#2e8b57}
+#sharePop .sh-net{display:flex;flex-wrap:wrap;gap:6px}

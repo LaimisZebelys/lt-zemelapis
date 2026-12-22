@@ -244,7 +244,7 @@
         xItems.push(el);
       }
       for (const ln of extras.lines) {
-        if (ln.pts.length < 2) continue;
+        if (ln.pts.length < 2 || /KRASTAI|TAKU_ASYS/.test(ln.layer)) continue; // kraštai – tik DXF planui
         const pl = add(`IFCPOLYLINE((${ln.pts.map(p => add(`IFCCARTESIANPOINT(${pt3(p)})`)).join(',')}))`);
         styled(pl, cvCache[ln.layer] ||= curveStyle(ln.layer, ...ln.color, 0.1));
         const sh = add(`IFCSHAPEREPRESENTATION(${body},'Annotation','Curve3D',(${pl}))`); (LAYERS[ln.layer] ||= []).push(sh);
@@ -276,10 +276,13 @@
     g(9, '$EXTMIN'); g(10, f(X0)); g(20, f(Y0)); g(30, f(z0)); g(9, '$EXTMAX'); g(10, f(X1)); g(20, f(Y1)); g(30, f(z1));
     g(9, '$LIMMIN'); g(10, f(X0)); g(20, f(Y0)); g(9, '$LIMMAX'); g(10, f(X1)); g(20, f(Y1));
     g(0, 'ENDSEC');
-    const layers = [['RELJEFAS', 8], ['RELJEFAS_APLINKA', 9], ['HORIZONTALES', 33], ['HORIZ_PAGRINDINES', 32], ['HORIZ_ZYMES', 32], ['SKLYPO_RIBA', 1], ['SKLYPO_RIBA_2D', 1],
-      ['PASTATAI', 9], ['PASTATU_KONTURAI', 5], ['PASTATU_AUKSCIAI', 5], ['INFO', 7]];
-    const XCOL = { KELIAI: 251, KELIU_ASYS: 250, TAKAI: 42, TAKU_ASYS: 42, GELEZINKELIAI: 14, VANDUO: 150, SKLYPAI: 200 };
-    if (extras) for (const l of new Set([...extras.surfaces.map(x => x.layer), ...extras.lines.map(x => x.layer)])) if (!layers.some(x => x[0] === l)) layers.push([l, XCOL[l] || 7]);
+    // sluoksniai: [pavadinimas, spalva, įjungtas]. 3D paviršiai (reljefas, keliai, vanduo) – išjungti; plane – užpildai (SOLID), kontūrai ir užrašai
+    const layers = [['RELJEFAS', 8, 0], ['RELJEFAS_APLINKA', 9, 0], ['HORIZONTALES', 33, 1], ['HORIZ_PAGRINDINES', 30, 1], ['HORIZ_ZYMES', 31, 1], ['SKLYPO_RIBA', 1, 1], ['SKLYPO_RIBA_2D', 1, 1],
+      ['PASTATAI', 9, 1], ['PASTATAI_PLOTAS', 254, 1], ['PASTATU_KONTURAI', 7, 1], ['PASTATU_AUKSCIAI', 7, 1], ['PASTATU_PASKIRTIS', 8, 0], ['INFO', 7, 1]];
+    const XCOL = { KELIAI: [251, 0], KELIAI_PLOTAS: [252, 1], KELIU_KRASTAI: [8, 1], KELIU_ASYS: [9, 0], TAKAI: [42, 0], TAKAI_PLOTAS: [43, 1], TAKU_ASYS: [42, 0],
+      GELEZINKELIAI: [14, 1], VANDUO: [150, 0], VANDUO_PLOTAS: [151, 1], VANDENS_KRANTAI: [150, 1], SKLYPAI: [211, 1] };
+    const fillOf = { KELIAI: 'KELIAI_PLOTAS', TAKAI: 'TAKAI_PLOTAS', VANDUO: 'VANDUO_PLOTAS' };
+    if (extras) for (const l of new Set([...extras.surfaces.flatMap(x => [x.layer, fillOf[x.layer]]), ...extras.lines.map(x => x.layer)].filter(Boolean))) if (!layers.some(x => x[0] === l)) layers.push([l, ...(XCOL[l] || [7, 1])]);
     g(0, 'SECTION'); g(2, 'TABLES');
     g(0, 'TABLE'); g(2, 'VPORT'); g(70, 1); g(0, 'VPORT'); g(2, '*ACTIVE'); g(70, 0); g(10, '0.0'); g(20, '0.0'); g(11, '1.0'); g(21, '1.0');
     g(12, f((X0 + X1) / 2)); g(22, f((Y0 + Y1) / 2)); g(13, '0.0'); g(23, '0.0'); g(14, '1.0'); g(24, '1.0'); g(15, '0.0'); g(25, '0.0');
@@ -288,13 +291,17 @@
     g(0, 'TABLE'); g(2, 'STYLE'); g(70, 1); g(0, 'STYLE'); g(2, 'STANDARD'); g(70, 0); g(40, '0.0'); g(41, '1.0'); g(50, '0.0'); g(71, 0); g(42, '2.5'); g(3, 'txt'); g(4, ''); g(0, 'ENDTAB');
     g(0, 'TABLE'); g(2, 'LAYER'); g(70, layers.length);
     // reljefo trikampiai – sluoksnis išjungtas (neigiama spalva): plane matosi riba, horizontalės ir pastatai; 3D peržiūrai – įjungti RELJEFAS
-    for (const [nm, col] of layers) { g(0, 'LAYER'); g(2, nm); g(70, 0); g(62, /^RELJEFAS/.test(nm) ? -col : col); g(6, 'CONTINUOUS'); }
+    for (const [nm, col, on] of layers) { g(0, 'LAYER'); g(2, nm); g(70, 0); g(62, on ? col : -col); g(6, 'CONTINUOUS'); }
     g(0, 'ENDTAB'); g(0, 'ENDSEC');
     g(0, 'SECTION'); g(2, 'ENTITIES');
-    const face = (layer, a, b, c, d = c) => {
+    // hide – nematomos kraštinės (15 – visos): paviršius matosi šešėliuotame vaizde, plane netrukdo trikampių linijomis
+    const face = (layer, a, b, c, d = c, hide = 0) => {
       g(0, '3DFACE'); g(8, layer);
       [a, b, c, d].forEach((p, i) => { g(10 + i, f(p[0])); g(20 + i, f(p[1])); g(30 + i, f(p[2])); });
+      if (hide) g(70, hide);
     };
+    // užpildytas plotas plane (SOLID – trikampis); aukštis – vidutinis
+    const solid = (layer, a, b, c) => { const z = (a[2] + b[2] + c[2]) / 3; g(0, 'SOLID'); g(8, layer); g(10, f(a[0])); g(20, f(a[1])); g(30, f(z)); g(11, f(b[0])); g(21, f(b[1])); g(31, f(z)); g(12, f(c[0])); g(22, f(c[1])); g(32, f(z)); g(13, f(c[0])); g(23, f(c[1])); g(33, f(z)); };
     const poly3 = (layer, pts, closed) => { // 3D polilinija
       g(0, 'POLYLINE'); g(8, layer); g(66, 1); g(10, '0.0'); g(20, '0.0'); g(30, '0.0'); g(70, 8 | (closed ? 1 : 0));
       for (const p of pts) { g(0, 'VERTEX'); g(8, layer); g(10, f(p[0])); g(20, f(p[1])); g(30, f(p[2])); g(70, 32); }
@@ -308,21 +315,24 @@
     const text = (layer, x, y, z, h, s, rot = 0) => { g(0, 'TEXT'); g(8, layer); g(10, f(x)); g(20, f(y)); g(30, f(z)); g(40, f(h)); g(1, s); if (rot) g(50, rot.toFixed(1)); g(72, 1); g(11, f(x)); g(21, f(y)); g(31, f(z)); };
     const P = i => [mesh.pos[3 * i] + mesh.E0, mesh.pos[3 * i + 1] + mesh.N0, mesh.pos[3 * i + 2]];
     { const sp = splitTri(mesh, boundary);
-      for (const [tri, ly] of [[sp.inner, 'RELJEFAS'], [sp.outer, 'RELJEFAS_APLINKA']]) for (let i = 0; i < tri.length; i += 3) face(ly, P(tri[i]), P(tri[i + 1]), P(tri[i + 2])); }
+      for (const [tri, ly] of [[sp.inner, 'RELJEFAS'], [sp.outer, 'RELJEFAS_APLINKA']]) for (let i = 0; i < tri.length; i += 3) face(ly, P(tri[i]), P(tri[i + 1]), P(tri[i + 2]), undefined, 15); }
     // horizontalės su užrašais
     let span = 100;
     if (mesh.pos.length) {
       const { lines, iv } = contours(mesh);
       const w = mesh.bbox ? turf.distance([mesh.bbox[0], mesh.bbox[1]], [mesh.bbox[2], mesh.bbox[1]], { units: 'meters' }) : 200; span = w;
-      const th = Math.max(0.6, Math.min(6, w / 120));
+      const th = Math.max(0.6, Math.min(4, w / 160)); let labels = 0;
       for (const ln of lines) {
         const major = isMajor(ln.z, iv), pts = ln.pts.map(([x, y, z]) => [x + mesh.E0, y + mesh.N0, z]);
         poly3(major ? 'HORIZ_PAGRINDINES' : 'HORIZONTALES', pts, false);
-        let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
-        if (L > th * 12 && (major || lines.length < 60)) {
-          const m = pts[pts.length >> 1], n = pts[Math.min(pts.length - 1, (pts.length >> 1) + 1)];
+        // aukščių užrašai išilgai horizontalės – kas ~1/5 ploto pločio (pagrindinėms – dažniau)
+        const every = Math.max(th * 25, w / (major ? 6 : 4)); let acc = every * 0.5;
+        for (let i = 1; i < pts.length; i++) {
+          const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); acc += d;
+          if (acc < every || labels > 900) continue; acc = 0; labels++;
+          const m = pts[i - 1], n = pts[i];
           let rot = Math.atan2(n[1] - m[1], n[0] - m[0]) * 180 / Math.PI; if (rot > 90) rot -= 180; if (rot < -90) rot += 180;
-          text('HORIZ_ZYMES', m[0], m[1], m[2], th, (+ln.z.toFixed(2)).toString(), rot);
+          text('HORIZ_ZYMES', (m[0] + n[0]) / 2, (m[1] + n[1]) / 2, m[2], major ? th * 1.15 : th, (+ln.z.toFixed(2)).toString().replace('.', ','), rot);
         }
       }
       // aprašas
@@ -330,7 +340,7 @@
       const info = [`lt-zemelapis.lt  ${name}`, props.cadastral_number ? `Sklypas ${props.cadastral_number}${props.area_ha ? ', ' + props.area_ha + ' ha' : ''}${props.purpose ? ', ' + props.purpose : ''}` : '',
         `Koordinatės LKS94 (EPSG:3346), aukštis LAS07. Horizontalės kas ${iv} m (pagrindinės kas ${iv * 5} m).`,
         'Reljefas – atviras aukščių modelis, orientacinis. Pastatai – GRPK kontūrai, aukštis DBSM / OSM / įvertis.',
-        'Ankstyvajai projektavimo stadijai; nepakeičia topografinės nuotraukos. 3D reljefas – sluoksnis RELJEFAS (įjunk).'].filter(Boolean);
+        'Ankstyvajai projektavimo stadijai; nepakeičia topografinės nuotraukos. 3D: įjunk sluoksnius RELJEFAS, KELIAI, VANDUO ir vaizdo stilių Shaded / Realistic.'].filter(Boolean);
       info.forEach((t, i) => text('INFO', E, N - th2 * 2 - i * th2 * 1.6, 0, th2, t));
     }
     // sklypo riba
@@ -361,15 +371,24 @@
         let tris; try { tris = turf.tesselate(turf.polygon(rings)).features; } catch { tris = []; }
         for (const t of tris) { // stogas
           const c = t.geometry.coordinates[0].slice(0, 3).map(([lo, la]) => { const [E, N] = toLKS94(lo, la); return [E, N, z.top]; });
-          face('PASTATAI', c[0], c[1], c[2]);
+          face('PASTATAI', c[0], c[1], c[2], undefined, 15);
+          solid('PASTATAI_PLOTAS', c[0], c[1], c[2]);
         }
       }
       const [cE, cN] = toLKS94(b.c[0], b.c[1]), use = useName(b.p?.u);
-      text('PASTATU_AUKSCIAI', cE, cN, z.top + 0.2, Math.max(0.8, Math.min(3, span / 150)), `h=${(+(b.h || 0)).toFixed(1)} m${use ? ' ' + use : ''}`);
+      // užrašo dydis pagal pastatą, kad netilptų ant kaimynų; paskirtis – atskirame (išjungtame) sluoksnyje
+      let fa = 0; try { fa = turf.area(turf.polygon(z.polys[0])); } catch {}
+      const bh = Math.max(0.5, Math.min(2.2, Math.sqrt(fa || 50) / 7));
+      text('PASTATU_AUKSCIAI', cE, cN, z.top + 0.2, bh, `${(+(b.h || 0)).toFixed(1).replace('.', ',')} m`);
+      if (use) text('PASTATU_PASKIRTIS', cE, cN - bh * 1.5, z.top + 0.2, bh * 0.75, use);
     }
     if (extras) {
       const A = p => [p[0] + mesh.E0, p[1] + mesh.N0, p[2]];
-      for (const sf of extras.surfaces) for (let i = 0; i + 2 < sf.tris.length; i += 3) face(sf.layer, A(sf.tris[i]), A(sf.tris[i + 1]), A(sf.tris[i + 2]));
+      for (const sf of extras.surfaces) for (let i = 0; i + 2 < sf.tris.length; i += 3) {
+        const a = A(sf.tris[i]), b = A(sf.tris[i + 1]), c = A(sf.tris[i + 2]);
+        face(sf.layer, a, b, c, undefined, 15);
+        const fl = fillOf[sf.layer]; if (fl) solid(fl, a, b, c);
+      }
       for (const ln of extras.lines) if (ln.pts.length > 1) poly3(ln.layer, ln.pts.map(A), false);
     }
     g(0, 'ENDSEC'); g(0, 'EOF');
