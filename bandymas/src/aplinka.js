@@ -21,17 +21,22 @@
   // dB klasės ir spalvos – kaip šaltinio žemėlapiuose (HN 33 strateginio kartografavimo spalvų skalė)
   const DB = [[35, '#38a800'], [40, '#267300'], [45, '#ffff00'], [50, '#a87000'], [55, '#ffaa00'], [60, '#ff0000'], [65, '#a80000'], [70, '#c300ff'], [75, '#73b2ff'], [80, '#004ca8']];
   const dbColor = v => (DB.slice().reverse().find(d => v >= d[0]) || [0, '#c0ffc0'])[1];
-  const VLN = [25.02, 54.57, 25.48, 54.84];   // Vilniaus aglomeracijos duomenų ribos (apytiksliai)
 
-  // ---- oro tarša: Vilniaus modeliavimas (ArcGIS Online, Vilniaus planas / AAA) ----
-  const AIR_FS = 'https://services1.arcgis.com/usA3lHW20rGU6glp/arcgis/rest/services/OROTARSA_GRID_Publishing1/FeatureServer/';
+  // ---- oro tarša: AAA miestų sklaidos modeliavimas (10 miestų, 44 m gardelė) – scripts/oras.py → data/oras/<raktas>.pmtiles ----
+  // reikšmė užkoduota kaip Terrarium „aukštis“ = vertė × scale (CO – ×100, kiti – ×10); nėra duomenų – −32768
+  const AIR_BASE = 'data/oras/';
+  // lim – ribinė vertė (ES 2008/50/EB), lim30 – nuo 2030 m. (ES 2024/2881); per – vidurkinimo laikotarpis
   const AIR = {
-    no2: { label: 'Azoto dioksidas NO₂', unit: 'µg/m³', lim: 40, lim30: 20, ids: { 2018: 21, 2019: 11, 2020: 38, 2021: 50, 2025: 1 } },
-    kd10: { label: 'Kietosios dalelės KD₁₀', unit: 'µg/m³', lim: 40, lim30: 20, ids: { 2018: 23, 2019: 13, 2020: 36, 2021: 48, 2025: 3 } },
-    kd25: { label: 'Smulkiosios dalelės KD₂,₅', unit: 'µg/m³', lim: 25, lim30: 10, ids: { 2018: 25, 2019: 15, 2020: 41, 2021: 46, 2025: 40 } },
-    bap: { label: 'Benzo(a)pirenas', unit: 'ng/m³', lim: 1, lim30: 1, ids: { 2018: 29, 2019: 19, 2020: 30, 2021: 42, 2025: 9 } }
+    no2: { label: 'Azoto dioksidas NO₂', short: 'NO₂', unit: 'µg/m³', lim: 40, lim30: 20, per: 'metinis vidurkis', years: [2024, 2023, 2022] },
+    kd10: { label: 'Kietosios dalelės KD₁₀', short: 'KD₁₀', unit: 'µg/m³', lim: 40, lim30: 20, per: 'metinis vidurkis', years: [2024, 2023, 2022] },
+    kd25: { label: 'Smulkiosios dalelės KD₂,₅', short: 'KD₂,₅', unit: 'µg/m³', lim: 25, lim30: 10, per: 'metinis vidurkis', years: [2024, 2023, 2022] },
+    kd10p: { label: 'KD₁₀ paros (90,41 procentilis)', short: 'KD₁₀ paros', unit: 'µg/m³', lim: 50, lim30: 45, per: '36-a didžiausia paros vertė', years: [2024] },
+    no2max: { label: 'NO₂ 1 val. maksimumas', short: 'NO₂ 1 val.', unit: 'µg/m³', lim: 200, lim30: 200, per: 'didžiausia valandinė vertė', years: [2024] },
+    so2: { label: 'Sieros dioksidas SO₂', short: 'SO₂', unit: 'µg/m³', lim: 20, lim30: 20, per: 'metinis vidurkis (ekosistemų riba)', years: [2024] },
+    co8: { label: 'Anglies monoksidas CO (8 val. maks.)', short: 'CO', unit: 'mg/m³', lim: 10, lim30: 10, per: '8 val. slenkančio vidurkio maksimumas', years: [2024] }
   };
-  const AIR_YEARS = [2021, 2020, 2019, 2018, 2025];
+  const AIR_SCALE = k => k === 'co8' ? 100 : 10;
+  const AIR_CITIES = 'Vilnius, Kaunas, Klaipėda, Šiauliai, Panevėžys, Alytus, Marijampolė, Jonava, Kėdainiai, Mažeikiai';
   // AAA foninės koncentracijos 2025 m. (vidutinės metinės, µg/m³): KD10, KD2,5, NO2 – tik stotys, kuriose matuojami visi trys
   const STATIONS = [
     ['Vilnius, Žirmūnai', 54.715264, 25.289411, 20.7, 10.8, 31.9], ['Kaunas, Dainava', 54.91673, 23.983042, 21.4, 14.0, 21.1],
@@ -42,40 +47,35 @@
   ].map(([n, la, lo, kd10, kd25, no2]) => ({ n, c: [lo, la], kd10, kd25, no2 }));
   const AAA_URL = 'https://aaa.lrv.lt/lt/veiklos-sritys/oras/';
 
-  const rendererCache = {}, gjCache = {};
-  async function airRenderer(id) {
-    return rendererCache[id] ||= fetch(AIR_FS + id + '?f=json').then(r => r.json()).then(j => {
-      const r = j.drawingInfo?.renderer, infos = r?.uniqueValueInfos || [];
-      return infos.map(v => ({ v: v.value, label: v.label || v.value, color: `rgb(${(v.symbol?.color || [128, 128, 128]).slice(0, 3).join(',')})` }));
-    }).catch(e => { delete rendererCache[id]; throw e; });
+  // reikšmė taške iš pmtiles plytelės (z11, ~44 m) – WebP iššifruojama naršyklėje
+  const airPm = {}, airTileCache = new Map();
+  async function airValue(key, lon, lat, z = 11) {
+    if (!window.pmtiles) return null;
+    const pm = airPm[key] ||= new pmtiles.PMTiles(new URL(AIR_BASE + key + '.pmtiles', document.baseURI).href);
+    const N = 2 ** z, fx = (lon + 180) / 360 * N, r = lat * Math.PI / 180, fy = (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * N;
+    const x = Math.floor(fx), y = Math.floor(fy), id = `${key}/${z}/${x}/${y}`;
+    let px = airTileCache.get(id);
+    if (px === undefined) {
+      px = (async () => { const t = await pm.getZxy(z, x, y); if (!t?.data) return null;
+        const bm = await createImageBitmap(new Blob([t.data], { type: 'image/webp' })), cv = new OffscreenCanvas(bm.width, bm.height), cx = cv.getContext('2d', { willReadFrequently: true });
+        cx.drawImage(bm, 0, 0); return { w: bm.width, d: cx.getImageData(0, 0, bm.width, bm.height).data }; })().catch(() => null);
+      airTileCache.set(id, px); if (airTileCache.size > 60) airTileCache.delete(airTileCache.keys().next().value);
+    }
+    const im = await px; if (!im) return null;
+    const i = (Math.min(im.w - 1, Math.floor((fy - y) * im.w)) * im.w + Math.min(im.w - 1, Math.floor((fx - x) * im.w))) * 4;
+    const e = im.d[i] * 256 + im.d[i + 1] + im.d[i + 2] / 256 - 32768;
+    return e < -30000 ? null : e / AIR_SCALE(key.split('-')[0]);
   }
-  async function airGeojson(id) {
-    return gjCache[id] ||= (async () => {
-      const feats = []; let off = 0;
-      for (let i = 0; i < 10; i++) {
-        const q = new URLSearchParams({ where: '1=1', outFields: 'KONCGRUP', outSR: '4326', geometryPrecision: '6', resultOffset: String(off), resultRecordCount: '2000', f: 'geojson' });
-        const j = await (await fetch(AIR_FS + id + '/query?' + q)).json();
-        if (j.error) throw new Error(j.error.message || 'klaida');
-        feats.push(...(j.features || [])); off += (j.features || []).length;
-        if (!j.properties?.exceededTransferLimit && !j.exceededTransferLimit) break;
-      }
-      return { type: 'FeatureCollection', features: feats };
-    })().catch(e => { delete gjCache[id]; throw e; });
-  }
-  // klasės užrašas „10-19“, „<= 10“, „>40 Ribine verte“ → skaičius (viršutinė riba)
-  const grpVal = s => { const m = String(s || '').match(/(\d+(?:[.,]\d+)?)(?:\s*-\s*(\d+(?:[.,]\d+)?))?/); if (!m) return null; const a = parseFloat(m[1].replace(',', '.')), b = m[2] ? parseFloat(m[2].replace(',', '.')) : null; return { lo: /^\s*</.test(s) ? 0 : a, hi: b ?? (/^\s*>/.test(s) ? null : a), txt: String(s).replace(/Ribine verte/i, '(ribinė vertė)').trim() }; };
-
-  async function arcQuery(base, params) {
-    const r = await fetch(base + '/query', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ f: 'json', ...params }) });
-    const j = await r.json(); if (j.error) throw new Error(j.error.message || 'užklausos klaida'); return j;
-  }
+  // spalvų skalė pagal ribinę vertę: žema – beveik permatoma, ties riba – raudona
+  const airRamp = (k) => { const L = AIR[k].lim * AIR_SCALE(k), st = [[-32768, 'rgba(0,0,0,0)'], [-30000, 'rgba(0,0,0,0)'], [0, 'rgba(49,130,189,0)'], [0.15 * L, 'rgba(49,130,189,0.25)'], [0.3 * L, 'rgba(116,196,118,0.55)'], [0.5 * L, 'rgba(255,237,111,0.7)'], [0.75 * L, 'rgba(253,141,60,0.8)'], [L, 'rgba(227,26,28,0.85)'], [1.5 * L, 'rgba(122,1,119,0.9)']];
+    return { expr: ['interpolate', ['linear'], ['elevation'], ...st.flat()], stops: st.slice(3).map(([v, c]) => [v / AIR_SCALE(k), c]) }; };
 
   window.Aplinka = function ({ map, root, esc, fmt, showCard, beforeLayer }) {
-    const st = { noise: false, ind: 'd', grp: { road: true, rail: true, ind: true, air: true }, air: false, pol: 'no2', year: 2021 };
+    const st = { noise: false, ind: 'd', grp: { road: true, rail: true, ind: true, air: true }, air: false, pol: 'no2', year: 2024 };
     const before = () => map.getLayer(beforeLayer) ? beforeLayer : undefined;
     root.insertAdjacentHTML('beforeend', `<details class="geo-grp" id="envGrp"><summary>Triukšmas ir oro tarša <span class="geo-n"></span></summary>
       <label class="row"><input type="checkbox" id="lyr-noise"> <b>Triukšmo žemėlapiai</b> <small>visa Lietuva: pagrindiniai keliai ir geležinkeliai, Vilnius, Kaunas, Klaipėda, Šiauliai</small></label>
-      <label class="row"><input type="checkbox" id="lyr-air"> <b>Oro tarša</b> <small>NO₂, kietosios dalelės – Vilniaus modeliavimas ir AAA stotys</small></label>
+      <label class="row"><input type="checkbox" id="lyr-air"> <b>Oro tarša</b> <small>NO₂, kietosios dalelės, SO₂, CO – 10 miestų modeliavimas ir AAA stotys</small></label>
       <p class="hint" style="margin:2px 0 8px">Strateginiai triukšmo žemėlapiai sudaromi pagrindiniams keliams (> 3 mln. automobilių per metus) ir geležinkeliams visoje šalyje bei keturiems didžiausiems miestams – jų gatvėms, geležinkeliui, pramonei ir oro uostui. Vietinių gatvių mažesniuose miestuose žemėlapiuose nėra.</p></details>`);
     const $n = root.querySelector('#lyr-noise'), $a = root.querySelector('#lyr-air'), grp = root.querySelector('#envGrp');
     const count = () => { const n = (st.noise ? 1 : 0) + (st.air ? 1 : 0); grp.querySelector('.geo-n').textContent = n ? `(${n})` : ''; };
@@ -94,33 +94,21 @@
       map.setLayoutProperty('env-noise', 'visibility', 'visible');
     }
     // ---- oro tarša ----
-    let airReq = 0;
-    async function airLayer() {
-      const my = ++airReq, id = AIR[st.pol].ids[st.year];
+    function airLayer() {
       if (!st.air) { ['env-air', 'env-air-st', 'env-air-stl'].forEach(l => map.getLayer(l) && map.setLayoutProperty(l, 'visibility', 'none')); return; }
       if (!map.getSource('env-st')) {
         map.addSource('env-st', { type: 'geojson', data: { type: 'FeatureCollection', features: STATIONS.map((s, i) => ({ type: 'Feature', id: i, properties: { n: s.n, i }, geometry: { type: 'Point', coordinates: s.c } })) } });
         map.addLayer({ id: 'env-air-st', type: 'circle', source: 'env-st', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 4, 12, 7], 'circle-color': '#fff', 'circle-stroke-color': '#5f3dc4', 'circle-stroke-width': 2.5 } });
         map.addLayer({ id: 'env-air-stl', type: 'symbol', source: 'env-st', minzoom: 8, layout: { 'text-field': ['get', 'n'], 'text-size': 11, 'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-font': ['Noto Sans Regular'] }, paint: { 'text-color': '#3b2a8a', 'text-halo-color': '#fff', 'text-halo-width': 1.4 } });
       }
-      ['env-air-st', 'env-air-stl'].forEach(l => map.setLayoutProperty(l, 'visibility', 'visible'));
-      try {
-        const [ren, gj] = await Promise.all([airRenderer(id), airGeojson(id)]);
-        if (my !== airReq || !st.air) return;
-        const color = ['match', ['get', 'KONCGRUP'], ...ren.flatMap(r => [r.v, r.color]), '#999'];
-        // žemiausios klasės beveik permatomos – kad matytųsi žemėlapis ir išsiskirtų užteršti ruožai
-        const opac = ['match', ['get', 'KONCGRUP'], ...ren.flatMap((r, i) => [r.v, i === 0 ? 0.08 : i === 1 ? 0.22 : 0.6]), 0.5];
-        if (map.getSource('env-air')) map.getSource('env-air').setData(gj);
-        else map.addSource('env-air', { type: 'geojson', data: gj, attribution: '© AAA, Vilniaus planas (oro tarša)' });
-        if (!map.getLayer('env-air')) map.addLayer({ id: 'env-air', type: 'fill', source: 'env-air', paint: { 'fill-color': color, 'fill-opacity': opac, 'fill-antialias': false } }, before());
-        else { map.setPaintProperty('env-air', 'fill-color', color); map.setPaintProperty('env-air', 'fill-opacity', opac); }
-        map.setLayoutProperty('env-air', 'visibility', 'visible');
-        legend(ren);
-      } catch (e) { console.warn('oro tarša', e); legend(null, e.message || String(e)); }
+      if (!AIR[st.pol].years.includes(st.year)) st.year = AIR[st.pol].years[0];
+      const key = `${st.pol}-${st.year}`, src = 'env-air-' + key;
+      if (map.getLayer('env-air') && map.getLayer('env-air').source !== src) map.removeLayer('env-air');
+      if (!map.getSource(src)) map.addSource(src, { type: 'raster-dem', url: 'pmtiles://' + new URL(AIR_BASE + key + '.pmtiles', document.baseURI).href, encoding: 'terrarium', tileSize: 256, attribution: 'Oro taršos sklaida: Aplinkos apsaugos agentūra' });
+      if (!map.getLayer('env-air')) map.addLayer({ id: 'env-air', type: 'color-relief', source: src, paint: { 'color-relief-color': airRamp(st.pol).expr, 'color-relief-opacity': 0.85 } }, before());
+      ['env-air', 'env-air-st', 'env-air-stl'].forEach(l => map.setLayoutProperty(l, 'visibility', 'visible'));
     }
-    let lastRen = null;
-    function legend(ren, err) {
-      if (ren !== undefined) lastRen = ren;
+    function legend() {
       if (!window.LegendDock) return;
       if (!st.noise) LegendDock.remove('envn');
       else {
@@ -134,14 +122,14 @@
       }
       if (!st.air) LegendDock.remove('enva');
       else {
-        const P = AIR[st.pol];
-        LegendDock.set('enva', { match: '^env-air', title: 'Oro tarša – ' + P.label, off: () => { $a.checked = false; $a.dispatchEvent(new Event('change')); },
+        const P = AIR[st.pol], ramp = airRamp(st.pol).stops;
+        LegendDock.set('enva', { match: '^env-air', title: 'Oro tarša – ' + P.short, off: () => { $a.checked = false; $a.dispatchEvent(new Event('change')); },
           html: `<div class="osmr-opts"><label><select data-enva-pol>${Object.entries(AIR).map(([k, a]) => `<option value="${k}" ${k === st.pol ? 'selected' : ''}>${a.label}</option>`).join('')}</select></label>
-            <label><select data-enva-year>${AIR_YEARS.map(y => `<option value="${y}" ${y === st.year ? 'selected' : ''}>${y === 2025 ? '2025 (prognozė)' : y + ' m.'}</option>`).join('')}</select></label></div>
-            ${err ? `<p class="ld-txt">Nepavyko gauti modeliavimo duomenų (${esc(err)}).</p>` : lastRen ? `<ul class="geo-sw">${lastRen.map(r => `<li><i style="background:${r.color}"></i>${esc(grpVal(r.label)?.txt || r.label)} ${P.unit}</li>`).join('')}</ul>` : '<p class="ld-txt">Įkeliama…</p>'}
+            ${P.years.length > 1 ? `<label><select data-enva-year>${P.years.map(y => `<option value="${y}" ${y === st.year ? 'selected' : ''}>${y} m.</option>`).join('')}</select></label>` : `<span>${P.years[0]} m.</span>`}</div>
+            <ul class="geo-sw">${ramp.map(([v, c], i) => `<li><i style="background:${c.replace(/,[\d.]+\)$/, ',1)')}"></i>${i < ramp.length - 1 ? 'nuo ' : '≥ '}${fmt(v, v < 1 ? 2 : 0)} ${P.unit}${Math.abs(v - P.lim) < 1e-9 ? ' – ribinė vertė' : ''}</li>`).join('')}</ul>
             <ul class="geo-sw"><li><i style="background:#fff;border:2.5px solid #5f3dc4;border-radius:50%;box-sizing:border-box"></i>AAA oro kokybės stotis (2025 m. vidurkiai)</li></ul>
-            <p class="ld-txt">Metinė ribinė vertė ${P.lim} ${P.unit}${P.lim30 !== P.lim ? `, nuo 2030 m. – ${P.lim30} ${P.unit}` : ''}. Spalvota sritis – tik Vilnius.</p>`,
-          about: 'Vilniaus miesto oro teršalų sklaidos modeliavimas (Aplinkos apsaugos agentūra, ADMS-Urban; skelbia Vilniaus planas): vidutinės metinės koncentracijos 2018–2021 m. ir 2025 m. prognozė. Kitiems miestams AAA skelbia tik paveikslėlius; taškai – AAA nuolatinės oro kokybės stotys su 2025 m. vidurkiais. Ribinės vertės – ES direktyva 2008/50/EB, nuo 2030 m. – direktyva (ES) 2024/2881.' });
+            <p class="ld-txt">${esc(P.per)}; ribinė vertė ${P.lim} ${P.unit}${P.lim30 !== P.lim ? `, nuo 2030 m. – ${P.lim30}` : ''}. Modeliuota 10 miestų: ${AIR_CITIES}.</p>`,
+          about: 'Aplinkos apsaugos agentūros miestų oro teršalų sklaidos modeliavimas (44 m gardelė): 2022–2024 m. NO₂, KD₁₀, KD₂,₅ metiniai vidurkiai, 2024 m. – ir trumpalaikiai rodikliai, SO₂, CO. Apima 10 didžiausių miestų ir jų apylinkes. Taškai – AAA nuolatinės oro kokybės stotys. Ribinės vertės – ES direktyva 2008/50/EB, nuo 2030 m. – direktyva (ES) 2024/2881. Paspaudus – reikšmės toje vietoje.' });
       }
     }
     function apply() { noiseLayers(); airLayer(); legend(); count(); }
@@ -151,8 +139,8 @@
     document.addEventListener('change', e => {
       const t = e.target;
       if (t.matches?.('[data-envn-grp]')) { st.grp[t.dataset.envnGrp] = t.checked; apply(); }
-      else if (t.matches?.('[data-enva-pol]')) { st.pol = t.value; lastRen = null; apply(); }
-      else if (t.matches?.('[data-enva-year]')) { st.year = +t.value; lastRen = null; apply(); }
+      else if (t.matches?.('[data-enva-pol]')) { st.pol = t.value; apply(); }
+      else if (t.matches?.('[data-enva-year]')) { st.year = +t.value; apply(); }
     });
 
     return {
@@ -164,7 +152,7 @@
           if (s) { showCard(stationCard(s, esc, fmt)); return true; }
         }
         const hitNoise = st.noise && map.getLayer('env-noise') && map.queryRenderedFeatures(e.point, { layers: ['env-noise'] }).length;
-        const hitAir = st.air && map.getLayer('env-air') && map.queryRenderedFeatures(e.point, { layers: ['env-air'] }).length;
+        const hitAir = st.air;
         if (!hitNoise && !hitAir) return false;
         const slot = 'envSlot' + Date.now();
         showCard(`<div id="${slot}"><p class="eyebrow">Aplinkos kokybė šioje vietoje</p><p class="load">Ieškoma…</p></div>`);
@@ -172,10 +160,11 @@
           hitNoise ? Aplinka.noiseAt(pt).then(r => r.filter(x => st.grp[SRC[x.k]?.g] && (x.dvn != null || x.nak != null))).catch(er => { console.warn('triukšmas', er); return []; }) : [],
           hitAir ? Aplinka.airAt(pt).catch(() => null) : null]);
         const el = document.getElementById(slot); if (!el) return true;
+        if (!rows.length && !air?.grid?.length) { (el.closest('.card-part') || el).remove(); if (!document.querySelector('#cardBody')?.textContent.trim()) document.getElementById('card').hidden = true; return true; }
         let h = '<p class="eyebrow">Aplinkos kokybė šioje vietoje</p>';
         if (rows.length) h += `<table class="env-t"><tr><th>Triukšmo šaltinis</th><th>Paros</th><th>Naktį</th></tr>${rows.map(r => `<tr><td>${esc(r.label)}</td>${['dvn', 'nak'].map((k, i) => `<td>${r[k] == null ? '–' : `<i class="env-dot" style="background:${dbColor(r[k])}"></i>${r[k]}${r[k] >= 75 ? '+' : '–' + (r[k] + 4)} dB${r[k] >= r.lim[i] ? ` <b class="env-over" title="ribinė vertė ${r.lim[i]} dB">≥ ribos</b>` : ''}`}</td>`).join('')}</tr>`).join('')}</table>
           <p class="src">Strateginiai triukšmo žemėlapiai (NVSC, 2022 m.) – modeliuoti metiniai vidurkiai 4 m aukštyje. Ribinės vertės (HN 33): transportui Ldvn 65, Lnakties 55 dB; pramonei 55 / 45 dB.</p>`;
-        if (air?.grid?.length) h += `<h3 style="margin-top:8px">Oro tarša (Vilniaus modeliavimas, ${air.year} m.)</h3>` + air.grid.map(g => `<div class="kv"><span>${esc(AIR[g.k].label)}</span><b>${esc(g.txt)} ${AIR[g.k].unit} <small>(riba ${AIR[g.k].lim})</small></b></div>`).join('') + '<p class="src">Oras – AAA modeliavimas (ADMS-Urban).</p>';
+        if (air?.grid?.length) h += `<h3 style="margin-top:8px">Oro tarša (AAA modeliavimas, ${air.year} m.)</h3>` + air.grid.map(g => `<div class="kv"><span>${esc(AIR[g.k].label)}</span><b>${fmt(g.v, g.v < 2 ? 2 : 1)} ${AIR[g.k].unit} <small>(riba ${AIR[g.k].lim})</small></b></div>`).join('') + '<p class="src">Oras – Aplinkos apsaugos agentūros miestų oro taršos sklaidos modeliavimas.</p>';
         el.innerHTML = h;
         return true;
       }
@@ -227,19 +216,17 @@
     for (const r of out) for (const ind of ['dvn', 'nak']) { const ks = Object.keys(r.share[ind]).map(Number).filter(v => r.share[ind][v] > 0.0005); r[ind] = ks.length ? Math.max(...ks) : null; }
     return out.sort((a, b) => Object.keys(SRC).indexOf(a.k) - Object.keys(SRC).indexOf(b.k));
   };
-  // oro tarša: Vilniuje – modeliavimo klasė ploto centre (paskutiniai metai ir 2025 prognozė); visur – artimiausios AAA stotys
+  // oro tarša ploto centre: visi 2024 m. rodikliai, NO₂ / KD metų eiga; visur – artimiausios AAA stotys
   Aplinka.airAt = async function (geom) {
     const c = turf.centroid(geom).geometry.coordinates;
-    const inVln = c[0] > VLN[0] && c[0] < VLN[2] && c[1] > VLN[1] && c[1] < VLN[3];
-    const res = { year: 2021, grid: [], forecast: [], stations: STATIONS.map(s => ({ ...s, d: turf.distance(c, s.c) })).sort((a, b) => a.d - b.d).slice(0, 3) };
-    if (inVln) {
-      const pt = { geometry: JSON.stringify({ x: c[0], y: c[1], spatialReference: { wkid: 4326 } }), geometryType: 'esriGeometryPoint', inSR: '4326', spatialRel: 'esriSpatialRelIntersects', outFields: 'KONCGRUP', returnGeometry: 'false' };
-      await Promise.all(Object.keys(AIR).flatMap(k => [[k, 2021, res.grid], [k, 2025, res.forecast]].map(async ([k2, y, arr]) => {
-        try { const j = await arcQuery(AIR_FS + AIR[k2].ids[y], pt); const g = j.features?.[0]?.attributes?.KONCGRUP; if (g) arr.push({ k: k2, ...grpVal(g) }); } catch {}
-      })));
-      const ord = Object.keys(AIR); res.grid.sort((a, b) => ord.indexOf(a.k) - ord.indexOf(b.k)); res.forecast.sort((a, b) => ord.indexOf(a.k) - ord.indexOf(b.k));
-    }
+    const res = { year: 2024, grid: [], trend: {}, stations: STATIONS.map(s => ({ ...s, d: turf.distance(c, s.c) })).sort((a, b) => a.d - b.d).slice(0, 3) };
+    await Promise.all(Object.entries(AIR).flatMap(([k, a]) => a.years.map(async y => {
+      const v = await airValue(`${k}-${y}`, c[0], c[1]).catch(() => null); if (v == null) return;
+      if (y === 2024) res.grid.push({ k, v }); (res.trend[k] ||= {})[y] = v;
+    })));
+    const ord = Object.keys(AIR); res.grid.sort((a, b) => ord.indexOf(a.k) - ord.indexOf(b.k));
     return res;
   };
+  Aplinka.airValue = airValue; Aplinka.AIR_CITIES = AIR_CITIES;
   Aplinka.SRC = SRC; Aplinka.GROUPS = GROUPS; Aplinka.AIR = AIR; Aplinka.DB = DB; Aplinka.dbColor = dbColor; Aplinka.AAA_URL = AAA_URL;
 })();

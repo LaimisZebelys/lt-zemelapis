@@ -1,0 +1,106 @@
+{
+ "no2-2024": {
+  "key": "no2-2024",
+  "title": "NO2 metinis vidurkis 2024",
+  "unit": "µg/m³",
+  "scale": 10.0,
+  "min": 3.607457160949707,
+  "max": 40.29316711425781
+ },
+ "kd10-2024": {
+  "key": "kd10-2024",
+  "title": "KD10 metinis vidurkis 2024",
+  "unit": "µg/m³",
+  "scale": 10.0,
+  "min": 6.30003023147583,
+  "max": 30.50084686279297
+ },
+ "kd25-2024": {
+  "key": "kd25-2024",
+  "title": "KD2,5 metinis vidurkis 2024",
+  "unit": "µg/m³",
+  "scale": 10.0,
+  "min": 4.900000095367432,
+  "max": 13.492103576660156
+ },
+ "kd10p-2024": {
+  "key": "kd10p-2024",
+  "title": "KD10 paros 90,41 procentilis 2024",
+  "unit": "µg/m³",
+  "scale": 10.0,
+  "min": 9.00006103515625,
+  "max": 46.99193572998047
+ },
+ "no2max-2024": {
+  "key": "no2max-2024",
+  "title": "NO2 1 val. maksimumas 2024",
+  "unit": "µg/m³",
+  "scale": 10.0,
+  "min": 13.002129554748535,
+  "max": 169.4456787109375
+ },
+ "so2-2024": {
+  "key": "so2-2024",
+  "title": "SO2 metinis vidurkis 2024",
+  "unit": "µg/m³",
+  "scale": 10.0,
+  "min": 2.013395071029663,
+  "max": 20.377412796020508
+ },
+ "co8-2024": {
+  "key": "co8-2024",
+  "title": "CO 8 val. maksimumas 2024",
+  "unit": "mg/m³",
+  "scale": 100.0,
+  "min": 0.1722283512353897,
+  "max": 1.4309031963348389
+ },
+ "no2-2023": {
+  "key": "no2-2023",
+  "title": "NO2 metinis vidurkis 2023",
+  "unit": "µg/m³",
+  "scale": 10.0,
+  "min": 3.7017173767089844,
+  "max": 37.83110427856445
+ },
+ "kd10-2023": {
+  "key": "kd10-2023",
+  "title": "KD10 metinis vidurkis 2023",
+  "unit": "µg/m³",
+  "scale": 10.0,
+  "min": 6.033617973327637,
+  "max": 26.82042694091797
+ },
+ "kd25-2023": {
+  "key": "kd25-2023",
+  "title": "KD2,5 metinis vidurkis 2023",
+  "unit": "µg/m³",
+  "scale": 10.0,
+  "min": 3.0999999046325684,
+  "max": 17.97640037536621
+ },
+ "no2-2022": {
+  "key": "no2-2022",
+  "title": "NO2 metinis vidurkis 2022",
+  "unit": "µg/m³",
+  "scale": 10.0,
+  "min": 3.600137233734131,
+  "max": 36.93724822998047
+ },
+ "kd10-2022": {
+  "key": "kd10-2022",
+  "title": "KD10 metinis vidurkis 2022",
+  "unit": "µg/m³",
+  "scale": 10.0,
+  "min": 6.023315906524658,
+  "max": 30.040481567382812
+ },
+ "kd25-2022": {
+  "key": "kd25-2022",
+  "title": "KD2,5 metinis vidurkis 2022",
+  "unit": "µg/m³",
+  "scale": 10.0,
+  "min": 3.360450506210327,
+  "max": 18.92583656311035
+ }
+}

@@ -688,14 +688,16 @@ window.Packages = function (A) {
     else {
       const A2 = AP.AIR;
       if (air.grid.length) {
-        const fc = k => air.forecast.find(x => x.k === k);
-        const bars = air.grid.map(g => ({ lab: A2[g.k].label.replace(/ [A-Z].*$/, '').replace('Benzo(a)pirenas', 'Benz(a)pirenas'), v: (g.hi ?? g.lo * 1.1) / A2[g.k].lim * 100, color: (g.hi ?? g.lo + 1) > A2[g.k].lim ? '#e03131' : (g.hi ?? 0) > A2[g.k].lim30 ? '#f08c00' : '#40c057', txt: `${g.txt} ${A2[g.k].unit}` }));
-        h += `<div class="vis"><div>${hbars(bars, { max: 120, mark: 100, markLab: 'ribinė vertė' })}<p class="hint">Juosta – modeliuota koncentracijos klasė, palyginta su metine ribine verte (100 %). Oranžinė – virš 2030 m. ribos.</p></div>
-          <table><tr><th>Teršalas (vid. metinė)</th><th>2021 m.</th><th>2025 m. prognozė</th><th>Riba / nuo 2030 m.</th></tr>${air.grid.map(g => `<tr><td>${A2[g.k].label}</td><td><b>${esc(g.txt)}</b></td><td>${esc(fc(g.k)?.txt || '–')}</td><td>${A2[g.k].lim} / ${A2[g.k].lim30} ${A2[g.k].unit}</td></tr>`).join('')}</table></div>
-          <p class="src">Vilniaus miesto oro teršalų sklaidos modeliavimas (Aplinkos apsaugos agentūra, ADMS-Urban; skelbia Vilniaus planas) ploto centre.</p>`;
-      }
+        const nf = v => fmt(v, v < 2 ? 2 : 1);
+        const bars = air.grid.map(g => { const P = A2[g.k], r = g.v / P.lim; return { lab: P.short, v: r * 100, color: r >= 1 ? '#e03131' : g.v > P.lim30 ? '#f08c00' : '#40c057', txt: `${nf(g.v)} ${P.unit}` }; });
+        const tr = air.trend;
+        h += `<div class="vis"><div>${hbars(bars, { max: 120, mark: 100, markLab: 'ribinė vertė' })}<p class="hint">Juosta – koncentracija ploto centre, palyginta su ribine verte (100 %). Oranžinė – virš 2030 m. ribos.</p></div>
+          <table><tr><th>Rodiklis</th><th>2024</th><th>2023</th><th>2022</th><th>Riba / nuo 2030</th></tr>${air.grid.map(g => { const P = A2[g.k], t = tr[g.k] || {};
+            return `<tr><td>${P.label}<br><small>${esc(P.per)}</small></td><td><b>${nf(g.v)}</b></td><td>${t[2023] != null ? nf(t[2023]) : '–'}</td><td>${t[2022] != null ? nf(t[2022]) : '–'}</td><td>${P.lim}${P.lim30 !== P.lim ? ' / ' + P.lim30 : ''} ${P.unit}</td></tr>`; }).join('')}</table></div>
+          <p class="src">Aplinkos apsaugos agentūros miestų oro teršalų sklaidos modeliavimas (44 m gardelė), reikšmė ploto centre.</p>`;
+      } else h += `<p class="hint">Oro taršos sklaidos modeliavimas atliktas tik 10 miestų ir jų apylinkių (${esc(AP.AIR_CITIES)}); ši vieta į jį nepatenka.</p>`;
       const sts = air.stations;
-      h += `<p class="hint">${air.grid.length ? 'Artimiausios' : 'Teršalų sklaidos žemėlapio šiai vietai nėra – artimiausios'} nuolatinės oro kokybės tyrimų stotys (2025 m. vidutinės metinės koncentracijos, µg/m³):</p>
+      h += `<p class="hint">${air.grid.length ? 'Artimiausios' : 'Artimiausios'} nuolatinės oro kokybės tyrimų stotys (2025 m. vidutinės metinės koncentracijos, µg/m³):</p>
         <table><tr><th>Stotis</th><th>Atstumas</th><th>NO₂ <small>(riba 40)</small></th><th>KD₁₀ <small>(40)</small></th><th>KD₂,₅ <small>(25)</small></th></tr>${sts.map(x => `<tr><td>${esc(x.n)}</td><td>${fmt(x.d, x.d < 10 ? 1 : 0)} km</td>${[['no2', 40], ['kd10', 40], ['kd25', 25]].map(([k, l]) => `<td>${fmt(x[k], 1)}<div class="bar" style="width:70px;margin-top:2px"><i style="width:${Math.min(100, x[k] / l * 100)}%;background:${x[k] / l > 0.75 ? '#f08c00' : '#40c057'}"></i></div></td>`).join('')}</tr>`).join('')}</table>
         <p class="hint">Planuojamos ūkinės veiklos (PAOV, PAV) teršalų sklaidos skaičiavimams naudojamos oficialios foninės koncentracijos – <a href="${AP.AAA_URL}" target="_blank" rel="noopener">AAA „Foninės koncentracijos PAOV skaičiavimams“</a>. Ribinės vertės – ES direktyva 2008/50/EB, nuo 2030 m. griežtesnės (direktyva (ES) 2024/2881: NO₂ ir KD₁₀ – 20, KD₂,₅ – 10 µg/m³).</p>`;
     }
