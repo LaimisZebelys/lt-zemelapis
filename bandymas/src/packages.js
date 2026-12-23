@@ -106,6 +106,7 @@ window.Packages = function (A) {
     table.regs{width:100%;font-size:12px}table.regs td{vertical-align:top;padding:5px 6px;border-bottom:1px solid #e6e2da}table.regs small{color:#6b665e}
     .sun3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 2px} .sunlg{display:flex;gap:8px;align-items:center;font-size:11px;color:#6b665e;margin:0 0 8px} .sunlg i{display:block;width:120px;height:8px;border-radius:4px}
     @media(max-width:640px){.sun3{grid-template-columns:1fr}}
+    .zipfmt{display:inline-block;position:relative;font-size:13px} .zipfmt summary{cursor:pointer;padding:6px 10px;border:1px solid #ccc;border-radius:6px;background:#fff} .zipfmt[open]>label,.zipfmt small{display:block} .zipfmt[open]{background:#fff;border:1px solid #ddd;border-radius:6px;padding:4px 8px 6px} .zipfmt label{margin:3px 0;white-space:nowrap}
     i.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;opacity:.7;vertical-align:-1px}
     @media(max-width:640px){.page{padding:20px 16px}.grid2,.map{grid-template-columns:1fr}}`;
   const row = (k, v) => v == null || v === '' ? '' : `<div class="kv"><span>${k}</span><b>${v}</b></div>`;
@@ -209,7 +210,7 @@ window.Packages = function (A) {
     w.document.write(`<!doctype html><html lang="lt"><head><meta charset="utf-8"><title>${esc(TITLES[type])} – ${esc(name)}</title>
       <meta name="viewport" content="width=device-width,initial-scale=1"><style>${CSS}${pageBoxes}</style></head><body><div class="page">
       <header><div><div class="brand">Lietuvos žemėlapis · ${esc(TITLES[type])}</div><h1>${esc(name)}</h1><p class="sub">Parengta ${today} · Nr. ${no} · lt-zemelapis.lt</p></div>
-      <div class="tools"><button class="primary" onclick="print()">Spausdinti / PDF</button><button id="zipBtn" disabled title="Ataskaita, 3D failai, kontūras ir aprašas viename ZIP faile">Ruošiama…</button><span id="zipProg" class="hint"></span></div></header>
+      <div class="tools"><button class="primary" onclick="print()">Spausdinti / PDF</button><button id="zipBtn" disabled title="Ataskaita, 3D failai, kontūras ir aprašas viename ZIP faile">Ruošiama…</button>${type === 'design' ? `<details class="zipfmt"><summary>Formatai ZIP'e</summary>${ZIPFMT.map(([k, t]) => `<label><input type="checkbox" data-zf="${k}"${zipFmt().includes(k) ? ' checked' : ''}> ${t}</label>`).join('')}<small class="hint">Pasirinkimas atsimenamas. Mažiau formatų – mažesnis failas ir greičiau.</small></details>` : ''}<span id="zipProg" class="hint"></span></div></header>
       <div class="facts" id="facts"></div>
       <main id="m"></main>
       ${type === 'design' ? '<p class="note noprint" style="margin-top:20px">Beta versija. Netrukus – išsamesnė versija su tiksliu LiDAR reljefu (0,5 m), pastatų stogais, medžiais ir planų reglamentais.</p>' : ''}
@@ -355,13 +356,15 @@ window.Packages = function (A) {
     const hs = []; for (let k = 2; k < m.pos.length; k += 3) hs.push(m.pos[k]);
     return { min: i.rawMin, max: i.rawMax, step: i.step, mean: n ? sl / n : 0, maxS, center: res.ground(c[0], c[1]), hs };
   }
-  // ---------- reljefo pjūviai: A–A′ išilgai ilgiausios ploto krypties, B–B′ statmenai, abu per centrą, šiek tiek už ribos ----------
-  async function profilesHtml(poly) {
+  // ---------- reljefo pjūviai: A–A′ išilgai ilgiausios ploto krypties, B–B′ statmenai, abu per centrą, šiek tiek už ribos;
+  //            + savi pjūviai: plane spustelėjus du taškus (iki 8), su pastatais; visi pjūviai – DXF brėžiniu ----------
+  const SEC_COL = ['#d1421b', '#1c6dd0', '#2b8a3e', '#ae3ec9', '#e8590c', '#0c8599', '#5c940d', '#c2255c', '#364fc7', '#862e9c'];
+  const SEC_MAX = 8;
+  async function profilesHtml(poly, w) {
     const c = turf.centroid(poly).geometry.coordinates, kx = Math.cos(c[1] * Math.PI / 180) * 111320, ky = 110574;
     const toXY = ([lo, la]) => [(lo - c[0]) * kx, (la - c[1]) * ky], toLL = ([x, y]) => [c[0] + x / kx, c[1] + y / ky];
     let V = (poly.geometry.type === 'Polygon' ? [poly.geometry.coordinates] : poly.geometry.coordinates).flatMap(p => p[0]).map(toXY);
     if (V.length > 400) V = V.filter((_, i) => i % Math.ceil(V.length / 400) === 0);
-    // mažiausias apgaubiantis stačiakampis (kryptys – pagal kraštines); A – jo ilgoji kraštinė
     let bestA = Infinity, dA = [1, 0], R = 100;
     for (let i = 0; i + 1 < V.length; i++) {
       const ex = V[i + 1][0] - V[i][0], ey = V[i + 1][1] - V[i][1], l = Math.hypot(ex, ey); if (l < 0.5) continue;
@@ -370,58 +373,150 @@ window.Packages = function (A) {
       const ar = (a1 - a0) * (b1 - b0); if (ar < bestA) { bestA = ar; dA = (a1 - a0) >= (b1 - b0) ? u : v; R = Math.hypot(a1 - a0, b1 - b0); }
     }
     const dB = [-dA[1], dA[0]];
-    const span = dir => { let t0 = null, t1 = null; for (let k = -300; k <= 300; k++) { const t = k / 300 * R; if (turf.booleanPointInPolygon(toLL([dir[0] * t, dir[1] * t]), poly)) { if (t0 === null) t0 = t; t1 = t; } } return t0 === null ? [-R / 4, R / 4] : [t0, t1]; };
-    const mk = (dir, lab) => { const [a, b] = span(dir), e = Math.max(10, (b - a) * 0.15); return { lab, dir, a, b, s: a - e, f: b + e }; };
-    const secs = [mk(dA, 'A'), mk(dB, 'B')];
-    // reljefas abiem linijoms
-    const ends = secs.flatMap(q => [toLL([q.dir[0] * q.s, q.dir[1] * q.s]), toLL([q.dir[0] * q.f, q.dir[1] * q.f])]);
-    const area = turf.bboxPolygon(turf.bbox(turf.buffer(turf.multiPoint(ends), 0.01, { units: 'kilometers' })));
-    const res = await window.exportTerrain(area, { tiles: A.demTiles, maxSide: 160 });
-    for (const q of secs) {
-      q.pts = []; const N = 160;
-      for (let k = 0; k <= N; k++) { const t = q.s + (q.f - q.s) * k / N, z = res.ground(...toLL([q.dir[0] * t, q.dir[1] * t])); q.pts.push([t - q.s, Number.isFinite(z) ? z : null]); }
-    }
-    const allZ = secs.flatMap(q => q.pts.map(p => p[1]).filter(z => z !== null)); if (!allZ.length) return '';
-    let zmin = Math.min(...allZ), zmax = Math.max(...allZ); const zr = Math.max(2, zmax - zmin); zmin -= zr * 0.15; zmax += zr * 0.1;
-    // planas su pjūvių linijomis
+    // pjūvis: p0, p1 – vietinės koordinatės (m); a, b – kur linija kerta plotą (atstumai nuo p0)
+    const mkLine = (p0, p1, lab) => {
+      const len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), d = [(p1[0] - p0[0]) / len, (p1[1] - p0[1]) / len];
+      let a = null, b = null; for (let k = 0; k <= 300; k++) { const t = k / 300 * len; if (turf.booleanPointInPolygon(toLL([p0[0] + d[0] * t, p0[1] + d[1] * t]), poly)) { if (a === null) a = t; b = t; } }
+      return { lab, p0, p1, len, d, a, b };
+    };
+    const auto = dir => { let t0 = null, t1 = null; for (let k = -300; k <= 300; k++) { const t = k / 300 * R; if (turf.booleanPointInPolygon(toLL([dir[0] * t, dir[1] * t]), poly)) { if (t0 === null) t0 = t; t1 = t; } } if (t0 === null) { t0 = -R / 4; t1 = R / 4; } const e = Math.max(10, (t1 - t0) * 0.15); return [[dir[0] * (t0 - e), dir[1] * (t0 - e)], [dir[0] * (t1 + e), dir[1] * (t1 + e)]]; };
+    const secs = [mkLine(...auto(dA), 'A'), mkLine(...auto(dB), 'B')];
+    // aukščių ir pastatų sritis – plotas su aplinka (savi pjūviai gali išeiti už ploto)
+    const ext = turf.bbox(turf.buffer(poly, Math.max(0.03, Math.min(0.15, R * 0.4 / 1000)), { units: 'kilometers' }));
+    const extXY = [toXY([ext[0], ext[1]]), toXY([ext[2], ext[3]])];
+    const res = await window.exportTerrain(turf.bboxPolygon(ext), { tiles: A.demTiles, maxSide: 200 });
+    let blds = [];
+    try { if (A.buildings) blds = (await A.buildings.within(turf.bboxPolygon(ext), { maxKm2: 3 })).list.slice(0, 1500).map(x => ({ h: x.p?.hm ?? x.p?.h ?? x.h, rings: (x.geom.type === 'Polygon' ? [x.geom.coordinates] : x.geom.coordinates).map(p => p[0].map(toXY)) })).filter(x => x.h > 0); } catch {}
+    const calc = q => {
+      q.pts = []; const N = Math.max(80, Math.min(400, Math.round(q.len / 1.5)));
+      for (let k = 0; k <= N; k++) { const t = q.len * k / N, z = res.ground(...toLL([q.p0[0] + q.d[0] * t, q.p0[1] + q.d[1] * t])); q.pts.push([t, Number.isFinite(z) ? z : null]); }
+      // pastatai, kuriuos kerta linija: atkarpos [t0, t1] ir aukštis
+      q.bld = [];
+      for (const bl of blds) for (const r of bl.rings) {
+        const ts = [];
+        for (let i = 0; i + 1 < r.length; i++) { const P = r[i], Q = r[i + 1], ex = Q[0] - P[0], ey = Q[1] - P[1], den = q.d[0] * ey - q.d[1] * ex; if (Math.abs(den) < 1e-9) continue;
+          const t = ((P[0] - q.p0[0]) * ey - (P[1] - q.p0[1]) * ex) / den, u = ((P[0] - q.p0[0]) * q.d[1] - (P[1] - q.p0[1]) * q.d[0]) / den; if (u >= 0 && u <= 1 && t >= 0 && t <= q.len) ts.push(t); }
+        ts.sort((x, y) => x - y); for (let k = 0; k + 1 < ts.length; k += 2) if (ts[k + 1] - ts[k] > 0.3) q.bld.push([ts[k], ts[k + 1], bl.h]);
+      }
+      return q;
+    };
+    secs.forEach(calc);
+    const st = { secs, user: [], res, blds, toXY, toLL, poly };
+    const zRange = () => { const all = st.secs.concat(st.user).flatMap(q => q.pts.map(p => p[1]).filter(z => z !== null).concat(q.bld.map(bb => { const z = q.pts.find(p => p[0] >= bb[0] && p[1] !== null)?.[1]; return z != null ? z + bb[2] : null; }).filter(z => z != null))); if (!all.length) return null; let lo = Math.min(...all), hi = Math.max(...all); const zr = Math.max(2, hi - lo); return [lo - zr * 0.15, hi + zr * 0.1]; };
+    if (!zRange()) return '';
+    // planas su pjūvių linijomis (spustelėjus – savi pjūviai)
+    const PW = 360, PH = 280, pd = 18, bx0 = extXY[0][0], bx1 = extXY[1][0], by0 = extXY[0][1], by1 = extXY[1][1];
+    const sc = Math.min((PW - 2 * pd) / (bx1 - bx0 || 1), (PH - 2 * pd) / (by1 - by0 || 1));
+    const ox = pd + ((PW - 2 * pd) - (bx1 - bx0) * sc) / 2, oy = pd + ((PH - 2 * pd) - (by1 - by0) * sc) / 2;
+    const PX = x => ox + (x - bx0) * sc, PY = y => PH - oy - (y - by0) * sc, UX = px => bx0 + (px - ox) / sc, UY = py => by0 + (PH - oy - py) / sc;
+    const colOf = (q, i) => SEC_COL[i % SEC_COL.length];
     const ring = (poly.geometry.type === 'Polygon' ? [poly.geometry.coordinates] : poly.geometry.coordinates).map(p => p[0].map(toXY));
-    const xs = [...ring.flat(), ...secs.flatMap(q => [[q.dir[0] * q.s, q.dir[1] * q.s], [q.dir[0] * q.f, q.dir[1] * q.f]])];
-    const bx0 = Math.min(...xs.map(p => p[0])), bx1 = Math.max(...xs.map(p => p[0])), by0 = Math.min(...xs.map(p => p[1])), by1 = Math.max(...xs.map(p => p[1]));
-    const PW = 320, PH = 240, pd = 26, sc = Math.min((PW - 2 * pd) / (bx1 - bx0 || 1), (PH - 2 * pd) / (by1 - by0 || 1));
-    const PX = x => pd + (x - bx0) * sc + ((PW - 2 * pd) - (bx1 - bx0) * sc) / 2, PY = y => PH - pd - (y - by0) * sc - ((PH - 2 * pd) - (by1 - by0) * sc) / 2;
-    const COL = { A: '#d1421b', B: '#1c6dd0' };
-    const plan = `<svg viewBox="0 0 ${PW} ${PH}" class="chart" role="img" aria-label="Pjūvių vieta"><rect width="${PW}" height="${PH}" fill="#f6f5f2" rx="8"/>
-      ${ring.map(r => `<path d="M${r.map(([x, y]) => `${PX(x).toFixed(1)},${PY(y).toFixed(1)}`).join('L')}Z" fill="#e6efe0" stroke="#3d5a2a" stroke-width="1.6"/>`).join('')}
-      ${secs.map(q => { const p0 = [q.dir[0] * q.s, q.dir[1] * q.s], p1 = [q.dir[0] * q.f, q.dir[1] * q.f];
-        return `<line x1="${PX(p0[0])}" y1="${PY(p0[1])}" x2="${PX(p1[0])}" y2="${PY(p1[1])}" stroke="${COL[q.lab]}" stroke-width="2" stroke-dasharray="7 4"/>
-          <text x="${PX(p0[0])}" y="${PY(p0[1])}" dy="-5" font-size="13" font-weight="700" fill="${COL[q.lab]}" text-anchor="middle">${q.lab}</text>
-          <text x="${PX(p1[0])}" y="${PY(p1[1])}" dy="-5" font-size="13" font-weight="700" fill="${COL[q.lab]}" text-anchor="middle">${q.lab}′</text>`; }).join('')}
-      <g transform="translate(${PW - 22},30)"><path d="M0,-14 L6,4 L0,0 L-6,4Z" fill="#1f1e1c"/><text y="16" font-size="10" text-anchor="middle">Š</text></g></svg>`;
-    // pjūvių grafikai (vienodas aukščių mastelis abiem)
-    const chart = q => {
-      const W = 760, H = 190, L = 46, Rr = 12, T = 16, Bm = 28, len = q.f - q.s;
+    const planSvgSec = (pending) => {
+      const all = st.secs.concat(st.user);
+      return `<svg viewBox="0 0 ${PW} ${PH}" class="chart secpick" role="img" aria-label="Pjūvių vieta" style="cursor:crosshair"><rect width="${PW}" height="${PH}" fill="#f6f5f2" rx="8"/>
+      ${blds.map(bl => bl.rings.map(r => `<path d="M${r.map(([x, y]) => `${PX(x).toFixed(1)},${PY(y).toFixed(1)}`).join('L')}Z" fill="#cfcac2" stroke="#8a857c" stroke-width=".5"/>`).join('')).join('')}
+      ${ring.map(r => `<path d="M${r.map(([x, y]) => `${PX(x).toFixed(1)},${PY(y).toFixed(1)}`).join('L')}Z" fill="#e6efe0" fill-opacity=".6" stroke="#3d5a2a" stroke-width="1.6"/>`).join('')}
+      ${all.map((q, i) => `<line x1="${PX(q.p0[0])}" y1="${PY(q.p0[1])}" x2="${PX(q.p1[0])}" y2="${PY(q.p1[1])}" stroke="${colOf(q, i)}" stroke-width="2" stroke-dasharray="7 4"/>
+          <text x="${PX(q.p0[0])}" y="${PY(q.p0[1])}" dy="-5" font-size="13" font-weight="700" fill="${colOf(q, i)}" text-anchor="middle">${q.lab}</text>
+          <text x="${PX(q.p1[0])}" y="${PY(q.p1[1])}" dy="-5" font-size="13" font-weight="700" fill="${colOf(q, i)}" text-anchor="middle">${q.lab}′</text>`).join('')}
+      ${pending ? `<circle cx="${PX(pending[0])}" cy="${PY(pending[1])}" r="4" fill="#c92a2a"/>` : ''}
+      <g transform="translate(${PW - 18},28)"><path d="M0,-14 L6,4 L0,0 L-6,4Z" fill="#1f1e1c"/><text y="16" font-size="10" text-anchor="middle">Š</text></g></svg>`;
+    };
+    // pjūvio grafikas (bendras aukščių mastelis)
+    const chart = (q, i, zmin, zmax) => {
+      const W = 760, H = 200, L = 46, Rr = 12, T = 16, Bm = 28, len = q.len, col = colOf(q, i);
       const X = t => L + t / len * (W - L - Rr), Y = z => T + (zmax - z) / (zmax - zmin) * (H - T - Bm);
-      const ok = q.pts.filter(p => p[1] !== null), path = ok.map((p, i) => `${i ? 'L' : 'M'}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join('');
-      const ia = q.a - q.s, ib = q.b - q.s, inside = ok.filter(p => p[0] >= ia && p[0] <= ib);
+      const ok = q.pts.filter(p => p[1] !== null); if (ok.length < 2) return '';
+      const path = ok.map((p, k) => `${k ? 'L' : 'M'}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join('');
+      const inside = q.a != null ? ok.filter(p => p[0] >= q.a && p[0] <= q.b) : ok;
       const zi = inside.map(p => p[1]), dz = zi.length ? Math.max(...zi) - Math.min(...zi) : 0;
       let mx = 0, sum = 0; for (let k = 1; k < inside.length; k++) { const g = Math.abs(inside[k][1] - inside[k - 1][1]) / ((inside[k][0] - inside[k - 1][0]) || 1) * 100; mx = Math.max(mx, g); sum += g; } const slope = inside.length > 1 ? sum / (inside.length - 1) : 0;
+      const zAt = t => { let best = null; for (const p of ok) if (best === null || Math.abs(p[0] - t) < Math.abs(best[0] - t)) best = p; return best[1]; };
       const ticks = [0, 1, 2, 3].map(k => zmin + (zmax - zmin) * (k + 0.5) / 4);
       const xt = []; const stp = [5, 10, 20, 25, 50, 100, 200, 250, 500, 1000].find(v => len / v <= 8) || 1000; for (let t = 0; t <= len; t += stp) xt.push(t);
-      return `<div class="sec"><div class="sec-h"><b style="color:${COL[q.lab]}">Pjūvis ${q.lab}–${q.lab}′</b><span>plote: ilgis ${fmt(ib - ia, 0)} m · aukščių skirtumas ${fmt(dz, 1)} m · vid. nuolydis ${fmt(slope, 1)} % · didž. ${fmt(mx, 0)} %</span></div>
+      const bl = q.bld.map(([t0, t1, h]) => { const g0 = Math.min(zAt(t0), zAt(t1)); return `<rect x="${X(t0).toFixed(1)}" y="${Y(g0 + h).toFixed(1)}" width="${Math.max(1, X(t1) - X(t0)).toFixed(1)}" height="${(Y(g0) - Y(g0 + h)).toFixed(1)}" fill="#bdb6ab" stroke="#6b665e" stroke-width=".7"/><text x="${((X(t0) + X(t1)) / 2).toFixed(1)}" y="${(Y(g0 + h) - 3).toFixed(1)}" font-size="9" text-anchor="middle" fill="#5d5850">${fmt(h, 0)} m</text>`; }).join('');
+      return `<div class="sec"><div class="sec-h"><b style="color:${col}">Pjūvis ${q.lab}–${q.lab}′</b><span>${q.a != null ? `plote: ilgis ${fmt(q.b - q.a, 0)} m · ` : `ilgis ${fmt(len, 0)} m · `}aukščių skirtumas ${fmt(dz, 1)} m · vid. nuolydis ${fmt(slope, 1)} % · didž. ${fmt(mx, 0)} %${q.bld.length ? ` · kerta pastatų: ${q.bld.length}` : ''}</span></div>
         <svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="Pjūvis ${q.lab}">
-        <rect x="${X(ia)}" y="${T}" width="${X(ib) - X(ia)}" height="${H - T - Bm}" fill="#eef4ea"/>
+        ${q.a != null ? `<rect x="${X(q.a)}" y="${T}" width="${X(q.b) - X(q.a)}" height="${H - T - Bm}" fill="#eef4ea"/>` : ''}
         ${ticks.map(z => `<line x1="${L}" x2="${W - Rr}" y1="${Y(z)}" y2="${Y(z)}" stroke="#e3e0da"/><text x="${L - 6}" y="${Y(z) + 4}" font-size="10" text-anchor="end" fill="#7a756c">${fmt(z, 1)}</text>`).join('')}
         ${xt.map(t => `<text x="${X(t)}" y="${H - 10}" font-size="10" text-anchor="middle" fill="#7a756c">${fmt(t, 0)}</text>`).join('')}
-        <path d="${path}L${X(ok[ok.length - 1][0])},${H - Bm}L${X(ok[0][0])},${H - Bm}Z" fill="${COL[q.lab]}" fill-opacity=".12"/>
-        <path d="${path}" fill="none" stroke="${COL[q.lab]}" stroke-width="2"/>
-        <line x1="${X(ia)}" x2="${X(ia)}" y1="${T}" y2="${H - Bm}" stroke="#3d5a2a" stroke-dasharray="3 3"/><line x1="${X(ib)}" x2="${X(ib)}" y1="${T}" y2="${H - Bm}" stroke="#3d5a2a" stroke-dasharray="3 3"/>
-        <text x="${(X(ia) + X(ib)) / 2}" y="${T + 12}" font-size="10" text-anchor="middle" fill="#3d5a2a">plotas</text>
-        <text x="${L}" y="${T - 4}" font-size="12" font-weight="700" fill="${COL[q.lab]}">${q.lab}</text><text x="${W - Rr}" y="${T - 4}" font-size="12" font-weight="700" fill="${COL[q.lab]}" text-anchor="end">${q.lab}′</text>
+        ${bl}
+        <path d="${path}L${X(ok[ok.length - 1][0])},${H - Bm}L${X(ok[0][0])},${H - Bm}Z" fill="${col}" fill-opacity=".12"/>
+        <path d="${path}" fill="none" stroke="${col}" stroke-width="2"/>
+        ${q.a != null ? `<line x1="${X(q.a)}" x2="${X(q.a)}" y1="${T}" y2="${H - Bm}" stroke="#3d5a2a" stroke-dasharray="3 3"/><line x1="${X(q.b)}" x2="${X(q.b)}" y1="${T}" y2="${H - Bm}" stroke="#3d5a2a" stroke-dasharray="3 3"/><text x="${(X(q.a) + X(q.b)) / 2}" y="${T + 12}" font-size="10" text-anchor="middle" fill="#3d5a2a">plotas</text>` : ''}
+        <text x="${L}" y="${T - 4}" font-size="12" font-weight="700" fill="${col}">${q.lab}</text><text x="${W - Rr}" y="${T - 4}" font-size="12" font-weight="700" fill="${col}" text-anchor="end">${q.lab}′</text>
         <text x="${W - Rr}" y="${H - 1}" font-size="9" text-anchor="end" fill="#9a958c">atstumas, m · aukštis LAS07, m</text></svg></div>`;
     };
-    const ve = ((secs[0].f - secs[0].s) / 760) / ((zmax - zmin) / 146);
-    return `<h3>Reljefo pjūviai</h3><div class="vis">${plan}<div><p class="hint">Pjūviai nubrėžti automatiškai per ploto centrą: <b style="color:${COL.A}">A–A′</b> – išilgai ploto (ilgąja kraštine), <b style="color:${COL.B}">B–B′</b> – statmenai jai. Linijos tęsiasi ~15 % už ploto ribos, kad matytųsi aplinka; žalsvas fonas – pats plotas.</p>
-      <p class="src">Aukščiai paryškinti ~${fmt(ve, 0)} kartų (vertikalus mastelis didesnis už horizontalų).</p></div></div>${secs.map(chart).join('')}`;
+    const charts = () => { const [zmin, zmax] = zRange(); return st.secs.concat(st.user).map((q, i) => chart(q, i, zmin, zmax)).join(''); };
+    // DXF: visi pjūviai tikru masteliu (1 vienetas = 1 m), vienas po kitu
+    st.dxf = () => {
+      const o = [], g = (cd, v) => o.push(cd, v), f = x => (+x).toFixed(3), used = new Set();
+      const poly2 = (ly, pts, cl = false) => { used.add(ly); g(0, 'POLYLINE'); g(8, ly); g(66, 1); g(70, cl ? 1 : 0); g(10, '0.0'); g(20, '0.0'); g(30, '0.0'); for (const p of pts) { g(0, 'VERTEX'); g(8, ly); g(10, f(p[0])); g(20, f(p[1])); g(30, '0.0'); } g(0, 'SEQEND'); g(8, ly); };
+      const line = (ly, a, b) => { used.add(ly); g(0, 'LINE'); g(8, ly); g(10, f(a[0])); g(20, f(a[1])); g(30, '0.0'); g(11, f(b[0])); g(21, f(b[1])); g(31, '0.0'); };
+      const text = (ly, p, h, t, al = 0, rot = 0) => { used.add(ly); g(0, 'TEXT'); g(8, ly); g(10, f(p[0])); g(20, f(p[1])); g(30, '0.0'); g(40, f(h)); g(1, t); if (rot) g(50, rot); if (al) { g(72, al); g(11, f(p[0])); g(21, f(p[1])); g(31, '0.0'); } };
+      let y0 = 0, x1max = 0;
+      for (const q of st.secs.concat(st.user)) {
+        const ok = q.pts.filter(p => p[1] !== null); if (ok.length < 2) continue;
+        const zs = ok.map(p => p[1]).concat(q.bld.map(bb => (ok.find(p => p[0] >= bb[0])?.[1] ?? ok[0][1]) + bb[2]));
+        const zmin = Math.floor(Math.min(...ok.map(p => p[1])) - 2), zmax = Math.max(...zs) + 2, th = Math.max(0.8, Math.min(3, q.len / 120));
+        const Y = z => y0 + (z - zmin);
+        text('PJUVIU_PAVADINIMAI', [0, Y(zmax) + th * 2.5], th * 1.6, `Pjūvis ${q.lab}–${q.lab}′  (M 1:1, aukščiai LAS07, m)`);
+        text('PJUVIU_PAVADINIMAI', [0, Y(zmax) + th * 0.6], th * 1.3, q.lab); text('PJUVIU_PAVADINIMAI', [q.len, Y(zmax) + th * 0.6], th * 1.3, q.lab + '′', 2);
+        poly2('PJUVIS_ZEME', ok.map(p => [p[0], Y(p[1])]));
+        // lyginamoji linija, atstumų ir aukščių eilutės
+        line('PJUVIS_SKALE', [0, Y(zmin)], [q.len, Y(zmin)]); text('PJUVIS_SKALE', [-th, Y(zmin)], th * 0.8, 'L.l. ' + zmin.toFixed(2).replace('.', ','), 2);
+        const stp = [5, 10, 20, 25, 50, 100].find(v => q.len / v <= 15) || 100;
+        for (let t = 0; t <= q.len + 1e-6; t += stp) { const z = ok.reduce((b2, p) => Math.abs(p[0] - t) < Math.abs(b2[0] - t) ? p : b2)[1];
+          line('PJUVIS_SKALE', [t, Y(zmin)], [t, Y(zmin) - th]); text('PJUVIS_SKALE', [t, Y(zmin) - th * 2.4], th * 0.8, String(+t.toFixed(1)).replace('.', ','), 1);
+          text('PJUVIS_AUKSCIAI', [t, Y(zmin) - th * 4.2], th * 0.8, z.toFixed(2).replace('.', ','), 1); line('PJUVIS_SKALE', [t, Y(zmin)], [t, Y(z)]); }
+        text('PJUVIS_SKALE', [-th, Y(zmin) - th * 2.4], th * 0.8, 'Atstumas, m', 2); text('PJUVIS_AUKSCIAI', [-th, Y(zmin) - th * 4.2], th * 0.8, 'Žemės aukštis, m', 2);
+        const zt = (zmax - zmin) > 40 ? 10 : (zmax - zmin) > 15 ? 5 : (zmax - zmin) > 6 ? 2 : 1;
+        for (let z = Math.ceil(zmin / zt) * zt; z <= zmax; z += zt) { line('PJUVIS_SKALE', [-th * 0.6, Y(z)], [0, Y(z)]); text('PJUVIS_SKALE', [-th, Y(z) - th * 0.4], th * 0.8, String(z), 2); }
+        line('PJUVIS_SKALE', [0, Y(zmin)], [0, Y(zmax)]);
+        if (q.a != null) for (const t of [q.a, q.b]) { line('PJUVIS_SKLYPO_RIBA', [t, Y(zmin)], [t, Y(zmax)]); text('PJUVIS_SKLYPO_RIBA', [t + th * 0.3, Y(zmax) - th * 1.2], th * 0.8, 'ploto riba'); }
+        for (const [t0, t1, h] of q.bld) { const g0 = Math.min(...ok.filter(p => p[0] >= t0 - 1 && p[0] <= t1 + 1).map(p => p[1]), Infinity); const gg = Number.isFinite(g0) ? g0 : ok[0][1];
+          poly2('PJUVIS_PASTATAI', [[t0, Y(gg)], [t1, Y(gg)], [t1, Y(gg + h)], [t0, Y(gg + h)]], true); text('PJUVIS_PASTATAI', [(t0 + t1) / 2, Y(gg + h) + th * 0.4], th * 0.75, `h ${String(+h.toFixed(1)).replace('.', ',')} m`, 1); }
+        x1max = Math.max(x1max, q.len); y0 = Y(zmin) - th * 10 - (zmax - zmin) - th * 6;
+      }
+      text('PJUVIU_PAVADINIMAI', [0, y0], 1.2, 'lt-zemelapis.lt – reljefo pjūviai iš atviro aukščių modelio / LiDAR; orientaciniai, ne geodezinė nuotrauka. Geologija pjūviuose – kai bus gręžinių duomenys.');
+      const L = [['PJUVIS_ZEME', 3], ['PJUVIS_PASTATAI', 8], ['PJUVIS_SKLYPO_RIBA', 1], ['PJUVIS_SKALE', 7], ['PJUVIS_AUKSCIAI', 7], ['PJUVIU_PAVADINIMAI', 7]].filter(x => used.has(x[0]));
+      const h = ['999', 'lt-zemelapis.lt – reljefo pjūviai', '0', 'SECTION', '2', 'HEADER', '9', '$ACADVER', '1', 'AC1009', '9', '$DWGCODEPAGE', '3', 'ANSI_1257', '9', '$INSUNITS', '70', '6', '0', 'ENDSEC',
+        '0', 'SECTION', '2', 'TABLES', '0', 'TABLE', '2', 'LAYER', '70', String(L.length), ...L.flatMap(([nm, col]) => ['0', 'LAYER', '2', nm, '70', '0', '62', String(col), '6', 'CONTINUOUS']), '0', 'ENDTAB', '0', 'ENDSEC', '0', 'SECTION', '2', 'ENTITIES'];
+      let out = ''; for (let i = 0; i < h.length; i += 2) out += String(h[i]).padStart(3) + '\r\n' + h[i + 1] + '\r\n';
+      for (let i = 0; i < o.length; i += 2) out += String(o[i]).padStart(3) + '\r\n' + o[i + 1] + '\r\n';
+      return window.modelExport.cp1257(out + '  0\r\nENDSEC\r\n  0\r\nEOF\r\n');
+    };
+    // sąveika: spustelėjus du taškus – naujas pjūvis
+    if (w) setTimeout(() => {
+      const root = w.document.getElementById('secTool'); if (!root) return;
+      w.__secDxf = () => st.dxf();
+      let pending = null;
+      const redraw = () => {
+        root.querySelector('.secplan').innerHTML = planSvgSec(pending);
+        root.querySelector('.seclist').textContent = st.user.length ? `Savų pjūvių: ${st.user.length} iš ${SEC_MAX}.` : '';
+        w.document.getElementById('secCharts').innerHTML = charts();
+      };
+      root.addEventListener('click', e => {
+        const sv = e.target.closest('.secpick');
+        if (sv) {
+          if (st.user.length >= SEC_MAX) return;
+          const r = sv.getBoundingClientRect(), x = UX((e.clientX - r.left) / r.width * PW), y = UY((e.clientY - r.top) / r.height * PH);
+          const xx = Math.max(bx0, Math.min(bx1, x)), yy = Math.max(by0, Math.min(by1, y));
+          if (!pending) { pending = [xx, yy]; redraw(); return; }
+          if (Math.hypot(xx - pending[0], yy - pending[1]) < 3) return;
+          const lab = String.fromCharCode(67 + st.user.length);   // C, D, E…
+          st.user.push(calc(mkLine(pending, [xx, yy], lab))); pending = null; redraw(); return;
+        }
+        if (e.target.closest('[data-sec=undo]')) { st.user.pop(); pending = null; redraw(); }
+        if (e.target.closest('[data-sec=dxf]')) { const b = st.dxf(), u = URL.createObjectURL(new Blob([b], { type: 'application/dxf' })), a2 = w.document.createElement('a'); a2.href = u; a2.download = 'pjuviai.dxf'; w.document.body.append(a2); a2.click(); a2.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }
+      });
+    }, 0);
+    const [zmin, zmax] = zRange(), ve = (secs[0].len / 760) / ((zmax - zmin) / 156);
+    return `<h3>Reljefo pjūviai</h3><div class="vis" id="secTool"><div><div class="secplan">${planSvgSec(null)}</div>
+      <p class="noprint hint" style="margin:4px 0">Savi pjūviai: <b>spustelėkite plane du taškus</b> – pradžią ir pabaigą (iki ${SEC_MAX}). Pjūviai kerta ir pastatus.</p>
+      <div class="noprint btnrow"><button type="button" data-sec="undo">Atšaukti paskutinį</button><button type="button" data-sec="dxf">Atsisiųsti pjūvius (DXF)</button><span class="seclist hint"></span></div></div>
+      <div><p class="hint">Automatiniai pjūviai per ploto centrą: <b style="color:${SEC_COL[0]}">A–A′</b> – išilgai ploto (ilgąja kraštine), <b style="color:${SEC_COL[1]}">B–B′</b> – statmenai jai. Linijos tęsiasi ~15 % už ploto ribos; žalsvas fonas – pats plotas, pilki blokai – pastatai su aukščiais.</p>
+      <p class="src">Aukščiai paryškinti ~${fmt(ve, 0)} kartų (vertikalus mastelis didesnis už horizontalų). DXF faile – tikras mastelis 1:1, su atstumų ir aukščių eilutėmis.</p></div></div><div id="secCharts">${charts()}</div>`;
   }
   const PROT = { np: 'Nacionalinis parkas', rp: 'Regioninis parkas', rez: 'Rezervatas', dr: 'Draustinis', bios: 'Biosferos poligonas', kt: 'Kita' };
   const HER = { pil: 'Piliakalnis', baz: 'Bažnyčia', dvr: 'Dvaras', kar: 'Karinis paveldas', kap: 'Kapinės', arc: 'Archeologija', pam: 'Paminklas', ind: 'Industrinis', sod: 'Sodyba', urb: 'Urbanistika', prk: 'Parkas', kt: 'Kita' };
@@ -840,7 +935,7 @@ window.Packages = function (A) {
         const t = await terrainStats(poly);
         return row('Aukštis centre', fmt(t.center, 1) + ' m') + row('Žemiausias / aukščiausias taškas', `${fmt(t.min, 1)} / ${fmt(t.max, 1)} m`) + row('Aukščių skirtumas', fmt(t.max - t.min, 1) + ' m')
           + row('Vidutinis nuolydis', fmt(t.mean, 1) + '°') + row('Didžiausias nuolydis', fmt(t.maxS, 1) + '°')
-          + await profilesHtml(poly).catch(e => { console.warn('pjūviai', e); return `<p class="hint">Pjūvių nepavyko paruošti: ${esc(e.message || String(e))}</p>`; }) + `<p class="src">Aukščiai – atviras aukščių modelis (žingsnis ~${fmt(t.step, 1)} m), aukščių sistema LAS07. Tikslesniam projektavimui reikalinga topografinė nuotrauka.</p>`;
+          + await profilesHtml(poly, w).catch(e => { console.warn('pjūviai', e); return `<p class="hint">Pjūvių nepavyko paruošti: ${esc(e.message || String(e))}</p>`; }) + `<p class="src">Aukščiai – atviras aukščių modelis (žingsnis ~${fmt(t.step, 1)} m), aukščių sistema LAS07. Tikslesniam projektavimui reikalinga topografinė nuotrauka.</p>`;
       }),
       section(w, 'Gruntai, dirvožemis ir žemės danga', geoSec(poly, ['litho', 'geom', 'soil', 'erosion', 'peat', 'corine', 'agri', 'gwb'])),
       section(w, 'Apribojimai', () => constraintsHtml(poly, area)),
@@ -883,7 +978,7 @@ window.Packages = function (A) {
     s.innerHTML = `<h2>3D failai</h2><p class="hint noprint">Reljefas, horizontalės, ploto riba, pastatai, keliai ir takai, vanduo, kaimyniniai sklypai. Plotas ir aplinka – atskiri sluoksniai (RELJEFAS ir RELJEFAS_APLINKA), aplinką galima paslėpti. Koordinatės LKS94, aukščiai LAS07.</p>
       <p class="noprint ctxrow"><label>Aplinka aplink plotą <select id="ctxM"><option value="0">be aplinkos – tik plotas</option><option value="50">50 m</option><option value="100">100 m</option><option value="200">200 m</option></select></label> <small class="hint">Galioja failams ir ZIP.</small></p>
       <p class="noprint ctxrow"><label><input type="checkbox" id="bldDet"> Pastatai su sienomis, aukštais ir stogais</label> <small class="hint">Revit – atskiros sienos, perdangos ir stogas (šlaitinis, kur žinomas iš LiDAR). Rekomenduojama iki 0,5 km² su aplinka (~400 pastatų); didesniam plotui automatiškai – paprasti blokai.</small></p>
-      <p class="printonly hint">3D modelius (IFC – Revit, ArchiCAD; DXF – AutoCAD, Civil 3D; OBJ – Blender) su reljefu, horizontalėmis, ploto kontūru ir pastatais atsisiųsi svetainėje lt-zemelapis.lt – atsidarius šią ataskaitą, jos apačioje. PDF faile jų nėra.</p><div class="files"><button data-k="ifc">IFC (Revit, ArchiCAD)</button><button data-k="dxf">DXF (AutoCAD, Civil 3D)</button><button data-k="obj">OBJ (Blender)</button><button data-k="glb">GLB (3D peržiūra)</button><button data-k="xml">LandXML (Civil 3D reljefas)</button></div><p class="hint" id="fprog"></p>`;
+      <p class="printonly hint">3D modelius (IFC – Revit, ArchiCAD; DXF – AutoCAD, Civil 3D; OBJ – Blender) su reljefu, horizontalėmis, ploto kontūru ir pastatais atsisiųsi svetainėje lt-zemelapis.lt – atsidarius šią ataskaitą, jos apačioje. PDF faile jų nėra.</p><div class="files"><button data-k="plan">2D planas (AutoCAD DXF su rėmeliu)</button><button data-k="ifc">IFC (Revit, ArchiCAD)</button><button data-k="dxf">DXF (AutoCAD, Civil 3D)</button><button data-k="obj">OBJ (Blender)</button><button data-k="glb">GLB (3D peržiūra)</button><button data-k="xml">LandXML (Civil 3D reljefas)</button></div><p class="hint" id="fprog"></p>`;
     w.document.getElementById('m').appendChild(s);
     const sel = s.querySelector('#ctxM'); sel.value = localStorage.getItem('ltz-ctx-m') || '100';
     sel.onchange = () => localStorage.setItem('ltz-ctx-m', sel.value);
@@ -999,6 +1094,7 @@ window.Packages = function (A) {
     const zb = w.document.getElementById('zipBtn');
     run(w, feature, { ...meta, name }).catch(e => { try { w.document.getElementById('m').insertAdjacentHTML('beforeend', `<p class="note">Klaida: ${esc(e.message)}</p>`); } catch {} })
       .then(() => { zb.disabled = false; zb.textContent = 'Atsisiųsti viską (ZIP)'; });
+    w.document.querySelectorAll('[data-zf]').forEach(cb => cb.onchange = () => { try { localStorage.setItem('ltz-zip-fmt', JSON.stringify([...w.document.querySelectorAll('[data-zf]')].filter(x => x.checked).map(x => x.dataset.zf))); } catch {} });
     zb.onclick = () => bundle(w, type, feature, { ...meta, name, no }).catch(e => { w.document.getElementById('zipProg').textContent = 'Nepavyko: ' + (e.message || e); zb.disabled = false; });
   }
 
@@ -1015,6 +1111,8 @@ window.Packages = function (A) {
     ['Google Earth', 'KML', 'Failas → Atidaryti → kontūras.kml.']
   ];
   const howtoHtml = type => `<details class="howto noprint"${type === 'design' ? ' open' : ''}><summary>Kaip atsidaryti failus</summary><table>${HOWTO.filter(h => type === 'design' || !/IFC|DXF|OBJ/.test(h[1])).map(([pr, f, t]) => `<tr><th>${pr}<br><small>${f}</small></th><td>${t}</td></tr>`).join('')}</table></details>`;
+  const ZIPFMT = [['plan', '2D planas (DXF)'], ['sec', 'Pjūviai (DXF)'], ['ifc', 'IFC'], ['dxf', '3D DXF'], ['dxfrevit', 'DXF Revit planui'], ['pts', 'Reljefo taškai (CSV)'], ['obj', 'OBJ (Blender)'], ['glb', 'GLB'], ['xml', 'LandXML']];
+  const zipFmt = () => { try { const v = JSON.parse(localStorage.getItem('ltz-zip-fmt') || 'null'); if (Array.isArray(v)) return v; } catch {} return ZIPFMT.map(x => x[0]); };
   // ---------- visas paketas vienu ZIP failu ----------
   let fflateP = null;
   const loadZip = () => fflateP ||= new Promise((res, rej) => { if (window.fflate) return res(window.fflate); const sc = document.createElement('script'); sc.src = 'vendor/fflate.min.js'; sc.onload = () => res(window.fflate); sc.onerror = () => { fflateP = null; rej(new Error('nepavyko įkelti ZIP modulio')); }; document.head.append(sc); });
@@ -1050,11 +1148,13 @@ window.Packages = function (A) {
       'dxf_revit': 'Tas pats DXF planas, bet koordinatės nuo to paties taško kaip IFC – Revit plano vaizdui: Insert › Link CAD › Current view only, „Auto – Origin to Origin“.',
       'mtl': 'Spalvos (medžiagos) OBJ modeliui – laikyk šalia .obj, Blender jas įsikelia pats.',
       'glb': 'Visas 3D modelis su spalvomis vienu failu (glTF) – atsidaro dukart spustelėjus Windows „3D peržiūros“ programoje, naršyklėje (gltf-viewer), SketchUp, Unreal, Twinmotion.',
+      'pjuviai': 'Reljefo pjūviai (DXF, tikras mastelis 1:1): automatiniai A–A′, B–B′ ir savi, nubrėžti ataskaitoje; žemės linija, pastatai, ploto ribos, atstumų ir aukščių eilutės.',
+      'plan': '2D situacijos planas AutoCAD programai (DXF, LKS94 tikromis koordinatėmis): sklypo riba su ribos taškų koordinatėmis ir kraštinių ilgiais, kaimyniniai sklypai su kadastro numeriais, pastatai su aukščiais, gatvės su pavadinimais, horizontalės, apsaugos zonos, tinklai, medžiai, galima statybos zona; nuolydžių ir triukšmo sluoksniai išjungti. Su A3 rėmeliu, spaudu, koordinačių tinkleliu ir legenda.',
       'xml': 'Reljefo paviršius LandXML 1.2 (TIN, LKS94, LAS07) – Civil 3D: Insert › LandXML; taip pat 12d, Trimble Business Center.',
       'Revit_atskaitos_taskas.txt': 'Kur Revit modelio pradžia yra LKS94 ir LAS07 sistemoje.',
       'obj': 'OBJ (Blender ir kt.): reljefas, pastatai, keliai, vanduo atskirais objektais; ribos ir sklypai – linijomis. Vietinės koordinatės metrais, aukščiai tikri.'
     };
-    const line = f => { const ext = /_Revit_planas\.dxf$/.test(f) ? 'dxf_revit' : f.split('.').pop(); return `  ${f}\n      ${desc[f.split('/').pop()] || desc[ext] || ''}`; };
+    const line = f => { const ext = /_pjuviai\.dxf$/.test(f) ? 'pjuviai' : /_2D_planas\.dxf$/.test(f) ? 'plan' : /_Revit_planas\.dxf$/.test(f) ? 'dxf_revit' : f.split('.').pop(); return `  ${f}\n      ${desc[f.split('/').pop()] || desc[ext] || ''}`; };
     return `LIETUVOS ŽEMĖLAPIS · ${TITLES[type].toUpperCase()}
 ${meta.name}
 Ataskaitos Nr. ${meta.no} · parengta ${d} · lt-zemelapis.lt
@@ -1097,19 +1197,23 @@ ${meta.detNote ? '  ' + meta.detNote[0].toUpperCase() + meta.detNote.slice(1) + 
     add('kontūras/kampai_LKS94.csv', cornersCsv(poly));
     if (type === 'design' && A.exportFile) {
       pr.textContent = 'Ruošiami reljefo taškai…';
+      const wantPts = !!w.document.querySelector('[data-zf="pts"]')?.checked || !w.document.querySelector('[data-zf]');
       const margin = +(w.document.getElementById('ctxM')?.value ?? 100);
-      const P = await A.exportFile('pts', { ...poly, properties: { ...(poly.properties || {}), name: meta.fileName || meta.name } }, pr, { collect: true, margin });
+      const P = wantPts ? await A.exportFile('pts', { ...poly, properties: { ...(poly.properties || {}), name: meta.fileName || meta.name } }, pr, { collect: true, margin }) : null;
       if (P?.content) {
         add('3D/reljefo_taskai_Revit.csv', P.content.revit); add('3D/reljefo_taskai_LKS94.csv', P.content.lks);
         add('3D/Revit_atskaitos_taskas.txt', `Revit modelio (IFC ir reljefo_taskai_Revit.csv) pradžios taškas 0,0,0 atitinka:\r\nLKS94 X (rytai) = ${P.content.origin.E.toFixed(0)} m\r\nLKS94 Y (šiaurė) = ${P.content.origin.N.toFixed(0)} m\r\nAukštis LAS07 = ${P.content.origin.H} m\r\n\r\nRevit: Manage › Coordinates › Specify Coordinates at a Point – įvesk šias reikšmes projekto pradžios taške, kad bendros koordinatės sutaptų su LKS94.\r\n`);
       }
       let detNote = '';
-      for (const [k, o] of [['ifc', {}], ['dxf', {}], ['dxf', { revit: true }], ['obj', {}], ['glb', {}], ['xml', {}]]) {
-        pr.textContent = o.revit ? 'Kuriamas DXF planas Revit programai…' : `Kuriamas ${k.toUpperCase()}…`;
+      const want = new Set([...w.document.querySelectorAll('[data-zf]')].filter(x => x.checked).map(x => x.dataset.zf));
+      if ((want.has('sec') || !w.document.querySelector('[data-zf]')) && w.__secDxf) try { add('2D/' + safe(meta.name) + '_pjuviai.dxf', w.__secDxf()); } catch (e) { console.warn('pjūviai DXF', e); }
+      for (const [k, o] of [['plan', {}], ['ifc', {}], ['dxf', {}], ['dxf', { revit: true }], ['obj', {}], ['glb', {}], ['xml', {}]]) {
+        if (!want.has(o.revit ? 'dxfrevit' : k)) continue;
+        pr.textContent = o.revit ? 'Kuriamas DXF planas Revit programai…' : k === 'plan' ? 'Kuriamas 2D planas…' : `Kuriamas ${k.toUpperCase()}…`;
         const r = await A.exportFile(k, { ...poly, properties: { ...(poly.properties || {}), name: meta.fileName || meta.name } }, pr, { collect: true, margin, detail: w.document.getElementById('bldDet')?.checked ?? true, ...o });
         if (r?.detailNote) detNote = r.detailNote;
         if (!r) continue;
-        add(`3D/${r.name}`, typeof r.content === 'string' ? r.content : r.content instanceof Blob ? new Uint8Array(await r.content.arrayBuffer()) : r.content);
+        add(`${k === 'plan' ? '2D' : '3D'}/${r.name}`, typeof r.content === 'string' ? r.content : r.content instanceof Blob ? new Uint8Array(await r.content.arrayBuffer()) : r.content);
         // spalvos Blender ir kitoms programoms
         if (k === 'obj') add(`3D/${r.name.replace(/\.obj$/, '.mtl')}`, MTL);
       }

@@ -461,7 +461,7 @@
   }
   // DXF R12 tekstas – ANSI 1257 (Baltijos) koduote, kad AutoCAD rodytų lietuviškas raides
   const CP = { 'Ą': 0xC0, 'ą': 0xE0, 'Č': 0xC8, 'č': 0xE8, 'Ę': 0xC6, 'ę': 0xE6, 'Ė': 0xCB, 'ė': 0xEB, 'Į': 0xC1, 'į': 0xE1, 'Š': 0xD0, 'š': 0xF0, 'Ų': 0xD8, 'ų': 0xF8, 'Ū': 0xDB, 'ū': 0xFB, 'Ž': 0xDE, 'ž': 0xFE,
-    '„': 0x84, '“': 0x93, '”': 0x94, '–': 0x96, '—': 0x97, '°': 0xB0, '²': 0xB2, '³': 0xB3, 'Ä': 0xC4, 'ä': 0xE4, 'Ö': 0xD6, 'ö': 0xF6, 'Ü': 0xDC, 'ü': 0xFC, 'Ł': 0xD9, 'ł': 0xF9 };
+    '„': 0x84, '“': 0x93, '”': 0x94, '–': 0x96, '—': 0x97, '°': 0xB0, '·': 0xB7, '′': 0x27, '″': 0x22, '×': 0xD7, '±': 0xB1, '²': 0xB2, '³': 0xB3, 'Ä': 0xC4, 'ä': 0xE4, 'Ö': 0xD6, 'ö': 0xF6, 'Ü': 0xDC, 'ü': 0xFC, 'Ł': 0xD9, 'ł': 0xF9 };
   function cp1257(s) {
     const out = new Uint8Array(s.length); let n = 0;
     for (const ch of s.normalize('NFC')) { const c = ch.codePointAt(0); out[n++] = c < 128 ? c : (CP[ch] ?? 0x3F); }
@@ -579,5 +579,5 @@ ${sp.outer.length ? surf(name + '_aplinka', sp.outer) : ''}
     return out;
   }
 
-  window.modelExport = { ifc, dxf, points, splitTri, bldModel, landxml, objToGlb, DETAIL_KM2: 0.5, DETAIL_MAX: 400 };
+  window.modelExport = { ifc, dxf, points, splitTri, bldModel, landxml, objToGlb, contours, isMajor, cp1257, DETAIL_KM2: 0.5, DETAIL_MAX: 400 };
 })();

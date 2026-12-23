@@ -878,7 +878,8 @@ function parcelCard(f, lngLat) {
     <div class="act-groups"><div class="act-g"><span class="act-l">Plotas</span><div class="btnrow">
       <button data-act="merge" title="Pridėti prie sudedamo ploto ir spausti kitus sklypus">Sudėti su kitais sklypais</button>
     </div></div>
-      <div class="act-g"><span class="act-l">3D modeliai</span><div class="btnrow">
+      <div class="act-g"><span class="act-l">Brėžiniai ir 3D modeliai</span><div class="btnrow">
+      <button data-act="plan" title="AutoCAD – 2D situacijos planas su sluoksniais, rėmeliu ir koordinatėmis">2D planas</button>
       <button data-act="ifc" title="Revit, ArchiCAD – sklypo reljefas ir pastatai su LKS94">IFC</button>
       <button data-act="dxf" title="AutoCAD, Civil 3D – LKS94 koordinatės">DXF</button>
       <button data-act="obj" title="Blender, žaidimų varikliai – reljefas ir pastatai">OBJ</button>
@@ -939,10 +940,59 @@ function liveMeasure(ids) {
   });
 }
 
+// 2D situacijos planas (DXF, LKS94): reljefas → horizontalės, pastatai, sklypai ir gatvės, OSM, SŽNS zonos, tinklai, LiDAR medžiai, triukšmas
+async function planDxf(f, prog) {
+  const [bw, bs, be, bn] = turf.bbox(f), [Ea, Na] = toLKS94(bw, bs), [Eb, Nb] = toLKS94(be, bn), size = Math.max(Eb - Ea, Nb - Na);
+  const margin = Math.max(30, Math.min(150, size * 0.3)), bf = turf.buffer(f, margin / 1000, { units: 'kilometers', steps: 8 });
+  const area = bf.geometry.type === 'Polygon' ? bf : turf.feature(bf.geometry);
+  prog.textContent = 'Renkami aukščių duomenys…';
+  const res = await exportTerrain(area, { tiles: C.dem.tiles, onProgress: x => prog.textContent = `Renkami aukščių duomenys… ${Math.round(x * 100)}%` });
+  prog.textContent = 'Renkami pastatai…';
+  const b = buildings ? await buildings.within(area).catch(() => ({ list: [] })) : { list: [] };
+  let extras = null;
+  try { extras = await ContextData.collect({ rect: area, groundL: () => 0, toLocal: (lo, la) => toLKS94(lo, la), parcelsBase: C.parcels, parcelsLocal: C.parcelsLocal, streetsUrl: new URL('data/rc/streets.pmtiles', document.baseURI).href, onProgress: t => prog.textContent = t }); } catch (e) { console.warn('plan aplinka', e); }
+  prog.textContent = 'Renkamos apsaugos zonos ir tinklai…';
+  const osm = await ContextData.osm(turf.bbox(turf.buffer(f, Math.max(margin, 150) / 1000, { units: 'kilometers' }))).catch(() => []);
+  const zones = window.Szns?.analyse ? ((await Szns.analyse(f, { osmLines: async () => osm }).catch(() => null))?.list || []) : [];
+  const gzj = async u => { const r = await fetch(u); return JSON.parse(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text()); };
+  const ab = turf.bbox(area), inA = x => { const q = turf.bbox(x); return !(q[2] < ab[0] || q[0] > ab[2] || q[3] < ab[1] || q[1] > ab[3]); };
+  const nets = {}; try { const [el, gas] = await Promise.all([gzj('data/tinklai/elektra.json.gz'), gzj('data/tinklai/dujos.json.gz')]); nets.el = el.features.filter(inA); nets.gas = gas.features.filter(inA); } catch {}
+  // LiDAR medžiai (tik ten, kur yra LiDAR): apatinės lajos šešiakampis → centras, spindulys, aukštis
+  const trees = [];
+  try {
+    if (C.lidar && lidar?.covers?.(f) && window.pmtiles && window.ltMvt) {
+      const pm = new pmtiles.PMTiles(new URL(C.lidar.base + C.lidar.med, document.baseURI).href), z = 16, N = 2 ** z;
+      const tx = lo => Math.floor((lo + 180) / 360 * N), ty = la => { const r = la * Math.PI / 180; return Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * N); };
+      const seen = new Set();
+      for (let x = tx(ab[0]); x <= tx(ab[2]); x++) for (let y = ty(ab[3]); y <= ty(ab[1]); y++) {
+        const t = await pm.getZxy(z, x, y); if (!t?.data) continue;
+        for (const ft of ltMvt.decodeTile(t.data, 't')) {
+          if (ft.props.p !== 'l' || !(ft.props.b < 0.5 * ft.props.h)) continue;
+          const ring = ltMvt.toLonLat(ft, z, x, y)[0]?.[0]; if (!ring) continue;
+          const c = [ring.reduce((a, q) => a + q[0], 0) / ring.length, ring.reduce((a, q) => a + q[1], 0) / ring.length], key = c[0].toFixed(6) + c[1].toFixed(6);
+          if (seen.has(key) || !turf.booleanPointInPolygon(c, area)) continue; seen.add(key);
+          trees.push({ c, r: Math.min(12, ft.props.rl || 2), h: ft.props.h });
+        }
+      }
+    }
+  } catch (e) { console.warn('plan medžiai', e); }
+  const noise = window.Aplinka?.noiseShapes ? await Aplinka.noiseShapes(area).catch(() => []) : [];
+  prog.textContent = 'Braižomas planas…';
+  const out = Plan2D.dxf({ poly: f, props: f.properties || {}, name: f.properties?.name || '', area, mesh: res.mesh, ground: res.ground, buildings: b.list, lines: extras?.lines || [], osm, zones, nets, trees, noise });
+  prog.textContent = `Paruoštas 2D planas: pastatų ${fmt(b.list.length)}, apsaugos zonų ${zones.length}${trees.length ? ', medžių ' + fmt(trees.length) : ''}.`;
+  return out;
+}
+
+window.ltExport = (...a) => exportCurrent(...a);   // testams ir kitiems moduliams
 async function exportCurrent(kind, f = cardFeature?.f, prog = $('#prog'), opts = {}) {
   if (!f || !prog) return;
   // opts.collect – failas negrąžinamas atsisiuntimui, o grąžinamas (paketo ZIP failui)
   let got = null; const download = (name, content, type) => opts.collect ? (got = { name, content, type }) : window.__dl(name, content, type);
+  if (kind === 'plan') {
+    try { const base = (f.properties?.name || f.properties?.cadastral_number || 'planas').replace(/[^\p{L}\p{N} _-]/gu, '').trim().replace(/\s+/g, '_') || 'planas'; const c = await planDxf(f, prog); if (opts.collect) return { name: base + '_2D_planas.dxf', content: c, type: 'application/dxf' }; window.__dl(base + '_2D_planas.dxf', c, 'application/dxf'); }
+    catch (e) { console.error(e); prog.textContent = 'Nepavyko paruošti 2D plano: ' + (e.message || e); }
+    return null;
+  }
   prog.textContent = 'Renkami aukščių duomenys…';
   try {
     const model = kind === 'obj' || kind === 'ifc' || kind === 'dxf' || kind === 'pts' || kind === 'glb' || kind === 'xml';
@@ -1234,7 +1284,7 @@ function bindUI() {
       plans.showMunicipality(m.properties.name, turf.bbox(m), { lng: pt[0], lat: pt[1] });
       hideCard();
     }
-    if (a === 'obj' || a === 'r16' || a === 'ifc' || a === 'dxf') exportCurrent(a);
+    if (a === 'obj' || a === 'r16' || a === 'ifc' || a === 'dxf' || a === 'plan') exportCurrent(a);
     if (a === 'reset') { const { lvl, f } = cardFeature; applyGeometry(lvl, f.properties.name, originals[lvl + '|' + f.properties.name]); hideCard(); }
   });
   // viršutinis meniu
