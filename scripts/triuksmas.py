@@ -33,6 +33,25 @@ while True:
     if n < 10000: break
     i += 1
 
+import math
+D = lambda a, b: math.hypot((a[0] - b[0]) * 64000, (a[1] - b[1]) * 111000)
+def broken(r):
+    """Šaltinyje dalis žiedų neuždaryti – tai tik vienas juostos kraštas, o uždaromoji kraštinė eina kilometrų
+    tiesia linija ir žemėlapyje piešia didelius trikampius. Atpažįstama: uždaromoji kraštinė > 200 m ir 3 kartus
+    ilgesnė už bet kurią kitą žiedo kraštinę."""
+    if len(r) < 4: return False
+    es = [D(a, b) for a, b in zip(r, r[1:])]
+    if es[-1] > 200 and es[-1] > 3 * max(es[:-1]): return True
+    # tas pats, kai šuolis ne žiedo gale: viena kraštinė > 800 m ir 4 kartus ilgesnė už antrą ilgiausią
+    s2 = sorted(es)
+    return len(s2) > 3 and s2[-1] > 800 and s2[-1] > 4 * s2[-2]
+def fix(g):
+    polys = g['coordinates'] if g['type'] == 'MultiPolygon' else [g['coordinates']]
+    keep = [p for p in polys if p and not broken(p[0])]
+    keep = [[p[0]] + [h for h in p[1:] if not broken(h)] for p in keep]
+    if not keep: return None, len(polys)
+    return {'type': 'MultiPolygon', 'coordinates': keep}, len(polys) - len(keep)
+dropped = 0
 nd = os.path.join(work, 'triuksmas.ndjson'); cnt = 0
 with open(nd, 'w') as o:
     for k in range(i + 1):
@@ -41,9 +60,11 @@ with open(nd, 'w') as o:
             src, _, ind = d.rpartition('_')
             s = SRC.get(src.strip()); v = ft['properties'].get('measure')
             if not s or v is None or ind not in ('Lden', 'Lnight'): continue
+            geom, nb = fix(ft['geometry']); dropped += nb
+            if not geom: continue
             o.write(json.dumps({'type': 'Feature', 'properties': {'s': s, 'i': 'd' if ind == 'Lden' else 'n', 'v': int(v)},
-                                'geometry': ft['geometry']}, separators=(',', ':')) + '\n'); cnt += 1
-print('objektų', cnt)
+                                'geometry': geom}, separators=(',', ':')) + '\n'); cnt += 1
+print('objektų', cnt, 'pašalinta sugadintų daugiakampių', dropped)
 subprocess.run(['tippecanoe', '-o', out, '--force', '-l', 't', '-Z8', '-z14', '--simplification=3', '--no-tile-size-limit',
                 '--drop-densest-as-needed', '--extend-zooms-if-still-dropping', '--detect-shared-borders',
                 '-q', '--attribution', 'Strateginiai triukšmo žemėlapiai: NVSC (INSPIRE)', '-P', nd], check=True)
