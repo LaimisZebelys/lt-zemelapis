@@ -108,10 +108,12 @@
         const [ren, gj] = await Promise.all([airRenderer(id), airGeojson(id)]);
         if (my !== airReq || !st.air) return;
         const color = ['match', ['get', 'KONCGRUP'], ...ren.flatMap(r => [r.v, r.color]), '#999'];
+        // žemiausios klasės beveik permatomos – kad matytųsi žemėlapis ir išsiskirtų užteršti ruožai
+        const opac = ['match', ['get', 'KONCGRUP'], ...ren.flatMap((r, i) => [r.v, i === 0 ? 0.08 : i === 1 ? 0.22 : 0.6]), 0.5];
         if (map.getSource('env-air')) map.getSource('env-air').setData(gj);
         else map.addSource('env-air', { type: 'geojson', data: gj, attribution: '© AAA, Vilniaus planas (oro tarša)' });
-        if (!map.getLayer('env-air')) map.addLayer({ id: 'env-air', type: 'fill', source: 'env-air', paint: { 'fill-color': color, 'fill-opacity': 0.5, 'fill-antialias': false } }, before());
-        else map.setPaintProperty('env-air', 'fill-color', color);
+        if (!map.getLayer('env-air')) map.addLayer({ id: 'env-air', type: 'fill', source: 'env-air', paint: { 'fill-color': color, 'fill-opacity': opac, 'fill-antialias': false } }, before());
+        else { map.setPaintProperty('env-air', 'fill-color', color); map.setPaintProperty('env-air', 'fill-opacity', opac); }
         map.setLayoutProperty('env-air', 'visibility', 'visible');
         legend(ren);
       } catch (e) { console.warn('oro tarša', e); legend(null, e.message || String(e)); }
