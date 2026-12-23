@@ -17,6 +17,7 @@
     const loaded = {}, store = {};
     root.innerHTML = `<h2>Inžineriniai tinklai</h2>
       ${LAYERS.map(l => `<label class="row"><input type="checkbox" data-net="${l.id}"> ${l.label} <small>${l.hint}</small></label>`).join('')}
+      <label class="row"><input type="checkbox" id="lyr-szns"> <b>Apsaugos zonos (SŽNS)</b> <small>elektros linijų, dujotiekių, kelių, geležinkelių – pagal įstatymą</small></label>
       <p class="hint">Rodomi tik atviri duomenys: aukštos įtampos (35–330 kV) linijos ir magistraliniai vamzdynai iš georeferencinio pagrindo kadastro (M 1:10 000) bei aplinkosaugos objektai. Vandentiekio, nuotekų, šilumos, ryšių ir 0,4–10 kV elektros tinklų duomenys viešai neteikiami – juos turi tinklų valdytojai.</p>
       <p class="hint">Šaltinis – <a href="https://www.inspire-geoportal.lt" target="_blank" rel="noopener">INSPIRE geoportalas</a> (NŽT GRPK, Aplinkos apsaugos agentūra).</p>`;
 

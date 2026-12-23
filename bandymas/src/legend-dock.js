@@ -9,7 +9,7 @@
   const savePrio = () => { localStorage.setItem('ltz-layer-prio', JSON.stringify(prio)); document.dispatchEvent(new CustomEvent('legend-order')); };
   // „×“ – išjungia sluoksnį tiesiai legendoje: atžymimi meniu valdikliai (tie patys, kuriais sluoksnis įjungtas)
   const OFF = { plan: '[data-plan]', bld: '#bld3d', stat: '#statClear', relief: '#reliefColor', el: '#elOn', net: '[data-net]', osm: '[data-osm]',
-    osmr: '#lyr-osmr', kd: '#lyr-danga', gat: '#lyr-gatves', lidar: '#lyr-lidar-rel, #lyr-lidar-bld, #lyr-lidar-med' };
+    osmr: '#lyr-osmr', kd: '#lyr-danga', gat: '#lyr-gatves', lidar: '#lyr-lidar-rel, #lyr-lidar-bld, #lyr-lidar-med', szns: '#lyr-szns' };
   const offSel = k => k.startsWith('geo:') ? `[data-geo="${k.slice(4)}"]` : k.startsWith('tem:') ? `[data-tem="${k.slice(4)}"], .tem-chip.on[data-chip="${k.slice(4)}"]` : OFF[k];
   function turnOff(k) {
     const s = sections.get(k);

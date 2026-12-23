@@ -30,8 +30,8 @@
     const before = () => map.getLayer(beforeLayer) ? beforeLayer : undefined;
     const widthM = ['case', ['==', ['get', 'ramp'], 1], 5, ...GROUPS.flatMap(g => [g[4], g[3]]), 3];
     const color = ['case', ...GROUPS.flatMap(g => [g[4], g[2]]), '#adb5bd'];
-    // pločio pikseliais formulė: px/m = 2^z / 89 790 (ties 55° platuma)
-    const wpx = (add = 0) => ['interpolate', ['exponential', 2], ['zoom'], 12, ['+', add * 0.6, ['max', 0.6, ['*', widthM, 0.0456]]], 20, ['+', add * 2, ['*', widthM, 11.68]]];
+    // pločio pikseliais formulė: px/m = 2^z / 44 895 (MapLibre: 512 px pasaulis z0) (ties 55° platuma)
+    const wpx = (add = 0) => ['interpolate', ['exponential', 2], ['zoom'], 12, ['+', add * 0.6, ['max', 0.6, ['*', widthM, 0.0912]]], 20, ['+', add * 2, ['*', widthM, 23.36]]];
     // linijų vaizdui – storis pagal svarbą (px), ne metrais
     const PXB = { mag: 4, kra: 3.6, raj: 3.1, vie: 2.6, gat: 2.1, pri: 1.3, lau: 1.3, pes: 1, dvi: 1.2 };
     const baseW = ['case', ...GROUPS.flatMap(g => [g[4], PXB[g[0]]]), 1];

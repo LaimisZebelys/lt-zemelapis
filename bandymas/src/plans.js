@@ -367,6 +367,51 @@
       }
       return out;
     }
-    return { click, active: () => on.size > 0, showMunicipality, fillMunicipalityCard, focusName: () => focus?.name || null, reportPlans, merc };
+    // ---------- reglamentai skaičiais (ataskaitai) ----------
+    // TPDR sprendiniai, kertantys plotą: detaliųjų planų reglamentai ir statybos zonos, vietovės ir savivaldybių funkcinės zonos.
+    // Atributai ateina su TPDR pavadinimais (pvz. „Didžiausias leidžiamasis užstatymo tankis, procentai“).
+    const REG_LAYERS = [[82, 'dp', 'Detalusis planas – reglamentas'], [83, 'dp', 'Detalusis planas – statybos zona'], [210, 'vt', 'Vietovės planas'], [42, 'vt', 'Vietovės planas'],
+      [55, 'vt', 'Vietovės planas'], [68, 'vt', 'Vietovės planas'], [14, 'sav', 'Savivaldybės bendrasis planas'], [28, 'sav', 'Savivaldybės bendrasis planas'], [208, 'sav', 'Savivaldybės bendrasis planas']];
+    const KEYS = {
+      maxH: [/Didžiausias\s+lei[ds]\S*\s+pastatų\s+aukštis(?!\s+iki)/i, /^MAX_AUK_M$/], maxHk: [/aukštis\s+iki\s+karnizo/i, /^MAX_AUK_KA$/],
+      minH: [/Mažiausias\s+lei[ds]\S*\s+pastatų\s+aukštis/i, /^MIN_AUK_M$/], floors: [/Didžiausias\s+lei[ds]\S*\s+pastatų\s+aukštų\s+skaičius/i, /^MAX_AUK_SK$/],
+      dens: [/užstatymo\s+tankis(?!.*tūrio)/i, /^MAX_TANKIS$/], vol: [/tūrio\s+tankis/i, /^MAX_TU_TAN$/], int: [/intensyvumas/i, /^(MAX_INTENS|U_INTENS)$/],
+      green: [/apželdinimas/i, /^MIN_APZELD$/], alt: [/altitudė/i, /^MAX_AB_ALT$/], prev: [/vyraujantis/i, /^STAT_AUK$/],
+      types: [/užstatymo\s+tipai/i, /^UZST_TIP$/], use: [/paskirt/i, /^PAGR_PASK$/], ways: [/naudojimo\s+būdai/i, /^NAUD_BUD$/],
+      zone: [/Funkcinės\s+zonos\s+tipas|naudojimo\s+tipas/i, /^(FUNKC_ZON|NAUD_TIP)$/], zdesc: [/Funkcinės\s+zonos\s+aprašymas/i, /^F_ZON_APR$/],
+      minPl: [/Mažiausias\s+galimas\s+žemės\s+sklypo\s+plotas/i, /^MIN_SKL_PL$/], note: [/^Aprašymas/i, /^APRASYM$/], nr: [/numeris\s+TP\s+dokumente/i, /^NR$/],
+      doc: [/^TPD\s+pavadinimas$/i, /^TPD_PAVAD$/], docId: [/TPDR\s+versijos\s+identifikatorius/i, /^TPD_ID$/]
+    };
+    const blank = v => v == null || v === '' || v === 'Null' || v === 'null' || /^\s*$/.test(String(v));
+    function pick(a) {
+      const o = {}, ks = Object.keys(a).map(k => [k, k.replace(/\s+/g, ' ').trim()]);
+      for (const [name, res] of Object.entries(KEYS)) for (const [k, kn] of ks) if (res.some(r => r.test(kn)) && !blank(a[k])) { o[name] = a[k]; break; }
+      return o;
+    }
+    async function regulations(poly) {
+      const simp = turf.simplify(poly, { tolerance: 0.00002, highQuality: true });
+      const rings = (simp.geometry.type === 'Polygon' ? simp.geometry.coordinates : simp.geometry.coordinates.flat());
+      const [w, s, e, n] = turf.bbox(poly);
+      const body = new URLSearchParams({ geometry: JSON.stringify({ rings, spatialReference: { wkid: 4326 } }), geometryType: 'esriGeometryPolygon', sr: '4326',
+        layers: 'all:' + REG_LAYERS.map(x => x[0]).join(','), tolerance: '0', mapExtent: [w, s, e, n].join(','), imageDisplay: '800,600,96', returnGeometry: 'true', maxAllowableOffset: '0.00001', f: 'json' });
+      const r = await fetch(`${SVC.spr}/identify`, { method: 'POST', body }); if (!r.ok) throw new Error('TPDR ' + r.status);
+      const j = await r.json(); if (j.error) throw new Error(j.error.message || 'TPDR klaida');
+      const total = turf.area(poly), seen = new Set(), out = [];
+      for (const res of j.results || []) {
+        const L = REG_LAYERS.find(x => x[0] === res.layerId); if (!L) continue;
+        const a = pick(res.attributes || {});
+        const key = res.layerId + '|' + (a.docId || a.doc) + '|' + (a.nr || '') + '|' + (a.zone || '');
+        if (seen.has(key)) continue; seen.add(key);
+        let share = null;
+        // ArcGIS žiedai: pagal laikrodžio rodyklę – išoriniai, prieš – skylės
+        try { if (res.geometry?.rings) { let a2 = 0; for (const rg of res.geometry.rings) { if (rg.length < 4) continue; const ix = turf.intersect(turf.featureCollection([poly, turf.polygon([rg])])); if (ix) a2 += (turf.booleanClockwise(rg) ? 1 : -1) * turf.area(ix); } share = Math.max(0, a2) / total; } } catch {}
+        if (share != null && share < 0.03) continue;
+        out.push({ layer: res.layerId, level: L[1], kind: L[2], layerName: res.layerName, share, ...a });
+      }
+      const rank = { dp: 0, vt: 1, sav: 2 };
+      out.sort((x, y) => rank[x.level] - rank[y.level] || (y.share ?? 1) - (x.share ?? 1));
+      return { list: out, total, docUrl };
+    }
+    return { click, active: () => on.size > 0, showMunicipality, fillMunicipalityCard, focusName: () => focus?.name || null, reportPlans, merc, regulations };
   };
 })();
