@@ -75,7 +75,13 @@
   const mountEls = () => { for (const [k, s] of sections) if (s.el) { const ph = box.querySelector(`.ld-el[data-el="${CSS.escape(k)}"]`); if (ph) ph.appendChild(s.el); } };
   const rank = k => { const i = prio.indexOf(k); return i < 0 ? 1e3 : i; };
   const render0 = render;
-  render = function () { render0(); if (box && !collapsed()) mountEls(); };
+  // suskleidus legendą perimti elementai (rinkimų, statistikos ir kt.) laikomi paslėptoje dėžutėje – kitaip jie liktų matomi senoje vietoje
+  const parking = document.createElement('div'); parking.hidden = true; parking.id = 'ldParking';
+  render = function () {
+    render0();
+    if (box && !collapsed()) mountEls();
+    else { if (!parking.isConnected) document.body.appendChild(parking); for (const s of sections.values()) if (s.el && s.el.parentNode !== parking) parking.appendChild(s.el); }
+  };
   document.addEventListener('click', e => {
     const off = e.target.closest('[data-ld-off]')?.dataset.ldOff;
     if (off) { e.preventDefault(); e.stopPropagation(); turnOff(off); return; }

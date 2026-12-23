@@ -834,3 +834,5 @@ canvas.merging{cursor:copy}
   #legendDock .field,#legendDock label{font-size:12px}
   #legendDock .ld-el .legend *{font-size:12px}
 }
+/* legendos aukštis keičiamas ir kompiuteryje (tempiant apatinį dešinį kampą) */
+@media (min-width:601px){ #legendDock{resize:vertical;min-height:60px} }
