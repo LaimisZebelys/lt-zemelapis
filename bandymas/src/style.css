@@ -847,3 +847,6 @@ table.env-t{width:100%;border-collapse:collapse;font-size:12px;margin:4px 0}tabl
 i.env-dot{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px}
 b.env-over{color:#c92a2a;font-size:11px}
 ul.env-db{columns:2;column-gap:10px}
+/* planų legenda doke: savas × dubliuoja doko ×, todėl paslepiamas kartu su tuščia antrašte */
+#legendDock .plan-x{display:none}
+#legendDock #planLegend .leg-head:not(:has(> :not(b):not(.plan-x))){display:none}
