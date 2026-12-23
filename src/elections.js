@@ -23,7 +23,7 @@
   const LEVELS = { apl: 'Apylinkės', apg: 'Apygardos', sav: 'Savivaldybės' };
 
   async function gz(url) {
-    const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status);
+    const r = await fetch(url + (url.includes('?') ? '&' : '?') + 'v=' + (window.APP_V || '')); if (!r.ok) throw new Error(url + ' ' + r.status);   // versija – kad atnaujinti duomenys nebūtų imami iš talpyklos
     const b = new Uint8Array(await r.arrayBuffer());
     if (b[0] === 0x1f && b[1] === 0x8b) return JSON.parse(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
     return JSON.parse(new TextDecoder().decode(b));
@@ -50,7 +50,7 @@
     const $ = s => root.querySelector(s) || dock.querySelector(s);
 
     // rinkimų sąrašas
-    fetch(base + 'rinkimai.json').then(r => r.json()).then(list => {
+    fetch(base + 'rinkimai.json?v=' + (window.APP_V || '')).then(r => r.json()).then(list => {
       st.list = list.sort((a, b) => b.date.localeCompare(a.date));
       $('#elSel').innerHTML = st.list.map(e => `<option value="${esc(e.id)}">${esc(e.title)}</option>`).join('');
       controls(st.list[0]);
