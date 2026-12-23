@@ -61,8 +61,9 @@
           paint: { 'fill-extrusion-color': ['match', ['get', 't'], 'tiltas', '#ced4da', 'stulpas', '#495057', '#9aa0a6'],
             'fill-extrusion-base': ['get', 'hb'], 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-opacity': 0.95 } }, before());
         map.addLayer({ id: 'lidar-med', type: 'fill-extrusion', source: 'lidar-med', 'source-layer': 't', minzoom: 14,
-          paint: { 'fill-extrusion-color': ['interpolate', ['linear'], ['get', 'h'], 3, '#b2f2bb', 10, '#51cf66', 20, '#2b8a3e', 30, '#1b4d2a'],
-            'fill-extrusion-base': ['*', ['get', 'h'], 0.35], 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-opacity': 0.85 } }, before());
+          // medis – kamienas (rudas) ir dviejų pakopų laja (žalia, tamsesnė aukštesniems)
+          paint: { 'fill-extrusion-color': ['case', ['==', ['get', 'p'], 'k'], '#6b4f3a', ['interpolate', ['linear'], ['get', 'h'], 3, '#8ce99a', 10, '#51cf66', 20, '#2b8a3e', 30, '#1b4d2a']],
+            'fill-extrusion-base': ['coalesce', ['get', 'b'], ['*', ['get', 'h'], 0.35]], 'fill-extrusion-height': ['coalesce', ['get', 't'], ['get', 'h']], 'fill-extrusion-opacity': 0.95 } }, before());
       }
     }
     const vis = (id, v) => map.getLayer(id) && map.setLayoutProperty(id, 'visibility', v ? 'visible' : 'none');
@@ -75,7 +76,7 @@
       if (!(st.rel || st.bld || st.med)) return LegendDock.remove('lidar');
       LegendDock.set('lidar', { match: '^lidar-', title: `LiDAR · ${esc(cfg.name)}`,
         html: `${st.bld ? `<p class="ld-txt">Pastatai pagal stogo tipą:</p><ul class="geo-sw">${ROOF.map((r, i) => `<li><i style="background:${ROOF_COL[i]}"></i>${r}</li>`).join('')}</ul>` : ''}
-          ${st.med ? `<p class="ld-txt">Medžiai – lajos aukštis ir plotis (žalesnis – aukštesnis).</p><ul class="geo-sw"><li><i style="background:#ced4da"></i>tiltai, estakados</li><li><i style="background:#9aa0a6"></i>statiniai, kurių nėra pastatų registre</li><li><i style="background:#495057"></i>stulpai, žibintai</li></ul>` : ''}
+          ${st.med ? `<p class="ld-txt">Medžiai – kamienas ir laja pagal išmatuotą aukštį ir plotį (tamsesni – aukštesni).</p><ul class="geo-sw"><li><i style="background:#ced4da"></i>tiltai, estakados</li><li><i style="background:#9aa0a6"></i>statiniai, kurių nėra pastatų registre</li><li><i style="background:#495057"></i>stulpai, žibintai</li></ul>` : ''}
           <p class="ld-txt">Mėlyna punktyrinė linija – kur LiDAR duomenys jau paruošti.</p>`,
         about: `Lėktuvu skenuotas taškų debesis (${esc(cfg.year)} m., ~15 tšk./m²), apdorotas mūsų: reljefas 0,5 m, pastatų aukščiai ir stogo forma pagal GRPK kontūrus, medžiai. ${ATTR}. Duomenys klasifikuoti automatiškai – pasitaiko klaidų.` });
     }

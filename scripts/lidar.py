@@ -568,6 +568,37 @@ def dem_pmtiles(tifs, out, zmax=17, zmin=12):
     return len(ids)
 
 
+def build_trees(dirs, tf):
+    """Medžiai žemėlapiui: kamienas (plonas, iki ~40 % aukščio) ir dviejų pakopų laja (plati apačioje, siauresnė viršuje)."""
+    feats = []
+    hexa = (lambda x, y, r: [[round(a, 7), round(b, 7)] for a, b in (tf.transform(x + r * math.cos(k * math.pi / 3), y + r * math.sin(k * math.pi / 3)) for k in range(7))])
+    for d in dirs:
+        for t in json.load(open(os.path.join(d, 'medziai.json'))):
+            h = t['h']
+            if h < 4: continue  # krūmai ir jauni medeliai – nerodomi
+            r = max(1.0, min(t['rl'], 12.0))
+            parts = [('k', max(0.2, min(0.5, 0.025 * h)), 0.0, 0.42 * h, 16),
+                     ('l', r, 0.35 * h, 0.78 * h, 15),
+                     ('l', max(0.6, 0.55 * r), 0.78 * h, h, 15)]
+            for kind, rr, b, top, mz in parts:
+                feats.append({'type': 'Feature', 'tippecanoe': {'minzoom': mz}, 'geometry': {'type': 'Polygon', 'coordinates': [hexa(t['x'], t['y'], rr)]},
+                              'properties': {'p': kind, 'b': round(b, 1), 't': round(top, 1), 'h': h, 'rl': t['rl']}})
+    gj = P('isvestis', 'medziai.geojson')
+    json.dump({'type': 'FeatureCollection', 'features': feats}, open(gj, 'w'))
+    if feats and subprocess.run(['which', 'tippecanoe'], capture_output=True).returncode == 0:
+        subprocess.run(['tippecanoe', '-o', P('isvestis', 'medziai.pmtiles'), '--force', '-l', 't', '-Z15', '-z16', '-r1', '--no-feature-limit', '--no-tiny-polygon-reduction',
+                        '--no-tile-size-limit', '--quiet', '--attribution', attr(), gj], check=True)
+    log(f'medžiai: {len(feats) // 3} (po 3 dalis) → medziai.pmtiles')
+
+
+def cmd_medziai(a):
+    """Tik medžių sluoksnis iš jau apdorotų lapų (LAZ iš naujo neskaitomi)."""
+    from pyproj import Transformer
+    dirs = sorted(d for d in glob.glob(P('lapai', '*')) if os.path.exists(os.path.join(d, 'baigta.json')))
+    os.makedirs(P('isvestis'), exist_ok=True)
+    build_trees(dirs, Transformer.from_crs(CRS, 'EPSG:4326', always_xy=True))
+
+
 def cmd_zemelapis(a):
     from pyproj import Transformer
     dirs = sorted(d for d in glob.glob(P('lapai', '*')) if os.path.exists(os.path.join(d, 'baigta.json')))
@@ -609,22 +640,7 @@ def cmd_zemelapis(a):
     tf2 = Transformer.from_crs(CRS, 'EPSG:4326', always_xy=True).transform
     json.dump({'type': 'Feature', 'properties': {'saltinis': attr(), 'lapai': len(dirs)}, 'geometry': mapping(stf(tf2, cov.simplify(1)))}, open(P('isvestis', 'apreptis.geojson'), 'w'))
     tf = Transformer.from_crs(CRS, 'EPSG:4326', always_xy=True)
-    feats = []
-    for d in dirs:
-        for t in json.load(open(os.path.join(d, 'medziai.json'))):
-            if t['h'] < 4: continue  # krūmai ir jauni medeliai – nerodomi
-            lon, lat = tf.transform(t['x'], t['y'])
-            # laja – šešiakampis (3D žemėlapyje išspaudžiamas nuo ~⅓ aukščio iki viršūnės)
-            r = max(1.0, min(t['rl'], 12.0))
-            ring = [tf.transform(t['x'] + r * math.cos(k * math.pi / 3), t['y'] + r * math.sin(k * math.pi / 3)) for k in range(6)]
-            ring = [[round(a, 7), round(b, 7)] for a, b in ring]; ring.append(ring[0])
-            feats.append({'type': 'Feature', 'geometry': {'type': 'Polygon', 'coordinates': [ring]}, 'properties': {'h': t['h'], 'rl': t['rl']}})
-    gj = P('isvestis', 'medziai.geojson')
-    json.dump({'type': 'FeatureCollection', 'features': feats}, open(gj, 'w'))
-    if feats and subprocess.run(['which', 'tippecanoe'], capture_output=True).returncode == 0:
-        subprocess.run(['tippecanoe', '-o', P('isvestis', 'medziai.pmtiles'), '--force', '-l', 't', '-Z15', '-z16', '-r1', '--no-feature-limit', '--no-tiny-polygon-reduction',
-                        '--no-tile-size-limit', '--quiet', '--attribution', attr(), gj], check=True)
-    log(f'medžiai: {len(feats)} → medziai.geojson / medziai.pmtiles')
+    build_trees(dirs, tf)
     # kiti objektai, kuriuos automatinė klasifikacija buvo priskyrusi augmenijai ar pastatams be kontūro
     of = []
     for d in dirs:
@@ -726,7 +742,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sp = ap.add_subparsers(dest='cmd', required=True)
     s = sp.add_parser('nuorodos'); s.add_argument('failas')
-    sp.add_parser('siusti'); sp.add_parser('isskleisti')
+    sp.add_parser('siusti'); sp.add_parser('isskleisti'); sp.add_parser('medziai')
     s = sp.add_parser('info'); s.add_argument('failas', nargs='?')
     s = sp.add_parser('apdoroti'); s.add_argument('--is-naujo', action='store_true')
     s = sp.add_parser('zemelapis'); s.add_argument('--zmax', type=int, default=17)
