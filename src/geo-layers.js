@@ -11,11 +11,11 @@
       { ws: 'ge', name: 'GE.GeologicUnit.LithogeneticUnit', label: 'Paviršiaus nuogulos (gruntai)', hint: 'kvartero geologinis žemėlapis 1:200 000', local: 'litho', about: 'Kokia žemė (gruntas) slypi po dirvožemiu, iki kelių metrų gylio. Beveik visa ji susidarė per ledynmečius: ledynas paliko moreną (molio, smėlio ir akmenų mišinį), tirpsmo vandenys – smėlį ir žvyrą, prieledyniniai ežerai – molį. Svarbu statyboms ir šuliniams: smėlis vandenį praleidžia, molis – ne.' },
       { ws: 'ge', name: 'GE.GeologicUnit.BiostratigraphicUnit', label: 'Prekvartero uolienos', hint: 'senesni sluoksniai po kvarteru, pagal amžių', local: 'bio', about: 'Senosios uolienos po ledynų suneštais sluoksniais – dažniausiai keliasdešimties ar šimtų metrų gylyje. Spalva rodo, kada uoliena susidarė: nuo silūro (prieš ~430 mln. metų) iki neogeno (prieš kelis mln. metų). Daugumą jų suklostė jūros, tuomet dengusios Lietuvą. Iš jų kasama klintis, dolomitas, kreida, gipsas.' },
       { ws: 'ge', name: 'GE.GeomorphologicFeature', label: 'Geomorfologija', hint: 'reljefo formos ir jų kilmė', local: 'geom', about: 'Kaip susidarė vietovės reljefas: ledyno supiltos kalvos ir lygumos, tirpsmo vandenų smėlio lygumos, buvusių ežerų dugnai, upių slėniai, kopos. Beveik visas Lietuvos paviršius – paskutinio ledynmečio palikimas (prieš ~25–12 tūkst. metų).' },
-      { ws: 'ge', name: 'GE.GeologicFault', label: 'Tektoniniai lūžiai', about: 'Senos žemės plutos plyšimo linijos giliai po žeme. Šiandien jos ramios ir paviršiuje nematomos, bet svarbios geologams ir požeminiam vandeniui.' }
+      { ws: 'ge', name: 'GE.GeologicFault', label: 'Tektoniniai lūžiai', thin: true, about: 'Senos žemės plutos plyšimo linijos giliai po žeme. Šiandien jos ramios ir paviršiuje nematomos, bet svarbios geologams ir požeminiam vandeniui.' }
     ] },
     { title: 'Požeminis vanduo', layers: [
-      { ws: 'ge_hg', name: 'GE.GroundWaterbody', label: 'Požeminio vandens telkiniai', local: 'gwb', about: 'Plotai, iš kurių imamas požeminis (šulinių ir vandenviečių) vanduo. Būklė rodo, ar vanduo pakitęs dėl žmogaus veiklos.' },
-      { ws: 'ge_hg', name: 'GE.Aquifer', label: 'Vandeningieji sluoksniai', local: 'aquifer', about: 'Požeminiai sluoksniai (smėlis, smiltainis, plyšiuota klintis), kuriuose kaupiasi ir teka vanduo – iš jų tiekiamas geriamasis vanduo. Sluoksniai guli vienas ant kito, todėl vienoje vietoje jų gali būti keli.' },
+      { ws: 'ge_hg', name: 'GE.GroundWaterbody', label: 'Požeminio vandens telkiniai', local: 'gwb', thin: true, about: 'Plotai, iš kurių imamas požeminis (šulinių ir vandenviečių) vanduo. Būklė rodo, ar vanduo pakitęs dėl žmogaus veiklos.' },
+      { ws: 'ge_hg', name: 'GE.Aquifer', label: 'Vandeningieji sluoksniai', hint: 'tik senesni (kreidos–devono) – ne visoje šalyje', local: 'aquifer', about: 'Požeminiai sluoksniai (smėlis, smiltainis, plyšiuota klintis), kuriuose kaupiasi ir teka vanduo – iš jų tiekiamas geriamasis vanduo. Sluoksniai guli vienas ant kito, todėl vienoje vietoje jų gali būti keli. Rinkinyje (Lietuvos geologijos tarnyba, INSPIRE) yra tik viršutinės kreidos, juros, permo ir kai kurie viršutinio devono vandeningieji sluoksniai – jie paplitę vakarų, pietvakarių ir šiaurės Lietuvoje. Šiaurės rytuose ir rytuose jų nėra: ten vanduo imamas iš kvartero ir vidurinio devono sluoksnių, kurie į šį rinkinį neįtraukti, todėl ten žemėlapis tuščias.' },
       { ws: 'ge_hg', name: 'GE.Aquitard', label: 'Silpnai laidūs sluoksniai', local: 'aquitard', about: 'Vandeniui sunkiai praeinami sluoksniai (molis, mergelis). Jie skiria vandeningus sluoksnius ir saugo giluminį vandenį nuo taršos iš paviršiaus.' }
     ] },
     { title: 'Naudingosios iškasenos', layers: [
@@ -303,7 +303,9 @@
 
     function setLayer(l, show) {
       if (show) {
-        if (!imgs.has(l.id)) { const el = document.createElement('img'); el.alt = ''; el.hidden = true; el.style.opacity = opOf(l); imgs.set(l.id, { el, bbox: null }); }
+        if (!imgs.has(l.id)) { const el = document.createElement('img'); el.alt = ''; el.hidden = true; el.style.opacity = opOf(l);
+          // geoportalo stilius – plonos juodos linijos, palydovinėje nuotraukoje beveik nematomos: storinamos ir apvedamos šviesiai
+          if (l.thin) el.style.filter = 'drop-shadow(0 0 0.7px #000) drop-shadow(0 0 0.7px #000) drop-shadow(0 0 1.6px #fff) drop-shadow(0 0 1.6px #fff)'; imgs.set(l.id, { el, bbox: null }); }
         on.add(l);
         // tvarka: viršutinis meniu sluoksnis – virš kitų
         [...ALL].filter(x => on.has(x)).reverse().forEach(x => box.append(imgs.get(x.id).el));

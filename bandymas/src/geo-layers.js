@@ -15,7 +15,7 @@
     ] },
     { title: 'Požeminis vanduo', layers: [
       { ws: 'ge_hg', name: 'GE.GroundWaterbody', label: 'Požeminio vandens telkiniai', local: 'gwb', thin: true, about: 'Plotai, iš kurių imamas požeminis (šulinių ir vandenviečių) vanduo. Būklė rodo, ar vanduo pakitęs dėl žmogaus veiklos.' },
-      { ws: 'ge_hg', name: 'GE.Aquifer', label: 'Vandeningieji sluoksniai', local: 'aquifer', about: 'Požeminiai sluoksniai (smėlis, smiltainis, plyšiuota klintis), kuriuose kaupiasi ir teka vanduo – iš jų tiekiamas geriamasis vanduo. Sluoksniai guli vienas ant kito, todėl vienoje vietoje jų gali būti keli.' },
+      { ws: 'ge_hg', name: 'GE.Aquifer', label: 'Vandeningieji sluoksniai', hint: 'tik senesni (kreidos–devono) – ne visoje šalyje', local: 'aquifer', about: 'Požeminiai sluoksniai (smėlis, smiltainis, plyšiuota klintis), kuriuose kaupiasi ir teka vanduo – iš jų tiekiamas geriamasis vanduo. Sluoksniai guli vienas ant kito, todėl vienoje vietoje jų gali būti keli. Rinkinyje (Lietuvos geologijos tarnyba, INSPIRE) yra tik viršutinės kreidos, juros, permo ir kai kurie viršutinio devono vandeningieji sluoksniai – jie paplitę vakarų, pietvakarių ir šiaurės Lietuvoje. Šiaurės rytuose ir rytuose jų nėra: ten vanduo imamas iš kvartero ir vidurinio devono sluoksnių, kurie į šį rinkinį neįtraukti, todėl ten žemėlapis tuščias.' },
       { ws: 'ge_hg', name: 'GE.Aquitard', label: 'Silpnai laidūs sluoksniai', local: 'aquitard', about: 'Vandeniui sunkiai praeinami sluoksniai (molis, mergelis). Jie skiria vandeningus sluoksnius ir saugo giluminį vandenį nuo taršos iš paviršiaus.' }
     ] },
     { title: 'Naudingosios iškasenos', layers: [

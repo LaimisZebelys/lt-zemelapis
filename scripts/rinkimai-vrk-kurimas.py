@@ -57,7 +57,7 @@ for e in E:
     apl=collections.defaultdict(lambda:{'v':0,'d':0,'pl':collections.Counter(),'c1':collections.Counter(),'c2':collections.Counter(),'v2':0,'d2':0})
     apg={}; sav=collections.defaultdict(lambda:{'v':0,'d':0,'pl':collections.Counter(),'c1':collections.Counter(),'c2':collections.Counter(),'v2':0,'d2':0})
     lt={'v':0,'d':0,'pl':collections.Counter(),'c1':collections.Counter(),'c2':collections.Counter(),'v2':0,'d2':0}
-    ballots=set(); unmapped=0
+    ballots=set(); unmapped=0; rplK={}
     for r in e['rounds']:
         t,rt=r['t'],r['rt']
         rpg=L(f'{vr}_{t}_rpg.json') or []; rpl=L(f'{vr}_{t}_rpl.json') or []
@@ -79,6 +79,7 @@ for e in E:
             k=byRpl.get(l['id']) or (bySavPav.get((norm(savName(g.get('pav',''))),norm(l['pav']))) if e['type']!='seimas' else None) \
               or (byApgNrPav.get((str(g.get('nr')),str(l['nr']),norm(l['pav']))) if e['type']=='seimas' else None) \
               or (locate(float(l['x']),float(l['y'])) if l.get('x') and l.get('y') else None)
+            rplK[l['id']]=k
             tgt=[apl[k]] if k else []
             if k: tgt.append(sav[savOf[k]])
             else: unmapped+=1
@@ -100,6 +101,15 @@ for e in E:
             vm=L(f'{vr}_{t}_{rt}_rezultatai_rezultataiVienmRpg{gid}.json') if 'Vienm' in r['kinds'] else None
             if dm:
                 for b in P(dm.get('balsai')): lt['pl'][ab(b['partija'])]+=i_(b['is_viso'])
+                # VRK procentai skaičiuojami nuo dalyvavusių rinkėjų (su negaliojančiais biuleteniais) – „pd“
+                for bb in dm.get('biuleteniai') or []:
+                    if not bb.get('rpl_id') or not bb.get('viso_dalyvavo'): continue
+                    n=i_(bb['viso_dalyvavo']); lt['pd']=lt.get('pd',0)+n
+                    kk=rplK.get(bb['rpl_id'])
+                    if kk:
+                        apl[kk]['pd']=apl[kk].get('pd',0)+n; ss=sav[savOf[kk]]; ss['pd']=ss.get('pd',0)+n
+                    if e['type']=='seimas':
+                        rr=apg.setdefault(g['nr'],{'pav':g['pav'],'pl':collections.Counter(),'c1':collections.Counter(),'c2':collections.Counter()}); rr['pd']=rr.get('pd',0)+n
             if vm:
                 for c in C(vm.get('balsai')): lt[cb][cid(c)]+=i_(c['is_viso'])
             if e['type']=='seimas':
@@ -146,7 +156,7 @@ for e in E:
     s=json.dumps(res,ensure_ascii=False,separators=(',',':')).encode()
     open(os.path.join(OUTDIR,e['id']+'.json.gz'),'wb').write(gzip.compress(s,9))
     index.append(meta)
-    totpl=sum(out['lt'].get('pl',{}).values()) or 1
+    totpl=out['lt'].get('pd') or sum(out['lt'].get('pl',{}).values()) or 1
     print(e['id'],'apl',len(out['apl']),'apg',len(out['apg']),'sav',len(out['sav']),'cands',len(cands),'unmapped',unmapped,len(s)//1024,'KB',
           {p:round(v/totpl*100,1) for p,v in list(collections.Counter(out['lt'].get('pl',{})).most_common(4))},
           [(cands[c]['n'],n) for c,n in out['lt'].get('c2',out['lt'].get('c1',[]))[:2]])

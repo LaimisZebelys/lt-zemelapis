@@ -101,7 +101,7 @@
     const cand = i => st.res.cands[i];
     const candColor = i => { const c = cand(i); return c.p && PARTIES[c.p] ? pColor(c.p) : CAND_COLORS[i % CAND_COLORS.length]; };
     const candParty = c => c.pf || (c.p ? pName(c.p) : '');
-    const shares = r => { if (!r?.pl) return null; const t = Object.values(r.pl).reduce((a, b) => a + b, 0) || 1; return Object.fromEntries(Object.entries(r.pl).map(([k, v]) => [k, v / t * 100])); };
+    const shares = r => { if (!r?.pl) return null; const sum = Object.values(r.pl).reduce((a, b) => a + b, 0); const t = (r.pd >= sum ? r.pd : sum) || 1; /* kaip VRK – nuo dalyvavusių rinkėjų (su negaliojančiais) */ return Object.fromEntries(Object.entries(r.pl).map(([k, v]) => [k, v / t * 100])); };
     // II ture: kur antro turo nebuvo (išrinkta per I turą), rodomas I turo rezultatas
     const roundKey = r => st.ballot === 'c2' && !r.c2?.length ? 'c1' : st.ballot;
     // [spalva, dalis %, pavadinimas]
@@ -208,7 +208,7 @@
       const tv = st.ballot === 'c2' ? [lt.d2, lt.v2] : [lt.d, lt.v], tl = tv[1] ? `aktyvumas ${fmt(tv[0] / tv[1] * 100)} %` : '';
       if (st.ballot === 'pl') {
         const sorted = Object.entries(shares(lt)).sort((a, b) => b[1] - a[1]).filter(([, v]) => v >= 1);
-        html = `<p class="el-h">Lietuvoje <small>${tl}</small></p>` + bars(sorted.map(([p, v]) => [p.length > 12 ? p.slice(0, 11) + '…' : p, v, pColor(p), fmt(v, 2) + ' %']), sorted[0][1],
+        html = `<p class="el-h">Lietuvoje <small>${tl}${lt.pd ? ' · % nuo dalyvavusių, kaip VRK' : ''}</small></p>` + bars(sorted.map(([p, v]) => [p.length > 12 ? p.slice(0, 11) + '…' : p, v, pColor(p), fmt(v, 2) + ' %']), sorted[0][1],
           lab => { const p = sorted.find(([k]) => k.startsWith(lab.replace('…', '')))?.[0] || lab; return `data-p="${esc(p)}" title="${esc(pName(p))} – ${fmt(lt.pl[p], 0)} balsų" class="${st.mode === 'p:' + p ? 'on' : ''}"`; });
       } else if (type === 'prez') {
         const c = lt[st.ballot] || []; const tot = c.reduce((a, x) => a + x[1], 0) || 1;

@@ -5,6 +5,7 @@
   const CONTACT_EMAIL = ['lt.zemelapis', 'gmail.com'].join('@');
   const DONATE_URL = '';      // aukų nuoroda (Contribee, Buy Me a Coffee ir pan.) – kai bus sukurta paskyra
   const NEWS = [
+    ['2026-12-23', 'Rinkimų procentai dabar skaičiuojami kaip VRK – nuo dalyvavusių rinkėjų (įskaitant negaliojančius biuletenius), todėl sutampa su oficialiais (pvz. 2024 m. Seimo: LSDP 19,32 %, TS-LKD 18,00 %). Pataisyta: projektuotojo pakete neužpildyti reglamentai nebėra rodomi kaip „0“; ryškesni tektoniniai lūžiai ir požeminio vandens telkiniai.'],
     ['2026-12-23', 'Oro tarša dabar 10 miestų ir jų apylinkėms (Vilnius, Kaunas, Klaipėda, Šiauliai, Panevėžys, Alytus, Marijampolė, Jonava, Kėdainiai, Mažeikiai): AAA sklaidos modeliavimas 44 m tikslumu – NO₂, KD₁₀, KD₂,₅ (2022–2024 m.), 2024 m. ir paros KD₁₀, valandinis NO₂, SO₂, CO. Paspaudus – reikšmės vietoje; projektuotojo pakete – visi rodikliai ir metų eiga.'],
     ['2026-12-23', 'Triukšmo žemėlapyje pašalintos klaidingos formos (dideli trikampiai prie magistralių) – šaltinio duomenyse dalis kontūrų buvo neuždaryti.'],
     ['2026-12-23', 'Triukšmo žemėlapiai dabar visai Lietuvai: visi pagrindiniai keliai ir geležinkeliai, o Vilniuje, Kaune, Klaipėdoje ir Šiauliuose – visos gatvės, geležinkelis, pramonė ir oro uostas (oficialūs NVSC strateginiai žemėlapiai, galioja iki 2028 m.). Tie patys duomenys – projektuotojo pakete.'],

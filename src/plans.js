@@ -382,7 +382,8 @@
       minPl: [/Mažiausias\s+galimas\s+žemės\s+sklypo\s+plotas/i, /^MIN_SKL_PL$/], note: [/^Aprašymas/i, /^APRASYM$/], nr: [/numeris\s+TP\s+dokumente/i, /^NR$/],
       doc: [/^TPD\s+pavadinimas$/i, /^TPD_PAVAD$/], docId: [/TPDR\s+versijos\s+identifikatorius/i, /^TPD_ID$/]
     };
-    const blank = v => v == null || v === '' || v === 'Null' || v === 'null' || /^\s*$/.test(String(v));
+    // TPDR neužpildytus skaitinius reglamentus grąžina kaip 0 – tai „nenustatyta“, ne „draudžiama“
+    const blank = v => v == null || v === '' || v === 'Null' || v === 'null' || /^\s*$/.test(String(v)) || /^\s*0+([.,]0+)?\s*$/.test(String(v));
     function pick(a) {
       const o = {}, ks = Object.keys(a).map(k => [k, k.replace(/\s+/g, ' ').trim()]);
       for (const [name, res] of Object.entries(KEYS)) for (const [k, kn] of ks) if (res.some(r => r.test(kn)) && !blank(a[k])) { o[name] = a[k]; break; }
@@ -400,7 +401,7 @@
       for (const res of j.results || []) {
         const L = REG_LAYERS.find(x => x[0] === res.layerId); if (!L) continue;
         const a = pick(res.attributes || {});
-        const key = res.layerId + '|' + (a.docId || a.doc) + '|' + (a.nr || '') + '|' + (a.zone || '');
+        const key = L[1] + '|' + JSON.stringify(a);   // tas pats planas ir tie patys reglamentai skirtinguose sluoksniuose – vienas įrašas
         if (seen.has(key)) continue; seen.add(key);
         let share = null;
         // ArcGIS žiedai: pagal laikrodžio rodyklę – išoriniai, prieš – skylės
