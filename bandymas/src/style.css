@@ -842,3 +842,8 @@ canvas.merging{cursor:copy}
   #hoverTip{display:none!important}  /* telefone užvedimo nėra – užuomina tik užstotų */
 }
 @media (min-width:601px){ #card .rs-top{display:none} #card{resize:vertical} }
+/* aplinkos kokybė (triukšmas, oro tarša) */
+table.env-t{width:100%;border-collapse:collapse;font-size:12px;margin:4px 0}table.env-t td,table.env-t th{padding:3px 4px;border-bottom:1px solid var(--line);text-align:left}
+i.env-dot{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+b.env-over{color:#c92a2a;font-size:11px}
+ul.env-db{columns:2;column-gap:10px}
