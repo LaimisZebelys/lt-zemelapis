@@ -36,7 +36,7 @@
     root.innerHTML = `
       <label class="row"><input type="checkbox" id="elOn"> Rodyti rinkimų rezultatus</label>
       <div class="field"><label for="elSel">Rinkimai</label><select id="elSel"><option>Įkeliama…</option></select></div>
-      <p class="hint">Rezultatai, spalvos ir lygis (apylinkės, apygardos) – legendoje dešinėje.</p>
+      <p class="hint">Rezultatai, spalvos ir lygis (apylinkės, apygardos) – legendoje.</p>
       <div class="btnrow"><button type="button" id="pollBtn">Partijų reitingai</button></div>`;
     const dock = dockEl || root;
     if (dockEl) dockEl.innerHTML = `
