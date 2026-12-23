@@ -96,7 +96,9 @@ map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
 })();
 
 // telefone šaltinių juosta suskleista (atsidaro paspaudus ⓘ), kad neuždengtų žemėlapio apačios
-map.once('idle', () => { if (innerWidth <= 600) document.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'); });
+{ let userOpen = false; const fold = () => { if (innerWidth <= 600 && !userOpen) document.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'); };
+  map.once('idle', fold); map.on('sourcedata', e => { if (e.isSourceLoaded) fold(); });
+  document.addEventListener('click', e => { if (e.target.closest('.maplibregl-ctrl-attrib-button')) userOpen = !document.querySelector('.maplibregl-ctrl-attrib')?.classList.contains('maplibregl-compact-show'); }, true); }
 map.on('load', () => init().catch(e => { $('#coords').textContent = 'Klaida: ' + e.message; console.error(e); }));
 // aukščių spalvos – bendros reljefo sluoksniui ir topografiniam pagrindui
 const RELIEF_STOPS = [-5, '#4f8fc0', 0, '#2f7d4f', 40, '#6aa84f', 80, '#b8cf6b', 120, '#ecdf8c', 160, '#e0b264', 200, '#c47c43', 250, '#8f4f34', 300, '#6b3b2e'];

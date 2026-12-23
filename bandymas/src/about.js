@@ -5,6 +5,7 @@
   const CONTACT_EMAIL = ['lt.zemelapis', 'gmail.com'].join('@');
   const DONATE_URL = '';      // aukų nuoroda (Contribee, Buy Me a Coffee ir pan.) – kai bus sukurta paskyra
   const NEWS = [
+    ['2026-12-23', 'Telefone meniu ir legendos aukštį keiti tempdamas rankenėlę (meniu – apačioje, legendos – viršuje); dukart bakstelėjus – per visą ekraną.'],
     ['2026-12-23', 'Telefone kompaktiškiau: žemesnė viršutinė juosta, tankesni meniu, legenda ir kortelė – apačioje per visą plotį, šaltinių juosta suskleista.'],
     ['2026-12-23', 'LiDAR medžiai atrodo kaip medžiai: kamienas ir siaurėjanti laja.'],
     ['2026-12-22', 'Projektuotojo 3D failuose pastatai su sienomis, perdangomis kiekviename aukšte ir stogu (LiDAR zonoje – dvišlaičiai ir keturšlaičiai stogai), iki 0,5 km² ploto. Keliai, geležinkeliai ir vandenys 3D modeliui dabar imami iš OpenFreeMap – greičiau ir patikimiau.'],
