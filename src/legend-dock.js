@@ -7,7 +7,23 @@
   // naudotojo pasirinkta tvarka: sąraše pirmas – žemėlapyje viršuje (virš automatinės tvarkos)
   let prio = (() => { try { return JSON.parse(localStorage.getItem('ltz-layer-prio')) || []; } catch { return []; } })();
   const savePrio = () => { localStorage.setItem('ltz-layer-prio', JSON.stringify(prio)); document.dispatchEvent(new CustomEvent('legend-order')); };
-  const ordBtns = (k, s) => s.match ? `<span class="ld-ord"><button data-ld-up="${k}" title="Rodyti virš kitų sluoksnių" aria-label="Į viršų">▲</button><button data-ld-down="${k}" title="Rodyti po kitais sluoksniais" aria-label="Į apačią">▼</button></span>` : '';
+  // „×“ – išjungia sluoksnį tiesiai legendoje: atžymimi meniu valdikliai (tie patys, kuriais sluoksnis įjungtas)
+  const OFF = { plan: '[data-plan]', bld: '#bld3d', stat: '#statClear', relief: '#reliefColor', el: '#elOn', net: '[data-net]', osm: '[data-osm]',
+    osmr: '#lyr-osmr', kd: '#lyr-danga', gat: '#lyr-gatves', lidar: '#lyr-lidar-rel, #lyr-lidar-bld, #lyr-lidar-med' };
+  const offSel = k => k.startsWith('geo:') ? `[data-geo="${k.slice(4)}"]` : k.startsWith('tem:') ? `[data-tem="${k.slice(4)}"], .tem-chip.on[data-chip="${k.slice(4)}"]` : OFF[k];
+  function turnOff(k) {
+    const s = sections.get(k);
+    if (typeof s?.off === 'function') return s.off();
+    const sel = offSel(k); if (!sel) return;
+    for (const el of document.querySelectorAll(sel)) {
+      if (el.matches('input[type=checkbox]')) { if (el.checked) { el.checked = false; el.dispatchEvent(new Event('change', { bubbles: true })); } }
+      else if (el.matches('button')) el.click();
+    }
+    if (sections.has(k) && !s?.el) { sections.delete(k); render(); }  // jei modulis pats nepašalino
+  }
+  const xBtn = (k, s) => (s.off || offSel(k)) ? `<button class="ld-x" data-ld-off="${k}" title="Išjungti sluoksnį" aria-label="Išjungti sluoksnį">×</button>` : '';
+  const ordBtns0 = (k, s) => s.match ? `<span class="ld-ord"><button data-ld-up="${k}" title="Rodyti virš kitų sluoksnių" aria-label="Į viršų">▲</button><button data-ld-down="${k}" title="Rodyti po kitais sluoksniais" aria-label="Į apačią">▼</button></span>` : '';
+  const ordBtns = (k, s) => `<span class="ld-tools">${ordBtns0(k, s)}${xBtn(k, s)}</span>`;
   // ---- ryškumas kiekvienoje skiltyje ----
   // skiltis gali turėti savo valdiklį (opacity: {get, set}); kitaip – bendras daugiklis visiems jos sluoksniams žemėlapyje
   let map = null;
@@ -61,6 +77,8 @@
   const render0 = render;
   render = function () { render0(); if (box && !collapsed()) mountEls(); };
   document.addEventListener('click', e => {
+    const off = e.target.closest('[data-ld-off]')?.dataset.ldOff;
+    if (off) { e.preventDefault(); e.stopPropagation(); turnOff(off); return; }
     const up = e.target.closest('[data-ld-up]')?.dataset.ldUp, dn = e.target.closest('[data-ld-down]')?.dataset.ldDown;
     if (up || dn) {
       e.preventDefault(); e.stopPropagation();

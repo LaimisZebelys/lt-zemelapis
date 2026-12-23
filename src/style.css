@@ -712,7 +712,8 @@ details.serv li{margin:3px 0}
 #legendDock .ld-el .legend{background:none;box-shadow:none;padding:4px 0 0;border-radius:0;width:auto;max-height:none}
 #legendDock .ld-el > .legend > .leg-head b{display:none}
 #legendDock .ld-sec{position:relative}
-#legendDock .ld-el > .legend > .leg-head{position:absolute;top:3px;right:50px;margin:0}
+#legendDock .ld-el > .legend > .leg-head{position:static;display:flex;justify-content:flex-end;margin:0 0 4px}
+#legendDock .ld-el > .legend > .leg-head > b{display:none}
 
 /* teritorijų sudėjimas */
 canvas.merging{cursor:copy}
@@ -760,3 +761,18 @@ canvas.merging{cursor:copy}
 #sharePop .sh-copy{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600;white-space:nowrap}
 #sharePop .sh-copy.ok{background:#2e8b57;border-color:#2e8b57}
 #sharePop .sh-net{display:flex;flex-wrap:wrap;gap:6px}
+
+.osmr-leg label{display:flex;align-items:center;gap:6px;cursor:pointer}
+.osmr-leg input,.osmr-opts input{margin:0;accent-color:#5c7cfa}
+.osmr-opts{display:flex;flex-wrap:wrap;gap:6px 12px;margin:6px 0 2px;font-size:12px;align-items:center}
+.osmr-opts label{display:flex;align-items:center;gap:5px;cursor:pointer}
+.osmr-opts select{font:inherit;padding:1px 4px;border-radius:6px}
+.osmr-opts .linkbtn{background:none;border:0;color:#748ffc;cursor:pointer;padding:0;font:inherit;text-decoration:underline}
+.osmr-segs{display:flex;gap:0;margin:6px 0 4px;border:1px solid rgba(255,255,255,.18);border-radius:8px;overflow:hidden;box-sizing:border-box;max-width:100%}
+.osmr-segs .seg{flex:1;white-space:nowrap;background:none;border:0;color:inherit;font:inherit;font-size:12px;padding:4px 10px;cursor:pointer}
+.osmr-segs .seg.on{background:#5c7cfa;color:#fff}
+.osmr-cats{margin-top:4px;font-size:12px}.osmr-cats summary{cursor:pointer;opacity:.85}
+.ld-txt{margin:4px 0;font-size:12px;opacity:.8}
+.ld-tools{display:inline-flex;align-items:center;gap:2px;margin-left:auto}
+.ld-x{background:none;border:0;color:inherit;opacity:.55;font-size:16px;line-height:1;padding:0 4px;cursor:pointer;border-radius:4px}
+.ld-x:hover{opacity:1;background:rgba(255,255,255,.12)}

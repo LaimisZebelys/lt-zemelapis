@@ -105,7 +105,7 @@
     return `(${sg * d},${sg * m},${sg * s},${sg * us})`;
   };
 
-  function ifc({ mesh, buildings = [], ground, name = 'reljefas', useName = () => '', srcName = () => '', toLonLat, boundary, props = {}, extras = null }) {
+  function ifc({ mesh, buildings = [], ground, name = 'reljefas', useName = () => '', srcName = () => '', toLonLat, boundary, props = {}, extras = null, detail = false }) {
     const L = []; let n = 0;
     const add = e => { L.push(`#${++n}=${e};`); return '#' + n; };
     const origin = add('IFCCARTESIANPOINT((0.,0.,0.))');
@@ -195,7 +195,45 @@
       const local = (lo, la) => { const [E, N] = toLKS94(lo, la); return [E - mesh.E0, N - mesh.N0]; };
       const curve = ring => { const r = clean(ring); if (r.length < 3) return null; const ps = r.map(([lo, la]) => add(`IFCCARTESIANPOINT((${local(lo, la).map(v => num(v)).join(',')}))`)); return add(`IFCPOLYLINE((${ps.join(',')},${ps[0]}))`); };
       const elems = []; let k = 0;
+      // detalūs pastatai: sienos (IfcWall), perdangos kiekviename aukšte (IfcSlab), stogas (IfcRoof)
+      const STD = detail ? { wall: style('Sienos', 0.90, 0.88, 0.84), slab: style('Perdangos', 0.70, 0.70, 0.70), roof: style('Stogai', 0.62, 0.30, 0.25), flat: style('Plokšti stogai', 0.55, 0.56, 0.58) } : null;
+      const pl0 = () => add(`IFCLOCALPLACEMENT(${stPl},${axis})`);
+      const curveEN = r => { const ps = r.map(q => add(`IFCCARTESIANPOINT((${num(q[0] - mesh.E0)},${num(q[1] - mesh.N0)}))`)); return add(`IFCPOLYLINE((${ps.join(',')},${ps[0]}))`); };
+      const profEN = rs => rs.length > 1 ? add(`IFCARBITRARYPROFILEDEFWITHVOIDS(.AREA.,$,${curveEN(rs[0])},(${rs.slice(1).map(curveEN).join(',')}))`) : add(`IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,${curveEN(rs[0])})`);
+      const extr = (prof, z0, h) => add(`IFCEXTRUDEDAREASOLID(${prof},${add(`IFCAXIS2PLACEMENT3D(${add(`IFCCARTESIANPOINT((0.,0.,${num(z0)}))`)},$,$)`)},${dirZ},${num(Math.max(0.05, h))})`);
+      const tess = tris => { const pts = [], idx = []; tris.forEach(t => { t.forEach(q => pts.push(pt3([q[0] - mesh.E0, q[1] - mesh.N0, q[2]]))); idx.push(`(${pts.length - 2},${pts.length - 1},${pts.length})`); }); return add(`IFCTRIANGULATEDFACESET(${add(`IFCCARTESIANPOINTLIST3D((${pts.join(',')}))`)},$,.F.,(${idx.join(',')}),$)`); };
+      const elem = (cls, nm, desc, items, st, kind, extra = '') => { items.forEach(x => styled(x, st)); const sh = add(`IFCSHAPEREPRESENTATION(${body},'Body','${kind}',(${items.join(',')}))`); (LAYERS[cls === 'IFCWALL' ? 'PASTATAI_SIENOS' : cls === 'IFCSLAB' ? 'PASTATAI_PERDANGOS' : 'PASTATAI_STOGAI'] ||= []).push(sh);
+        return add(`${cls}('${guid()}',$,${str(nm)},${str(desc)},$,${pl0()},${add(`IFCPRODUCTDEFINITIONSHAPE($,$,(${sh}))`)},$${extra})`); };
       for (const b of buildings) {
+        if (detail) {
+          const m = bldModel(b, ground); if (!m) continue;
+          const p = b.p || {}, use = useName(p.u) || 'Pastatas', nm = `${use} ${++k}`, parts = [];
+          const T = 0.3;  // sienos storis (į vidų)
+          for (const rs of m.rings) {
+            const poly = turf.polygon(rs.map(r => [...r, r[0]]));
+            for (const r of rs) for (let i = 0; i < r.length; i++) {
+              const A = r[i], B = r[(i + 1) % r.length], L = Math.hypot(B[0] - A[0], B[1] - A[1]); if (L < 0.2) continue;
+              let nx = -(B[1] - A[1]) / L, ny = (B[0] - A[0]) / L; const mid = [(A[0] + B[0]) / 2 + nx * 0.05, (A[1] + B[1]) / 2 + ny * 0.05];
+              if (!turf.booleanPointInPolygon(mid, poly)) { nx = -nx; ny = -ny; }
+              const q = [A, B, [B[0] + nx * T, B[1] + ny * T], [A[0] + nx * T, A[1] + ny * T]];
+              parts.push(elem('IFCWALL', `${nm} – siena ${parts.length + 1}`, 'Išorinė siena (supaprastinta)', [extr(add(`IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,${curveEN(q)})`), m.bot, m.eave - m.bot)], STD.wall, 'SweptSolid', ',.SOLIDWALL.'));
+            }
+            // perdangos: aukštų lygiuose (be pirmo – jis ant pamato) ir grindys ant žemės
+            m.floors.forEach((fz, i) => parts.push(elem('IFCSLAB', `${nm} – ${i ? i + 1 + ' a. perdanga' : 'grindys ant grunto'}`, `Aukštas ${i + 1} iš ${m.n} (įvertis)`, [extr(profEN(rs), (i ? fz : m.g0) - 0.2, 0.2)], STD.slab, 'SweptSolid', i ? ',.FLOOR.' : ',.BASESLAB.')));
+          }
+          // frontonai (šlaitinio stogo galai virš karnizo)
+          if (m.pitched) {
+            const tri = []; for (const w of m.walls) { const [a, c] = [w[3], w[2]]; if (a[2] > m.eave + 0.05 || c[2] > m.eave + 0.05) { const a0 = [a[0], a[1], m.eave], c0 = [c[0], c[1], m.eave]; tri.push([a0, c0, c], [a0, c, a]); } }
+            if (tri.length) parts.push(elem('IFCWALL', `${nm} – frontonai`, 'Sienos dalis virš karnizo', [tess(tri)], STD.wall, 'Tessellation', ',.NOTDEFINED.'));
+            parts.push(elem('IFCROOF', `${nm} – stogas`, `Stogas: ${m.type}`, [tess(m.roof)], STD.roof, 'Tessellation', ',.' + (m.type === 'dvišlaitis' ? 'GABLE_ROOF' : 'HIP_ROOF') + '.'));
+          } else parts.push(elem('IFCROOF', `${nm} – stogas`, 'Stogas: plokščias', m.rings.map(rs => extr(profEN(rs), m.eave - 0.3, 0.3)), STD.flat, 'SweptSolid', ',.FLAT_ROOF.'));
+          const ps = [['Pastatas', nm], ['Paskirtis', use], ['Aukštų skaičius (įvertis)', m.n, 'IFCINTEGER'], ['Aukšto aukštis, m', m.fh, 'IFCLENGTHMEASURE'], ['Stogo tipas', m.type],
+            ['Karnizo aukštis virš žemės, m', m.eave - m.g0, 'IFCLENGTHMEASURE'], ['Aukštis virš žemės, m', m.top - m.g0, 'IFCLENGTHMEASURE'], ['Žemės aukštis, m', m.g0, 'IFCLENGTHMEASURE'],
+            ['Aukščio šaltinis', m.lidar ? 'LiDAR matavimas (NŽT Lidar_DR_LT)' : srcName(p.s) || '—'], ['Kontūro šaltinis', 'GRPK (SSVA), CC BY 4.0'], ['Pastaba', 'Automatinis supaprastintas modelis: aukštai ir sienų storis – įvertis']];
+          for (const el of parts) pset(el, 'LT_Pastatas', ps.map(x => x[2] === 'IFCINTEGER' ? [x[0], x[1], 'IFCREAL'] : x));
+          elems.push(...parts);
+          continue;
+        }
         const z = bldZ(b, ground); if (!z) continue;
         const solids = [];
         for (const rings of z.polys) {
@@ -221,8 +259,8 @@
           ...(p.e ? [add(`IFCPROPERTYSINGLEVALUE(${str('Statybos laikotarpis')},$,IFCLABEL(${str(p.e)}),$)`)] : []),
           add(`IFCPROPERTYSINGLEVALUE(${str('Kontūro šaltinis')},$,IFCLABEL(${str('GRPK (SSVA), CC BY 4.0')}),$)`)
         ];
-        const pset = add(`IFCPROPERTYSET('${guid()}',$,${str('LT_Pastatas')},$,(${props.join(',')}))`);
-        add(`IFCRELDEFINESBYPROPERTIES('${guid()}',$,$,$,(${el}),${pset})`);
+        const psE = add(`IFCPROPERTYSET('${guid()}',$,${str('LT_Pastatas')},$,(${props.join(',')}))`);
+        add(`IFCRELDEFINESBYPROPERTIES('${guid()}',$,$,$,(${el}),${psE})`);
         elems.push(el);
       }
       if (elems.length) add(`IFCRELCONTAINEDINSPATIALSTRUCTURE('${guid()}',$,$,$,(${elems.join(',')}),${storey})`);
@@ -263,7 +301,7 @@
   // Sluoksniai: RELJEFAS (3DFACE), HORIZONTALES ir HORIZ_PAGRINDINES (3D polilinijos aukštyje), HORIZ_ZYMES (aukščių užrašai),
   // SKLYPO_RIBA (3D polilinija ant reljefo) ir SKLYPO_RIBA_2D (z = 0, planui), PASTATAI (sienos ir stogai), PASTATU_KONTURAI,
   // PASTATU_AUKSCIAI (užrašai), INFO (aprašas: koordinatės, šaltiniai, tikslumas). Absoliučios LKS94 koordinatės, metrai.
-  function dxf({ mesh, buildings = [], ground, boundary, props = {}, name = '', useName = () => '', extras = null }) {
+  function dxf({ mesh, buildings = [], ground, boundary, props = {}, name = '', useName = () => '', extras = null, origin = null, detail = false }) {
     const o = []; const g = (c, v) => o.push(c, v);
     const f = x => (+x).toFixed(3);
     g(999, 'lt-zemelapis.lt: ' + name); g(999, 'Koordinatės LKS94 (EPSG:3346), aukštis LAS07, metrai');
@@ -278,7 +316,7 @@
     g(0, 'ENDSEC');
     // sluoksniai: [pavadinimas, spalva, įjungtas]. 3D paviršiai (reljefas, keliai, vanduo) – išjungti; plane – užpildai (SOLID), kontūrai ir užrašai
     const layers = [['RELJEFAS', 8, 0], ['RELJEFAS_APLINKA', 9, 0], ['HORIZONTALES', 33, 1], ['HORIZ_PAGRINDINES', 30, 1], ['HORIZ_ZYMES', 31, 1], ['SKLYPO_RIBA', 1, 1], ['SKLYPO_RIBA_2D', 1, 1],
-      ['PASTATAI', 9, 1], ['PASTATAI_PLOTAS', 254, 1], ['PASTATU_KONTURAI', 7, 1], ['PASTATU_AUKSCIAI', 7, 1], ['PASTATU_PASKIRTIS', 8, 0], ['INFO', 7, 1]];
+      ['PASTATAI', 9, 1], ['PASTATU_STOGAI', 14, 1], ['PASTATU_AUKSTAI', 8, 0], ['PASTATAI_PLOTAS', 254, 1], ['PASTATU_KONTURAI', 7, 1], ['PASTATU_AUKSCIAI', 7, 1], ['PASTATU_PASKIRTIS', 8, 0], ['INFO', 7, 1]];
     const XCOL = { KELIAI: [251, 0], KELIAI_PLOTAS: [252, 1], KELIU_KRASTAI: [8, 1], KELIU_ASYS: [9, 0], TAKAI: [42, 0], TAKAI_PLOTAS: [43, 1], TAKU_ASYS: [42, 0],
       GELEZINKELIAI: [14, 1], VANDUO: [150, 0], VANDUO_PLOTAS: [151, 1], VANDENS_KRANTAI: [150, 1], SKLYPAI: [211, 1] };
     const fillOf = { KELIAI: 'KELIAI_PLOTAS', TAKAI: 'TAKAI_PLOTAS', VANDUO: 'VANDUO_PLOTAS' };
@@ -358,6 +396,17 @@
       }
     }
     for (const b of buildings) {
+      if (detail) {
+        const m = bldModel(b, ground); if (!m) continue;
+        for (const w of m.walls) face('PASTATAI', w[0], w[1], w[2], w[3]);
+        for (const t of m.roof) { face(m.pitched ? 'PASTATU_STOGAI' : 'PASTATAI', t[0], t[1], t[2], undefined, 15); solid('PASTATAI_PLOTAS', t[0], t[1], t[2]); }
+        for (const rs of m.rings) for (const r of rs) { poly2('PASTATU_KONTURAI', r, m.eave); m.floors.slice(1).forEach(fz => poly2('PASTATU_AUKSTAI', r, fz)); }
+        const [cE, cN] = toLKS94(b.c[0], b.c[1]); let fa = 0; try { fa = turf.area(turf.polygon(z0rings(b))); } catch {}
+        const bh = Math.max(0.5, Math.min(2.2, Math.sqrt(fa || 50) / 7));
+        text('PASTATU_AUKSCIAI', cE, cN, m.top + 0.2, bh, `${(m.top - m.g0).toFixed(1).replace('.', ',')} m · ${m.n} a.`);
+        const use = useName(b.p?.u); if (use) text('PASTATU_PASKIRTIS', cE, cN - bh * 1.5, m.top + 0.2, bh * 0.75, use);
+        continue;
+      }
       const z = bldZ(b, ground); if (!z) continue;
       for (const rings of z.polys) {
         for (const ring of rings) {
@@ -392,6 +441,21 @@
       for (const ln of extras.lines) if (ln.pts.length > 1) poly3(ln.layer, ln.pts.map(A), false);
     }
     g(0, 'ENDSEC'); g(0, 'EOF');
+    // Revit variantas: visos koordinatės nuo to paties taško kaip IFC (Link CAD „Origin to Origin“ – sutampa su IFC modeliu)
+    if (origin) {
+      let sec = '', tab = '', hv = '';
+      for (let i = 0; i < o.length; i += 2) {
+        const c = o[i], v = o[i + 1];
+        if (c === 2 && o[i - 2] === 0 && o[i - 1] === 'SECTION') sec = v;
+        if (c === 2 && o[i - 2] === 0 && o[i - 1] === 'TABLE') tab = v;
+        if (c === 9) hv = v;
+        const shift = sec === 'ENTITIES' || (sec === 'HEADER' && /EXT|LIM/.test(hv)) || (sec === 'TABLES' && tab === 'VPORT' && (c === 12 || c === 22));
+        if (!shift) continue;
+        if (sec === 'TABLES' && !(c === 12 || c === 22)) continue;
+        if (c >= 10 && c <= 18) o[i + 1] = f(+v - origin.E); else if (c >= 20 && c <= 28) o[i + 1] = f(+v - origin.N); else if (c >= 30 && c <= 38) o[i + 1] = f(+v - origin.H);
+      }
+      o.splice(2, 0, 999, `Revit: koordinatės nuo taško LKS94 X ${origin.E.toFixed(0)}, Y ${origin.N.toFixed(0)}, aukštis ${origin.H} m (kaip IFC)`);
+    }
     let s = ''; for (let i = 0; i < o.length; i += 2) s += String(o[i]).padStart(3) + '\r\n' + o[i + 1] + '\r\n';
     return cp1257(s);
   }
@@ -404,5 +468,58 @@
     return out.subarray(0, n);
   }
 
-  window.modelExport = { ifc, dxf, points, splitTri };
+  // ---------- detalus pastatas: sienos, aukštai (perdangos) ir stogas ----------
+  // Aukštai – įvertis (~3 m aukštui), stogas – pagal LiDAR stogo tipą (dvišlaitis / keturšlaitis su kraigo kryptimi),
+  // kitais atvejais plokščias. Grąžina absoliučiomis LKS94 koordinatėmis (E, N, aukštis LAS07).
+  const STOREY = 3.0;
+  const z0rings = b => (b.geom.type === 'Polygon' ? b.geom.coordinates : b.geom.coordinates[0]);
+  function bldModel(b, ground) {
+    const z = bldZ(b, ground); if (!z) return null;
+    const p = b.p || {}, g0 = z.top - Math.max(2, b.h || 0);
+    const top = g0 + Math.max(2, p.h ?? b.h ?? 0);                 // aukščiausias taškas (LiDAR „h“) arba blokas
+    let eave = g0 + Math.max(2, p.he ?? b.h ?? 0);
+    const pitched = (p.r === 2 || p.r === 3) && p.he != null && top - eave > 0.8;
+    if (!pitched) eave = g0 + Math.max(2, p.hm ?? b.h ?? 0);       // plokščias – vidutinis stogo aukštis
+    const rings = z.polys.map(rs => rs.map(r => clean(r).map(([lo, la]) => toLKS94(lo, la))).filter(r => r.length >= 3)).filter(rs => rs.length);
+    if (!rings.length) return null;
+    const n = Math.max(1, Math.round((eave - g0) / STOREY)), fh = (eave - g0) / n;
+    const floors = Array.from({ length: n }, (_, i) => g0 + i * fh);
+    let roofZ = () => eave;
+    if (pitched) {
+      const outer = rings.reduce((a, r) => (Math.abs(area2(r[0])) > Math.abs(area2(a[0])) ? r : a))[0];
+      // ašis: dvišlaičiam – kraigo kryptis iš LiDAR; keturšlaičiam – ilgesnė apibrėžiančio stačiakampio kraštinė
+      let ang = p.rk != null ? p.rk * Math.PI / 180 : mrrAngle(outer);
+      if (p.r === 3 && p.rk == null) ang = mrrAngle(outer);
+      const ax = [Math.sin(ang), Math.cos(ang)], ay = [-ax[1], ax[0]];
+      const U = q => q[0] * ax[0] + q[1] * ax[1], V = q => q[0] * ay[0] + q[1] * ay[1];
+      const us = outer.map(U), vs = outer.map(V), u0 = (Math.min(...us) + Math.max(...us)) / 2, v0 = (Math.min(...vs) + Math.max(...vs)) / 2;
+      const hu = (Math.max(...us) - Math.min(...us)) / 2, hv = Math.max(0.5, (Math.max(...vs) - Math.min(...vs)) / 2), k = (top - eave) / hv;
+      roofZ = p.r === 2 ? (E, N) => eave + k * Math.max(0, hv - Math.abs(V([E, N]) - v0))
+        : (E, N) => eave + k * Math.max(0, Math.min(hv - Math.abs(V([E, N]) - v0), hu - Math.abs(U([E, N]) - u0)));
+    }
+    // stogo trikampiai: plokščiam – kontūro trikampiai; šlaitiniam – TIN iš kontūro, kraigo ir vidinio tinklelio taškų
+    const roof = [];
+    for (const rs of rings) {
+      if (!pitched) { let t; try { t = turf.tesselate(turf.polygon(rs.map(r => [...r, r[0]]))).features; } catch { t = []; } for (const f of t) roof.push(f.geometry.coordinates[0].slice(0, 3).map(([E, N]) => [E, N, eave])); continue; }
+      const poly = turf.polygon(rs.map(r => [...r, r[0]])), [w, s, e, nn] = turf.bbox(poly), st = Math.max(0.7, Math.min(e - w, nn - s) / 10), pts = [];
+      for (const r of rs) for (let i = 0; i < r.length; i++) { const A = r[i], B = r[(i + 1) % r.length], m = Math.max(1, Math.round(Math.hypot(B[0] - A[0], B[1] - A[1]) / st)); for (let j = 0; j < m; j++) pts.push([A[0] + (B[0] - A[0]) * j / m, A[1] + (B[1] - A[1]) * j / m]); }
+      for (let E = w + st / 2; E < e; E += st) for (let N = s + st / 2; N < nn; N += st) if (turf.booleanPointInPolygon([E, N], poly)) pts.push([E, N]);
+      let tin; try { tin = turf.tin(turf.featureCollection(pts.map(q => turf.point(q)))).features; } catch { tin = []; }
+      for (const t of tin) { const c = t.geometry.coordinates[0].slice(0, 3); const cx = (c[0][0] + c[1][0] + c[2][0]) / 3, cy = (c[0][1] + c[1][1] + c[2][1]) / 3; if (turf.booleanPointInPolygon([cx, cy], poly)) roof.push(c.map(([E, N]) => [E, N, roofZ(E, N)])); }
+    }
+    // sienos (keturkampiai iki stogo; šlaitiniam – tankinama, kad frontonai sektų stogą)
+    const walls = [];
+    for (const rs of rings) for (const r of rs) for (let i = 0; i < r.length; i++) {
+      const A = r[i], B = r[(i + 1) % r.length], m = pitched ? Math.max(1, Math.round(Math.hypot(B[0] - A[0], B[1] - A[1]) / 1.5)) : 1;
+      for (let j = 0; j < m; j++) { const a = [A[0] + (B[0] - A[0]) * j / m, A[1] + (B[1] - A[1]) * j / m], c = [A[0] + (B[0] - A[0]) * (j + 1) / m, A[1] + (B[1] - A[1]) * (j + 1) / m];
+        walls.push([[a[0], a[1], z.bot], [c[0], c[1], z.bot], [c[0], c[1], roofZ(c[0], c[1])], [a[0], a[1], roofZ(a[0], a[1])]]); }
+    }
+    return { bot: z.bot, g0, eave, top: pitched ? top : eave, n, fh, floors, rings, roof, walls, pitched, type: pitched ? (p.r === 2 ? 'dvišlaitis' : 'keturšlaitis') : 'plokščias', lidar: p.he != null };
+  }
+  const area2 = r => { let a = 0; for (let i = 0; i < r.length; i++) { const p = r[i], q = r[(i + 1) % r.length]; a += p[0] * q[1] - q[0] * p[1]; } return a / 2; };
+  function mrrAngle(r) { // ilgiausios kraštinės kryptis (rad nuo šiaurės)
+    let best = 0, ang = 0; for (let i = 0; i < r.length; i++) { const A = r[i], B = r[(i + 1) % r.length], L = Math.hypot(B[0] - A[0], B[1] - A[1]); if (L > best) { best = L; ang = Math.atan2(B[0] - A[0], B[1] - A[1]); } } return ang;
+  }
+
+  window.modelExport = { ifc, dxf, points, splitTri, bldModel, DETAIL_KM2: 0.5, DETAIL_MAX: 400 };
 })();

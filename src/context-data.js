@@ -78,6 +78,37 @@
     opCache.set(key, pr); return pr;
   }
 
+  // OpenFreeMap vektorinės plytelės (OpenMapTiles schema, © OpenStreetMap) – greitas ir patikimas šaltinis;
+  // paverčiama į tokį pat formatą kaip Overpass atsakymas (tags + geometry), kad toliau niekas nesikeistų
+  let ofmTpl = null;
+  async function openfreemap(bbox) {
+    if (!ofmTpl) { const j = await (await fetch('https://tiles.openfreemap.org/planet')).json(); ofmTpl = j.tiles[0]; }
+    const z = 14, [w, s, e, n] = bbox, [x0, y0] = tileXY(w, n, z), [x1, y1] = tileXY(e, s, z);
+    if ((x1 - x0 + 1) * (y1 - y0 + 1) > 80) throw new Error('per didelis plotas');
+    const els = [], HW = { minor: 'residential', service: 'service', track: 'track', motorway: 'motorway', trunk: 'trunk', primary: 'primary', secondary: 'secondary', tertiary: 'tertiary' };
+    const geo = pts => pts.map(([lon, lat]) => ({ lon, lat }));
+    const jobs = [];
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) jobs.push((async () => {
+      const r = await fetch(ofmTpl.replace('{z}', z).replace('{x}', x).replace('{y}', y)); if (!r.ok) return;
+      const buf = await r.arrayBuffer();
+      for (const f of decode(buf, 'transportation', z, x, y)) {
+        const p = f.props, c = p.class; if (f.type !== 2 || p.brunnel === 'tunnel') continue;
+        let tags = null;
+        if (c === 'rail' || c === 'transit') { if (/subway/.test(p.subclass || '')) continue; tags = { railway: p.subclass || 'rail' }; }
+        else if (c === 'path') tags = { highway: p.subclass === 'pedestrian' ? 'pedestrian' : p.subclass || 'path' };
+        else if (HW[c]) tags = { highway: p.ramp == 1 && /^(motorway|trunk|primary|secondary|tertiary)$/.test(c) ? c + '_link' : HW[c] };
+        if (!tags) continue;
+        if (p.brunnel === 'bridge') tags.bridge = 'yes';
+        if (p.surface === 'unpaved') tags.surface = 'unpaved';
+        for (const part of f.parts) els.push({ tags, geometry: geo(part) });
+      }
+      for (const f of decode(buf, 'waterway', z, x, y)) if (f.type === 2 && f.props.brunnel !== 'tunnel') for (const part of f.parts) els.push({ tags: { waterway: f.props.class || 'stream', name: f.props.name }, geometry: geo(part) });
+      for (const f of decode(buf, 'water', z, x, y)) if (f.type === 3 && f.props.class !== 'ocean') for (const ring of f.parts) els.push({ tags: { natural: 'water' }, geometry: geo(ring) });
+    })());
+    await Promise.all(jobs);
+    return els;
+  }
+
   // ---------- geometrija ----------
   // linija → juosta (trikampiai), kiekvienas taškas ant reljefo; tankinama kas ~4 m
   function ribbon(ptsLL, width, toLocal, ground, lift) {
@@ -152,9 +183,11 @@
     const clipP = rings => { try { const x = turf.intersect(turf.featureCollection([turf.polygon(rings), rect])); if (!x) return []; return (x.geometry.type === 'Polygon' ? [x.geometry.coordinates] : x.geometry.coordinates).filter(p => p[0]?.length > 3); } catch { return clipPoly(rings, bbox); } };
     // keliai ir vanduo
     if (km2 <= 25) {
-      onProgress('Renkami keliai ir vandenys iš OpenStreetMap (gali užtrukti iki minutės)…');
+      onProgress('Renkami keliai, geležinkeliai ir vandenys iš OpenStreetMap…');
       let els = null;
-      try { els = await overpass(bbox); } catch (e) { res.notes.push('OpenStreetMap nepasiekiamas – naudojamos RC gatvės'); }
+      let src = 'OpenStreetMap (OpenFreeMap plytelės)';
+      try { els = await openfreemap(bbox); } catch (e) { console.warn('OpenFreeMap', e); }
+      if (!els?.length) { src = 'OpenStreetMap (Overpass)'; try { els = await overpass(bbox); } catch (e) { res.notes.push('OpenStreetMap nepasiekiamas – naudojamos RC gatvės'); } }
       if (els) {
         let nr = 0, nw = 0;
         for (const el of els) {
@@ -180,7 +213,8 @@
             for (const rings of clipP([ring])) { const tris = flatSurface(rings, toLocal, groundL); if (tris.length) { res.surfaces.push({ layer: 'VANDUO', name: t.name || 'Vandens telkinys', type: 'water', color: [0.36, 0.6, 0.85], tris, props: { Tipas: 'Vandens telkinys' } }); const z = tris[0][2]; res.lines.push({ layer: 'VANDENS_KRANTAI', name: t.name || 'Vandens telkinys', pts: rings[0].map(([lo, la]) => [...toLocal(lo, la), z]), color: [0.2, 0.45, 0.8] }); nw++; } }
           }
         }
-        res.notes.push(`keliai ir vandenys – OpenStreetMap (${nr} kelių atkarpų, ${nw} vandens objektų)`);
+        const nrail = res.surfaces.filter(x => x.type === 'rail').length;
+        res.notes.push(`keliai, geležinkeliai ir vandenys – ${src} (${nr} kelių atkarpų, ${nrail} geležinkelio atkarpų, ${nw} vandens objektų)`);
       } else if (streetsUrl) {
         const fs = await pmFeatures(streetsUrl, 'streets', bbox).catch(() => null) || [];
         let nr = 0;

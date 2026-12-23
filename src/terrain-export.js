@@ -1,7 +1,7 @@
 // Reljefo 3D eksportas iš aukščių plytelių (Terrarium).
 // Grąžina OBJ tinklelį (Blender, žaidimų varikliai) ir 16 bitų aukščių žemėlapį (.r16, Unity/Unreal).
 (function () {
-  const tileCache = new Map();
+  const tileCache = new Map(), pmCache = new Map();
 
   function lonLatToTile(lon, lat, z) {
     const n = 2 ** z, r = lat * Math.PI / 180;
@@ -9,13 +9,22 @@
   }
 
   async function loadTile(tpl, z, x, y) {
-    const key = `${z}/${x}/${y}`;
+    const key = `${tpl}|${z}/${x}/${y}`;
     if (tileCache.has(key)) return tileCache.get(key);
     const p = (async () => {
-      const url = tpl.replace('{z}', z).replace('{x}', x).replace('{y}', y);
-      const res = await fetch(url);
-      if (!res.ok) throw new Error('Nepavyko gauti aukščių plytelės ' + key);
-      const bmp = await createImageBitmap(await res.blob());
+      let blob;
+      if (tpl.startsWith('pmtiles://')) {  // LiDAR reljefas (PMTiles, Terrarium)
+        const u = tpl.slice(10); if (!pmCache.has(u)) pmCache.set(u, new pmtiles.PMTiles(u));
+        const t = await pmCache.get(u).getZxy(z, x, y);
+        if (!t?.data) throw new Error('Nepavyko gauti LiDAR aukščių plytelės ' + key);
+        blob = new Blob([t.data]);
+      } else {
+        const url = tpl.replace('{z}', z).replace('{x}', x).replace('{y}', y);
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('Nepavyko gauti aukščių plytelės ' + key);
+        blob = await res.blob();
+      }
+      const bmp = await createImageBitmap(blob);
       const cv = document.createElement('canvas');
       cv.width = bmp.width; cv.height = bmp.height;
       const ctx = cv.getContext('2d', { willReadFrequently: true });
@@ -34,14 +43,16 @@
 
   // poly – GeoJSON Polygon/MultiPolygon Feature. maxSide – didžiausias taškų skaičius viena kryptimi.
   window.exportTerrain = async function (poly, { tiles, maxSide = 300, onProgress } = {}) {
-    const tpl = tiles[0];
+    // LiDAR aprėptyje – tikslus reljefas (0,5 m DTM, plytelės iki 16 mastelio), tankesnis tinklelis
+    const lid = window.ltLidarDem?.(poly);
+    const tpl = lid ? 'pmtiles://' + lid : tiles[0];
     const [w, s, e, n] = turf.bbox(poly);
     const [E0, N0] = toLKS94(w, s), [E1, N1] = toLKS94(e, n);
     const widthM = Math.abs(E1 - E0), heightM = Math.abs(N1 - N0);
-    const step = Math.max(5, Math.max(widthM, heightM) / maxSide); // metrai tarp taškų (ne tankiau nei 5 m)
+    const step = Math.max(lid ? 1 : 5, Math.max(widthM, heightM) / maxSide); // metrai tarp taškų (ne tankiau nei 5 m; LiDAR – 1 m)
     // zoom, kurio pikselis ≈ žingsnis (bet ne daugiau 14)
     const mPerPx0 = 156543.03 * Math.cos((s + n) / 2 * Math.PI / 180);
-    const z = Math.max(8, Math.min(14, Math.round(Math.log2(mPerPx0 / step))));
+    const z = Math.max(lid ? 12 : 8, Math.min(lid ? 16 : 14, Math.round(Math.log2(mPerPx0 / step))));
     const cols = Math.max(2, Math.round(widthM / step) + 1), rows = Math.max(2, Math.round(heightM / step) + 1);
 
     const heights = new Float32Array(cols * rows);
@@ -100,7 +111,7 @@
       ground, toLocal, vCount: k - 1,
       mesh: { E0, N0, pos, tri, bbox: [w, s, e, n] },
       obj: out.join('\n'), r16: raw.buffer,
-      info: { cols, rows, step, zoom: z, faces, minH, maxH, rawMin: rmin, rawMax: rmax, widthM, heightM }
+      info: { cols, rows, step, zoom: z, faces, minH, maxH, rawMin: rmin, rawMax: rmax, widthM, heightM, lidar: !!lid }
     };
   };
 })();
