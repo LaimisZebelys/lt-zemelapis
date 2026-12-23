@@ -41,7 +41,7 @@
     async function load() {
       try { items = (await idb.get('drawings')) || null; } catch { items = null; }
       if (!items) { // senoji versija laikė brėžinius localStorage
-        items = lsGet('ltz-drawings', []).filter(f => f.geometry && KIND[f.geometry.type]).map((f, i) => mkItem(f.geometry, { name: `${KIND[f.geometry.type]} ${i + 1}` }));
+        items = []; items = lsGet('ltz-drawings', []).filter(f => f.geometry && KIND[f.geometry.type]).map((f, i) => mkItem(f.geometry, { name: `${KIND[f.geometry.type]} ${i + 1}` }));
         if (items.length) { persist(); localStorage.removeItem('ltz-drawings'); }
       }
       render();
@@ -162,6 +162,10 @@
         <div class="dr-head"><span class="eyebrow">${KIND[g]}${isNew ? ' · naujas' : ''}</span><button class="iconbtn" data-dr="close" aria-label="Uždaryti savybes">×</button></div>
         <input class="dr-name" data-k="name" value="${esc(it.name)}" placeholder="Pavadinimas" aria-label="Pavadinimas">
         <div class="dr-meas">${A.measureRows(feat(it), true)}</div>
+        ${gapsInfo(it.geometry) ? `<div class="dr-gaps"><p class="hint">${gapsInfo(it.geometry)} Tokios formos taškais keisti negalima – užpildyk tarpus, tada galėsi tempti taškus.</p>
+          <span class="dr-row"><select id="drGap" title="Kokio pločio tarpus tarp dalių užpildyti">${[2, 5, 10, 20, 50, 100].map(m => `<option value="${m}"${m === 10 ? ' selected' : ''}>tarpai iki ${m} m</option>`).join('')}</select>
+          <button data-dr="fill">Užpildyti tarpus</button><button data-dr="holes" title="Panaikina tik vidines skyles, atskiros dalys lieka">Tik skyles</button></span></div>` : ''}
+        ${it.prevGeom ? '<button class="linkbtn" data-dr="ungap">Grąžinti formą prieš užpildymą</button>' : ''}
         <div class="dr-pal" aria-label="Greitos spalvos">${PALETTE.map(c => `<button data-color="${c}" style="background:${c}" title="${c}" aria-label="Spalva ${c}"></button>`).join('')}</div>
         <div class="dr-grid">
           ${g === 'Point' ? `
@@ -183,9 +187,9 @@
         ${isNew ? '<div class="btnrow dr-new"><button class="primary" data-dr="ok">Išsaugoti</button><button data-dr="discard">Atmesti</button></div>' : ''}
         <div class="btnrow">
           ${it.geometry.type !== 'Point' && g !== 'MultiPolygon' ? '<button data-dr="undo" title="Grąžinti formą, kokia buvo pasirinkus">Atšaukti formos pakeitimus</button>' : ''}<button data-dr="zoom">Rodyti</button><button data-dr="kmz">Atsisiųsti KMZ</button>
-          ${isPolyT(g) ? '<button data-dr="ifc" title="Revit, ArchiCAD">3D modelis IFC</button><button data-dr="dxf" title="AutoCAD, Civil 3D">3D modelis DXF</button><button data-dr="obj">3D reljefas (.obj)</button><button data-dr="r16">Aukščių žemėlapis (.r16)</button>' : ''}
+
           <button class="danger" data-dr="del">Ištrinti</button>
-        </div>${isPolyT(g) && A.pkgButtons ? A.pkgButtons() : ''}<p class="prog" id="drProg"></p>`;
+        </div>${isPolyT(g) && !isNew ? '<p class="hint dr-pkghint">Paketai, 2D planas ir 3D failai – užbaigus paspausk figūrą žemėlapyje.</p>' : ''}<p class="prog" id="drProg"></p>`;
       box.hidden = false;
       if (isNew) { const n = box.querySelector('.dr-name'); n.focus(); n.select(); }
     }
@@ -229,6 +233,43 @@
       document.body.append(d);
     }
     const safeName = s => (s || 'breziniai').replace(/[^\p{L}\p{N} ._-]/gu, '').trim().replace(/\s+/g, '_') || 'breziniai';
+
+    // ---------- sudėtų teritorijų tarpų / skylių užpildymas ----------
+    function gapsInfo(g) {
+      if (g.type === 'MultiPolygon') return `Plotas iš ${g.coordinates.length} atskirų dalių.`;
+      if (g.type === 'Polygon' && g.coordinates.length > 1) return `Plote ${g.coordinates.length - 1} ${g.coordinates.length === 2 ? 'skylė' : 'skylės'}.`;
+      return '';
+    }
+    const noHoles = g => g.type === 'Polygon' ? { type: 'Polygon', coordinates: [g.coordinates[0]] }
+      : { type: 'MultiPolygon', coordinates: g.coordinates.map(p => [p[0]]) };
+    // tarpai tarp dalių: kiekvienai artimai porai – „tiltas“ (abiejų dalių juostų iki d m viena nuo kitos iškiloji danga),
+    // todėl kraštai lieka tiesūs, originalios ribos nesikeičia; skylės panaikinamos
+    function fillGaps(g, d) {
+      const polys = gg => gg.type === 'Polygon' ? [[gg.coordinates[0]]] : gg.coordinates.map(p => [p[0]]);
+      const fc = turf.featureCollection(polys(g).map(c => turf.polygon(c)));
+      let u = fc.features.length > 1 ? turf.union(fc) : fc.features[0];
+      const parts = polys(u.geometry).map(c => turf.polygon(c)), bridges = [];
+      const bufs = parts.map(p => turf.buffer(p, d, { units: 'meters', steps: 6 }));
+      for (let i = 0; i < parts.length; i++) for (let j = i + 1; j < parts.length; j++) {
+        if (!turf.booleanIntersects(bufs[i], parts[j])) continue;
+        const sa = turf.intersect(turf.featureCollection([parts[i], bufs[j]])), sb = turf.intersect(turf.featureCollection([parts[j], bufs[i]]));
+        if (!sa || !sb) continue;
+        const h = turf.convex(turf.featureCollection([...turf.explode(sa).features, ...turf.explode(sb).features]));
+        if (h) bridges.push(h);
+      }
+      if (bridges.length) u = turf.union(turf.featureCollection([...parts, ...bridges]));
+      u = turf.feature(noHoles(u.geometry));
+      u = turf.simplify(u, { tolerance: 0.1 / 111320, highQuality: true });
+      u = turf.cleanCoords(u);
+      if (u.geometry.type === 'MultiPolygon' && u.geometry.coordinates.length === 1) u.geometry = { type: 'Polygon', coordinates: u.geometry.coordinates[0] };
+      return u.geometry;
+    }
+    function applyGeom(it, g, msg) {
+      if (geom) endGeom(true, { keepEditor: false });
+      it.prevGeom = it.prevGeom || JSON.parse(JSON.stringify(it.geometry));
+      it.geometry = g; changed(it); editor(it.id); autoGeom(it.id);
+      const p = $('#drProg'); if (p) p.textContent = msg;
+    }
 
     // ---------- formos keitimas (Terra Draw) ----------
     // live: forma redaguojama iškart pasirinkus brėžinį (taškai tempiami, pakeitimai saugomi iš karto)
@@ -398,6 +439,13 @@
       if (a === 'close' || a === 'ok') { closeNew(true); select(null); }
       if (a === 'discard') { closeNew(false); select(null); }
       if (a === 'geom') startGeom(it.id);
+      if (a === 'fill' || a === 'holes') {
+        let g;
+        try { g = a === 'holes' ? noHoles(it.geometry) : fillGaps(it.geometry, +($('#drGap')?.value || 10)); } catch (err) { $('#drProg').textContent = 'Nepavyko: ' + err.message; return; }
+        const left = gapsInfo(g);
+        applyGeom(it, g, left ? `Užpildyta, bet ${left.toLowerCase()} Pasirink didesnį tarpą.` : 'Užpildyta – dabar galima tempti taškus.');
+      }
+      if (a === 'ungap' && it.prevGeom) { if (geom) endGeom(false, { keepEditor: false }); it.geometry = it.prevGeom; delete it.prevGeom; changed(it); editor(it.id); autoGeom(it.id); }
       if (a === 'undo' && geom?.live && geom.id === it.id) { const id = it.id; endGeom(false); autoGeom(id); const m = $('#drEditor .dr-meas'); if (m) m.innerHTML = A.measureRows(feat(it), true); persist(); }
       if (a === 'zoom') zoomTo(it);
       if (a === 'kmz') exportAs('kmz', [it], safeName(it.name));
@@ -412,8 +460,11 @@
     });
     // kortelė (paspaudus brėžinį žemėlapyje)
     $('#cardBody').addEventListener('click', e => {
+      const pk = e.target.closest('[data-dr-pkg]')?.dataset.drPkg;
+      if (pk) { const it = byId(e.target.closest('.dr-pkgs')?.dataset.id); if (it) A.openPackage?.(pk, feat(it)); return; }
       const a = e.target.closest('[data-drc]')?.dataset.drc; if (!a) return;
       const id = e.target.closest('[data-drc]').dataset.id;
+      if (/^(plan|ifc|dxf|obj|r16)$/.test(a)) { const it = byId(id); if (it) A.exportTerrain(a, feat(it), document.getElementById('drcProg')); return; }
       if (a === 'edit') { A.hideCard(); A.openPanel(); select(id); }
       if (a === 'view') lightbox(e.target.src);
     });
@@ -423,7 +474,12 @@
         ${desc ? `<p class="dr-desc">${desc}</p>` : ''}
         ${it.images?.length ? `<div class="dr-imgs card">${it.images.map(im => `<figure><img src="${im.data}" alt="${esc(im.name)}" data-drc="view" data-id="${esc(it.id)}"></figure>`).join('')}</div>` : ''}
         ${A.measureRows(feat(it), true)}
-        <div class="btnrow"><button class="primary" data-drc="edit" data-id="${esc(it.id)}">Redaguoti</button></div>`);
+        <div class="btnrow"><button class="primary" data-drc="edit" data-id="${esc(it.id)}">Redaguoti</button></div>
+        ${isPolyT(it.geometry.type) ? `<div class="act-g"><span class="act-l">Brėžiniai ir 3D modeliai</span><div class="btnrow">
+          <button data-drc="plan" data-id="${esc(it.id)}" title="AutoCAD – 2D situacijos planas su sluoksniais, rėmeliu ir koordinatėmis">2D planas</button>
+          <button data-drc="ifc" data-id="${esc(it.id)}" title="Revit, ArchiCAD">IFC</button><button data-drc="dxf" data-id="${esc(it.id)}" title="AutoCAD, Civil 3D">3D DXF</button>
+          <button data-drc="obj" data-id="${esc(it.id)}" title="Blender">OBJ</button><button data-drc="r16" data-id="${esc(it.id)}">Aukščiai .r16</button></div></div>
+          ${A.pkgButtons ? `<div data-id="${esc(it.id)}" class="dr-pkgs">${A.pkgButtons()}</div>` : ''}<p class="prog" id="drcProg"></p>` : ''}`);
     }
     const HIT = ['dr-hit', 'dr-line-solid', 'dr-line-dash', 'dr-line-dot', 'dr-pt'];
     const hitAt = pt => {
