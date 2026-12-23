@@ -933,7 +933,7 @@ async function exportCurrent(kind, f = cardFeature?.f, prog = $('#prog'), opts =
   let got = null; const download = (name, content, type) => opts.collect ? (got = { name, content, type }) : window.__dl(name, content, type);
   prog.textContent = 'Renkami aukščių duomenys…';
   try {
-    const model = kind === 'obj' || kind === 'ifc' || kind === 'dxf' || kind === 'pts';
+    const model = kind === 'obj' || kind === 'ifc' || kind === 'dxf' || kind === 'pts' || kind === 'glb' || kind === 'xml';
     // 3D modeliams – reljefas su aplinka: stačiakampis aplink plotą (mažam sklypui ~40–200 m į visas puses)
     let area = f;
     if (model) {
@@ -965,7 +965,7 @@ async function exportCurrent(kind, f = cardFeature?.f, prog = $('#prog'), opts =
       try {
         extras = await ContextData.collect({ rect: area, groundL, toLocal, parcelsBase: C.parcels, parcelsLocal: C.parcelsLocal, streetsUrl: new URL('data/rc/streets.pmtiles', document.baseURI).href, onProgress: t => prog.textContent = t });
       } catch (err) { console.warn('aplinka', err); extras = null; }
-      if (kind === 'obj') {
+      if (kind === 'obj' || kind === 'glb') {
         let v = res.vCount;
         if (b.list.length) { const bo = buildingsOBJ(b.list, { ground: res.ground, toLocal: res.toLocal, vOffset: v, detail, E0: res.mesh.E0, N0: res.mesh.N0 }); extra += '\n' + bo.text; v += bo.vCount; }
         // OBJ: Y aukštyn, z = −(N−N0)
@@ -986,8 +986,9 @@ async function exportCurrent(kind, f = cardFeature?.f, prog = $('#prog'), opts =
         }
       }
     }
+    if (kind === 'xml') { const bnd = f.geometry?.type?.includes('Polygon') ? f : null; download(base + '_reljefas.xml', modelExport.landxml({ mesh: res.mesh, boundary: bnd, name: base }), 'application/xml'); prog.textContent = `Paruoštas LandXML: ${fmt(res.mesh.pos.length / 3)} taškų, ${fmt(res.mesh.tri.length / 3)} trikampių (LKS94, LAS07).`; return got; }
     if (kind === 'pts') { const P = modelExport.points({ mesh: res.mesh, boundary: f.geometry?.type === 'Polygon' ? f : null }); if (opts.collect) { got = { name: base, content: P, type: 'pts' }; return got; } download(base + '_reljefas_Revit.csv', P.revit, 'text/csv'); prog.textContent = `Paruošta: ${fmt(res.mesh.pos.length / 3)} reljefo taškų.`; return; }
-    if (kind === 'obj') {
+    if (kind === 'obj' || kind === 'glb') {
       // reljefas dviem objektais: sklypas ir aplinka (Blender – galima paslėpti aplinką)
       const m = res.mesh, sp = modelExport.splitTri(m, f.geometry?.type?.includes('Polygon') ? f : null);
       const o = res.obj.split('\n').filter(l => !l.startsWith('f ') && !l.startsWith('o '));
@@ -998,8 +999,12 @@ async function exportCurrent(kind, f = cardFeature?.f, prog = $('#prog'), opts =
       const O = modelExport.points({ mesh: m, boundary: f.geometry?.type?.includes('Polygon') ? f : null }).origin, dx = O.E - m.E0, dy = O.N - m.N0, dz = O.H;
       const shifted = (res.obj + extra).split('\n').map(l => { if (!l.startsWith('v ')) return l; const [, x, y, z] = l.split(' '); return `v ${(+x - dx).toFixed(2)} ${(+y - dz).toFixed(2)} ${(+z + dy).toFixed(2)}`; }).join('\n');
       // spalvos (Blender ir kt. įsikelia iš .mtl failo, jei jis šalia – ZIP pakete)
-      const MAT = { reljefas: 'reljefas', reljefas_sklypas: 'reljefas', reljefas_aplinka: 'aplinka', pastatai: 'pastatai', keliai: 'keliai', takai: 'takai', vanduo: 'vanduo', gelezinkeliai: 'gelezinkeliai', sklypai: 'linijos', sklypo_riba: 'riba', keliu_asys: 'linijos', taku_asys: 'linijos' };
+      const MAT = { reljefas: 'reljefas', reljefas_sklypas: 'reljefas', reljefas_aplinka: 'aplinka', pastatai: 'pastatai', keliai: 'keliai', takai: 'takai', vanduo: 'vanduo', gelezinkeliai: 'gelezinkeliai', sklypai: 'linijos', sklypo_riba: 'riba', stogai: 'stogai', perdangos: 'perdangos', keliu_asys: 'linijos', taku_asys: 'linijos' };
       const withMat = shifted.split('\n').flatMap(l => l.startsWith('o ') ? [l, 'usemtl ' + (MAT[l.slice(2).trim()] || 'kita')] : [l]).join('\n');
+      if (kind === 'glb') {
+        const COL = { reljefas: [0.55, 0.68, 0.42], aplinka: [0.72, 0.76, 0.66], pastatai: [0.92, 0.90, 0.86], keliai: [0.30, 0.30, 0.32], takai: [0.78, 0.70, 0.55], vanduo: [0.30, 0.55, 0.82], gelezinkeliai: [0.40, 0.32, 0.28], linijos: [0.45, 0.15, 0.75], riba: [0.85, 0.15, 0.10], stogai: [0.62, 0.30, 0.25], perdangos: [0.7, 0.7, 0.7] };
+        download(base + '.glb', modelExport.objToGlb(withMat.split('\n').map(l => l.startsWith('usemtl ') && /stogai|perdangos/.test(l) ? l : l).join('\n').replace(/^o (stogai|perdangos)\nusemtl kita/gm, 'o $1\nusemtl $1'), COL), 'model/gltf-binary');
+      } else
       download(base + '.obj', `mtllib ${base}.mtl\n# lt-zemelapis.lt – ${base}\n# Modelio pradžia (0,0,0) = LKS94 X ${O.E.toFixed(0)}, Y ${O.N.toFixed(0)}, aukštis LAS07 ${O.H} m. Y ašis – aukštis, metrai.\n# Blender: File › Import › Wavefront (.obj); paspausk Home (rodyti viską); jei dalis nesimato – N › View › Clip End 10000 m.\n` + withMat, 'text/plain');
     }
     else if (kind === 'ifc') { prog.textContent = 'Kuriamas IFC…'; download(base + '.ifc', modelExport.ifc({ mesh: res.mesh, buildings: blist, ground: res.ground, name: base, useName: u => buildings?.useName(u), srcName: x => buildings?.srcName(x), boundary: f.geometry?.type?.includes('Polygon') ? f : null, props: f.properties || {}, extras, detail }), 'application/x-step'); }

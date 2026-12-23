@@ -5,6 +5,7 @@
   const CONTACT_EMAIL = ['lt.zemelapis', 'gmail.com'].join('@');
   const DONATE_URL = '';      // aukų nuoroda (Contribee, Buy Me a Coffee ir pan.) – kai bus sukurta paskyra
   const NEWS = [
+    ['2026-12-23', 'Projektuotojo pakete nauji skyriai: projektavimo sąlygos (sniego ir vėjo zonos, įšalo gylis, betono poveikio klasės), prisijungimai ir atstumai iki kelių bei tinklų, saulė ir šešėliai (saulės valandos lygiadienį, birželio ir gruodžio 21 d.), žemės darbų tūriai lygiai aikštelei, rengiami planai aplink. Nauji failai: GLB (visas 3D modelis su spalvomis) ir LandXML (reljefas Civil 3D).'],
     ['2026-12-23', 'Projektuotojo pakete – skyrius „Ką ir kur galima statyti“: planų reglamentai skaičiais (aukštis, tankis, intensyvumas, apželdinimas) ir kiek tai reiškia sklypui, apsaugos zonos sklype su brėžiniu ir likęs plotas statyboms. Meniu Tinklai – režimas „Apsaugos zonos (SŽNS)“. Kelių linijų plotis žemėlapyje pataisytas (buvo per siauras).'],
     ['2026-12-23', 'Telefone meniu ir legendos aukštį keiti tempdamas rankenėlę (meniu – apačioje, legendos – viršuje); dukart bakstelėjus – per visą ekraną.'],
     ['2026-12-23', 'Telefone kompaktiškiau: žemesnė viršutinė juosta, tankesni meniu, legenda ir kortelė – apačioje per visą plotį, šaltinių juosta suskleista.'],

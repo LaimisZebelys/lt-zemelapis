@@ -89,7 +89,10 @@
     const files = new Map(); // apskritis → pmtiles.PMTiles
     const store = ColorScale.store;
 
-    async function ensure() {
+    // keli kvietėjai vienu metu (ataskaitos skyriai) – įkeliama vieną kartą
+    let ensuring = null;
+    function ensure() { if (meta) return Promise.resolve(true); return ensuring ||= ensure0().finally(() => { ensuring = null; }); }
+    async function ensure0() {
       if (meta) return true;
       const get = b => fetch(b + 'meta.json').then(r => { if (!r.ok) throw 0; return r.json(); });
       try {

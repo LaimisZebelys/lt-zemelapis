@@ -385,6 +385,162 @@ window.Packages = function (A) {
   const PROT = { np: 'Nacionalinis parkas', rp: 'Regioninis parkas', rez: 'Rezervatas', dr: 'Draustinis', bios: 'Biosferos poligonas', kt: 'Kita' };
   const HER = { pil: 'Piliakalnis', baz: 'Bažnyčia', dvr: 'Dvaras', kar: 'Karinis paveldas', kap: 'Kapinės', arc: 'Archeologija', pam: 'Paminklas', ind: 'Industrinis', sod: 'Sodyba', urb: 'Urbanistika', prk: 'Parkas', kt: 'Kita' };
   const FLOOD = { 10: 'Kartą per 10 metų', 100: 'Kartą per 100 metų', 1000: 'Kartą per 1000 metų' };
+  // ---------- 3. Projektavimo sąlygos vietai ----------
+  // LST EN 1991-1-3 ir 1991-1-4 nacionaliniai priedai: sniego zonos I/II (1,2 / 1,6 kN/m²), vėjo zonos I/II/III (24 / 28 / 32 m/s).
+  // Zonų ribos – NA žemėlapiuose (pagal rajonus); čia – preliminarus priskyrimas, kurį projektuotojas privalo patikslinti.
+  const COAST = [[20.95, 55.28], [21.02, 55.45], [21.08, 55.62], [21.10, 55.72], [21.07, 55.85], [21.05, 55.93], [21.06, 56.07]];  // Baltijos jūros krantas
+  const COAST_MUN = /Klaipėdos|Neringos|Palangos|Šilutės/;
+  const FROST = [ // normatyvinis įšalo gylis, cm (10 % / 2 % tikimybė) – Statybinė klimatologija, 1995 (Taminskas ir kt.)
+    { c: [25.28, 54.69], n: 'Vilniaus apylinkės (priesmėliai)', d10: 134, d2: 170 }, { c: [24.82, 56.20], n: 'Biržų apylinkės (priemoliai)', d10: 113, d2: 154 },
+    { c: [21.30, 55.49], n: 'Šilutės apylinkės (smėliai, durpės)', d10: 79, d2: 108 }];
+  async function designCondHtml(poly, place) {
+    const c = turf.centroid(poly).geometry.coordinates, sav = place?.sav?.properties.name || '';
+    const dSea = turf.pointToLineDistance(c, turf.lineString(COAST), { units: 'kilometers' });
+    const coastal = COAST_MUN.test(sav) || dSea < 10;
+    const east = c[0] > 24.6 && !coastal;
+    const fr = FROST.map(f => ({ ...f, d: turf.distance(c, f.c) })).sort((a, b) => a.d - b.d)[0];
+    let roadD = null; try { const els = await window.ContextData?.osm(turf.bbox(turf.buffer(poly, 0.03, { units: 'kilometers' }))); for (const e of els || []) if (/^(motorway|trunk|primary|secondary|tertiary|residential|service)/.test(e.tags?.highway || '')) { const d = turf.pointToLineDistance(c, turf.lineString(e.geometry.map(p => [p.lon, p.lat])), { units: 'meters' }); roadD = roadD == null ? d : Math.min(roadD, d); } } catch {}
+    const exp = [['XC1–XC4', 'karbonizacija – visam lauko ir drėgnose patalpose esančiam gelžbetoniui', true],
+      ['XF1–XF4', 'šaldymas ir atšildymas – visoje Lietuvoje lauko konstrukcijoms (XF3/XF4 – horizontaliems paviršiams, ypač su ledą tirpdančiomis druskomis)', true],
+      ['XD1–XD3', 'chloridai iš ledą tirpdančių druskų' + (roadD != null ? ` – artimiausias kelias ar gatvė ~${fmt(roadD, 0)} m nuo centro` : '') + '; aktualu konstrukcijoms prie važiuojamosios dalies, aikštelėms, garažams', roadD != null && roadD < 30],
+      ['XS1–XS3', `jūros druskos – ${dSea < 5 ? 'vieta arti jūros (' + fmt(dSea, 1) + ' km): ore esančios druskos (XS1)' : 'jūra už ' + fmt(dSea, 0) + ' km – paprastai netaikoma'}`, dSea < 5],
+      ['XA1–XA3', 'cheminė agresija gruntinio vandens ar grunto – nustatoma tik inžineriniais geologiniais tyrimais', false]];
+    return `<h3>Klimato apkrovos (Eurokodas 1, Lietuvos nacionaliniai priedai)</h3>
+      ${row('Sniego apkrova ant žemės s<sub>k</sub>', `${east ? '1,6' : '1,2'} kN/m² <small>(tikėtina ${east ? 'II' : 'I'} zona; I – 1,2, II – 1,6 kN/m²)</small>`)}
+      ${row('Pagrindinis vėjo greitis v<sub>b,0</sub>', `${coastal ? '28–32' : '24'} m/s <small>(${coastal ? 'pajūris – II–III zona' : 'tikėtina I zona'}; I – 24, II – 28, III – 32 m/s)</small>`)}
+      ${row('Atstumas iki jūros', fmt(dSea, dSea < 10 ? 1 : 0) + ' km')}
+      <p class="hint">Zonų ribos nustatytos nacionalinių priedų žemėlapiuose pagal rajonus (pvz. Vilnius – sniego II, vėjo I zona). Čia – preliminarus priskyrimas pagal vietą; projektuotojas privalo patikslinti LST EN 1991-1-3/NA ir LST EN 1991-1-4/NA.</p>
+      <h3>Grunto įšalo gylis</h3>
+      ${row('Artimiausias matavimų rajonas', esc(fr.n))}${row('Normatyvinis įšalo gylis', `${fr.d10} cm <small>(10 % tikimybė; retai – iki ${fr.d2} cm)</small>`)}
+      <p class="hint">Lietuvoje giliausias įšalas – Vilniaus apylinkių priesmėliuose, sekliausias – Šilutės smėliuose ir durpėse. Tikrasis gylis priklauso nuo grunto (žr. „Gruntai“) – pamatų gylį nustato konstruktorius pagal geologinius tyrimus.</p>
+      <h3>Betono poveikio klasės (LST EN 206)</h3>
+      <table><tr><th>Klasė</th><th>Kada taikoma</th><th>Šiai vietai</th></tr>${exp.map(([k, d, on]) => `<tr><td><b>${k}</b></td><td>${esc(d)}</td><td>${on ? '<b>tikėtina</b>' : '—'}</td></tr>`).join('')}</table>
+      <h3>Gruntinis vanduo</h3><p class="hint">Gruntinio vandens gylio atvirų duomenų nėra. Požeminio vandens telkinys ir gruntai – skyriuje „Gruntai, dirvožemis ir žemės danga“; lygį nustato inžineriniai geologiniai tyrimai (STR 1.04.02).</p>
+      <p class="src">LST EN 1991-1-3/NA, LST EN 1991-1-4/NA (zonų reikšmės – VGTU vadovas „Statybinių konstrukcijų apkrovos“); įšalas – Statybinė klimatologija (1995), cit. Taminskas, Švedas; LST EN 206. Orientacinė informacija – ne projektinis sprendinys.</p>`;
+  }
+  // ---------- 4. Prisijungimai ir atstumai ----------
+  async function connectHtml(poly) {
+    const c = turf.centroid(poly).geometry.coordinates, rows = [];
+    const nearest = (fc, filt = () => true) => { let best = null; for (const f of fc.features) { if (!filt(f)) continue; let d; try { d = turf.pointToLineDistance(c, f.geometry.type === 'LineString' ? f : turf.lineString(f.geometry.coordinates[0]), { units: 'meters' }); } catch { continue; } if (!best || d < best.d) best = { d, f }; } return best; };
+    try {
+      const gzj = async u => { const r = await fetch(u); return JSON.parse(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text()); };
+      const [el, gas] = await Promise.all([gzj('data/tinklai/elektra.json.gz'), gzj('data/tinklai/dujos.json.gz')]);
+      const e35 = nearest(el, f => f.properties.v <= 35), e110 = nearest(el, f => f.properties.v >= 110), g = nearest(gas, f => f.properties.t === 'dujos');
+      if (e35) rows.push(['Elektros linija 35 kV', e35.d, e35.f.properties.u ? 'požeminė' : 'oro']);
+      if (e110) rows.push([`Elektros linija ${e110.f.properties.v} kV`, e110.d, e110.f.properties.u ? 'požeminė' : 'oro']);
+      if (g) rows.push(['Magistralinis / skirstomasis dujotiekis', g.d, 'GRPK']);
+    } catch (e) { console.warn('tinklai', e); }
+    let roads = [];
+    try {
+      const els = await window.ContextData?.osm(turf.bbox(turf.buffer(poly, 0.6, { units: 'kilometers' }))) || [];
+      const CAT = [['Magistralinis kelias', /^(motorway|trunk)/], ['Krašto kelias', /^primary/], ['Rajoninis / vietinis kelias', /^(secondary|tertiary)/], ['Gatvė', /^(residential|unclassified|living_street)/], ['Privažiavimas', /^service/], ['Geležinkelis', null]];
+      for (const [nm, re] of CAT) {
+        let best = null;
+        for (const e of els) { const ok = re ? re.test(e.tags?.highway || '') : e.tags?.railway === 'rail'; if (!ok) continue; const d = turf.pointToLineDistance(c, turf.lineString(e.geometry.map(p => [p.lon, p.lat])), { units: 'meters' }); if (!best || d < best) best = d; }
+        if (best != null) roads.push([nm, best]);
+      }
+    } catch (e) { console.warn('keliai', e); }
+    const tr = (n, d, x = '') => `<tr><td>${esc(n)}</td><td>${d > 600 && /kelias|Gatvė|Privaž|Geležink/.test(n) ? '> 600 m' : fmtLen(d)}</td><td>${esc(x)}</td></tr>`;
+    return `<p class="hint">Atstumai – nuo ploto centro iki artimiausios linijos ašies.</p>
+      <h3>Keliai</h3>${roads.length ? `<table><tr><th>Kas</th><th>Atstumas</th><th></th></tr>${roads.map(([n, d]) => tr(n, d)).join('')}</table>` : '<p class="hint">Kelių duomenų gauti nepavyko.</p>'}
+      <h3>Inžineriniai tinklai (atviri duomenys)</h3>${rows.length ? `<table><tr><th>Kas</th><th>Atstumas</th><th></th></tr>${rows.map(([n, d, x]) => tr(n, d, x)).join('')}</table>` : '<p class="hint">Tinklų duomenų nėra.</p>'}
+      <ul class="hint"><li><b>Elektra:</b> 0,4–10 kV tinklai ir laisva galia neviešinami – prijungimo sąlygas ir galimą galią išduoda <a href="https://www.eso.lt" target="_blank" rel="noopener">ESO</a> (ESO savitarna, „Naujo objekto prijungimas“).</li>
+        <li><b>Dujos:</b> skirstomųjų dujotiekių duomenys neviešinami – prisijungimo sąlygos – ESO.</li>
+        <li><b>Vandentiekis ir nuotekos:</b> kreiptis į savivaldybės vandens tiekimo įmonę (prisijungimo sąlygos).</li>
+        <li><b>Privažiavimas:</b> nuo valstybinės reikšmės kelio – Lietuvos automobilių kelių direkcija; nuo gatvės – savivaldybė.</li></ul>
+      <p class="src">Elektros linijos ir dujotiekiai – GRPK (NŽT, INSPIRE); keliai – OpenStreetMap (OpenFreeMap). Orientaciniai atstumai.</p>`;
+  }
+  // ---------- 5. Saulė ir šešėliai ----------
+  function sunPos(date, lat, lon) { // NOAA supaprastinta: grąžina {alt, az} laipsniais (az nuo šiaurės pagal laikrodį)
+    const rad = Math.PI / 180, d = date / 86400000 - 10957.5, g = (357.529 + 0.98560028 * d) * rad, q = 280.459 + 0.98564736 * d;
+    const L = (q + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * rad, e = (23.439 - 0.00000036 * d) * rad;
+    const ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L)), dec = Math.asin(Math.sin(e) * Math.sin(L));
+    const gmst = (18.697374558 + 24.06570982441908 * d) % 24, lst = (gmst * 15 + lon) * rad, H = lst - ra, la = lat * rad;
+    const alt = Math.asin(Math.sin(la) * Math.sin(dec) + Math.cos(la) * Math.cos(dec) * Math.cos(H));
+    const az = Math.atan2(-Math.sin(H), Math.tan(dec) * Math.cos(la) - Math.sin(la) * Math.cos(H));
+    return { alt: alt / rad, az: ((az / rad) + 360) % 360 };
+  }
+  async function sunHtml(poly) {
+    if (!A.buildings) return '<p class="hint">Pastatų duomenys nepasiekiami.</p>';
+    const c = turf.centroid(poly).geometry.coordinates;
+    const b = await A.buildings.within(turf.buffer(poly, 0.15, { units: 'kilometers' }), { maxKm2: 4 });
+    const toXY = ([lo, la]) => toLKS94(lo, la);
+    const blds = b.list.map(x => { const g = x.geom.type === 'Polygon' ? [x.geom.coordinates] : x.geom.coordinates; return { h: x.p?.h ?? x.h ?? 0, pts: g.flatMap(p => p[0].map(toXY)) }; }).filter(x => x.h > 1);
+    const hull = P => { P = P.slice().sort((a, b2) => a[0] - b2[0] || a[1] - b2[1]); const cr = (o, a, b2) => (a[0] - o[0]) * (b2[1] - o[1]) - (a[1] - o[1]) * (b2[0] - o[0]); const lo = [], up = []; for (const p of P) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); } for (const p of P.reverse()) { while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); } return lo.slice(0, -1).concat(up.slice(0, -1)); };
+    // taškų tinklelis plote
+    const [w, s, e, n] = turf.bbox(poly), area = turf.area(poly), st = Math.max(1, Math.sqrt(area / 400)), kx = Math.cos(c[1] * Math.PI / 180) * 111320, ky = 110574;
+    const pts = []; for (let la = s + st / ky / 2; la < n; la += st / ky) for (let lo = w + st / kx / 2; lo < e; lo += st / kx) if (turf.booleanPointInPolygon([lo, la], poly)) pts.push({ ll: [lo, la], xy: toXY([lo, la]) });
+    if (!pts.length) return '<p class="hint">Plotas per mažas.</p>';
+    const inRing = (x, y, r) => { let o = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, yi] = r[i], [xj, yj] = r[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) o = !o; } return o; };
+    const year = new Date().getFullYear(), DAYS = [['Kovo 21 d. (lygiadienis)', `${year}-03-21`], ['Birželio 21 d.', `${year}-06-21`], ['Gruodžio 21 d.', `${year}-12-21`]];
+    const res = [];
+    for (const [lab, ds] of DAYS) {
+      const hours = new Float32Array(pts.length); let dayLen = 0;
+      for (let m = 0; m < 24 * 60; m += 20) {
+        const t = new Date(ds + 'T00:00:00Z').getTime() + m * 60000, sp = sunPos(t, c[1], c[0]);
+        if (sp.alt <= 2) continue; dayLen += 1 / 3;
+        const tan = Math.tan(sp.alt * Math.PI / 180), ax = Math.sin(sp.az * Math.PI / 180), ay = Math.cos(sp.az * Math.PI / 180);
+        // kiekvieno pastato šešėlis = kontūro ir saulei priešinga kryptimi paslinkto kontūro apvalkalas
+        const sh = blds.map(bl => { const L = bl.h / tan, P = bl.pts.flatMap(([x, y]) => [[x, y], [x - ax * L, y - ay * L]]), hl = hull(P); const xs2 = hl.map(q => q[0]), ys2 = hl.map(q => q[1]); return { hl, x0: Math.min(...xs2), x1: Math.max(...xs2), y0: Math.min(...ys2), y1: Math.max(...ys2) }; });
+        for (let i = 0; i < pts.length; i++) {
+          const [px, py] = pts[i].xy; let shade = false;
+          for (const q of sh) if (px >= q.x0 && px <= q.x1 && py >= q.y0 && py <= q.y1 && inRing(px, py, q.hl)) { shade = true; break; }
+          if (!shade) hours[i] += 1 / 3;
+        }
+      }
+      const arr = [...hours].sort((a, b2) => a - b2);
+      res.push({ lab, dayLen, mean: arr.reduce((a, v) => a + v, 0) / arr.length, min: arr[0], max: arr[arr.length - 1], hours });
+    }
+    // šilumos žemėlapis (lygiadienis)
+    const H = res[0].hours, xs = pts.map(p => p.xy[0]), ys = pts.map(p => p.xy[1]), X0 = Math.min(...xs), X1 = Math.max(...xs), Y0 = Math.min(...ys), Y1 = Math.max(...ys);
+    const W = 320, Hh = 240, sc = Math.min((W - 20) / (X1 - X0 + st), (Hh - 20) / (Y1 - Y0 + st)), cs = Math.max(1, st * sc);
+    const col = v => { const t = Math.max(0, Math.min(1, v / Math.max(1, res[0].dayLen))); return `hsl(${45 - 45 * (1 - t)},${40 + 50 * t}%,${25 + 45 * t}%)`; };
+    const svg = `<svg viewBox="0 0 ${W} ${Hh}" xmlns="http://www.w3.org/2000/svg" style="max-width:100%;background:#fafaf7;border:1px solid #ddd;border-radius:6px">${pts.map((p, i) => `<rect x="${(10 + (p.xy[0] - X0) * sc).toFixed(1)}" y="${(Hh - 10 - (p.xy[1] - Y0) * sc - cs).toFixed(1)}" width="${cs.toFixed(1)}" height="${cs.toFixed(1)}" fill="${col(H[i])}"/>`).join('')}
+      <text x="8" y="14" font-size="10" font-family="Inter,sans-serif">Saulės valandos kovo 21 d. (šviesiau – daugiau)</text></svg>`;
+    return `<div class="vis">${svg}<div><table><tr><th>Diena</th><th>Diena trunka</th><th>Saulė plote (vid.)</th><th>Mažiausiai / daugiausiai</th></tr>
+      ${res.map(r => `<tr><td>${r.lab}</td><td>${fmt(r.dayLen, 1)} val.</td><td><b>${fmt(r.mean, 1)} val.</b></td><td>${fmt(r.min, 1)} / ${fmt(r.max, 1)} val.</td></tr>`).join('')}</table>
+      <p class="hint">Skaičiuota kas 20 min, kai saulė aukščiau nei 2°, pagal ${fmt(blds.length)} pastatų iki 150 m (${b.lidar ? 'LiDAR aukščiai' : 'DBSM / įverčiai'}). Medžiai ir reljefas neįvertinti.</p></div></div>
+      <p class="src">Saulės padėtis – NOAA formulės; pastatai – GRPK, aukščiai – ${b.lidar ? 'LiDAR (NŽT)' : 'ES DBSM, OSM ar įvertis'}. Insoliacijos reikalavimams (HN 42) reikalingas tikslus skaičiavimas projekte.</p>`;
+  }
+  // ---------- 6. Žemės darbai ----------
+  async function earthHtml(poly) {
+    const res = await window.exportTerrain(poly, { tiles: A.demTiles, maxSide: 120 });
+    const area = turf.area(poly), [w, s, e, n] = turf.bbox(poly), c = turf.centroid(poly).geometry.coordinates;
+    const st = Math.max(0.5, Math.sqrt(area / 6000)), kx = Math.cos(c[1] * Math.PI / 180) * 111320, ky = 110574, zs = [];
+    for (let la = s + st / ky / 2; la < n; la += st / ky) for (let lo = w + st / kx / 2; lo < e; lo += st / kx) if (turf.booleanPointInPolygon([lo, la], poly)) { const z = res.ground(lo, la); if (Number.isFinite(z)) zs.push(z); }
+    if (!zs.length) return '<p class="hint">Aukščių gauti nepavyko.</p>';
+    const ca = area / zs.length, mean = zs.reduce((a, v) => a + v, 0) / zs.length, mn = Math.min(...zs), mx = Math.max(...zs);
+    const vol = L => { let cut = 0, fill = 0; for (const z of zs) { if (z > L) cut += (z - L) * ca; else fill += (L - z) * ca; } return { cut, fill }; };
+    const levels = [...new Set([mn, mean, mx, Math.round(mean * 2) / 2 - 0.5, Math.round(mean * 2) / 2 + 0.5].map(v => Math.round(v * 100) / 100))].sort((a, b) => a - b);
+    const m3 = v => fmt(Math.round(v)) + ' m³';
+    return `${row('Aukščiai plote', `${fmt(mn, 2)} – ${fmt(mx, 2)} m <small>(skirtumas ${fmt(mx - mn, 2)} m)</small>`)}
+      ${row('Subalansuotas lygis (kasimas = pylimas)', `<b>${fmt(mean, 2)} m</b> <small>– po ~${m3(vol(mean).cut)} kasimo ir pylimo</small>`)}
+      ${row('Augalinio sluoksnio nuėmimas (~0,3 m)', m3(area * 0.3))}
+      <table><tr><th>Aikštelės lygis, m</th><th>Kasimas</th><th>Pylimas</th><th>Perteklius (+) / trūkumas (−)</th></tr>
+      ${levels.map(L => { const v = vol(L); return `<tr><td>${fmt(L, 2)}${Math.abs(L - mean) < 0.01 ? ' <small>(balansas)</small>' : L === mn ? ' <small>(žemiausias)</small>' : L === mx ? ' <small>(aukščiausias)</small>' : ''}</td><td>${m3(v.cut)}</td><td>${m3(v.fill)}</td><td>${(v.cut - v.fill >= 0 ? '+' : '−') + m3(Math.abs(v.cut - v.fill))}</td></tr>`; }).join('')}</table>
+      <p class="hint">Visas plotas lyginamas į vieną horizontalią plokštumą; šlaitai, gruntų purumas (~10–25 % daugiau išvežti) ir pamatų iškasos neįvertinti. ${res.info.lidar ? 'Reljefas – LiDAR (tikslus).' : `Reljefas – atviras aukščių modelis (~${fmt(res.info.step, 0)} m tinklelis) – apytiksliai.`}</p>
+      <p class="src">Aukščiai LAS07. Tikslesniam skaičiavimui reikalinga topografinė nuotrauka.</p>`;
+  }
+  // ---------- 7. Planai ir statybos aplink ----------
+  async function nearbyPlansHtml(poly) {
+    const area = turf.buffer(poly, 0.3, { units: 'kilometers' }), [w, s, e, n] = turf.bbox(area);
+    let feats = [], err = '';
+    try {
+      const q = new URLSearchParams({ geometry: [w, s, e, n].join(','), geometryType: 'esriGeometryEnvelope', inSR: '4326', spatialRel: 'esriSpatialRelIntersects',
+        outFields: 'PAVAD,NR,PL_RUSIS_APRASYMAS,PL_PORUSIS_APRASYMAS,BUSENA_APRASYMAS,PRADZIA,ISIGALIOJO,TPD_URL,TERIT_DYDIS_L_APRASYMAS,SHAPE.AREA', returnGeometry: 'false', orderByFields: 'PRADZIA DESC', resultRecordCount: '60', f: 'json' });
+      const r = await fetch('https://tpdr.planuojustatau.lt/arcgis/rest/services/duomenu_viesinimas/ribos/MapServer/0/query?' + q);
+      const j = await r.json(); if (j.error) throw new Error(j.error.message); feats = (j.features || []).map(f => f.attributes);
+    } catch (e2) { err = e2.message || String(e2); }
+    const yr = v => v ? new Date(v).getFullYear() : '';
+    const big = a => (a['SHAPE.AREA'] || 0) > 5e7;  // savivaldybės / valstybės lygmens planai – atskirai neminimi
+    const list = feats.filter(a => !big(a)).slice(0, 25);
+    const prep = list.filter(a => /reng|svarst|deriin|derin|tikrin|viešin/i.test(a.BUSENA_APRASYMAS || ''));
+    const tr = a => `<tr><td>${a.TPD_URL ? `<a href="${esc(a.TPD_URL)}" target="_blank" rel="noopener">${esc(a.PAVAD || a.NR)}</a>` : esc(a.PAVAD || a.NR)}<br><small>${esc([a.PL_RUSIS_APRASYMAS, a.PL_PORUSIS_APRASYMAS].filter(Boolean).join(' · '))}</small></td><td>${esc(a.BUSENA_APRASYMAS || '')}</td><td>${yr(a.ISIGALIOJO) || (a.PRADZIA ? 'pradėta ' + yr(a.PRADZIA) : '')}</td></tr>`;
+    return (err ? `<p class="hint">TPDR planų ribų gauti nepavyko (${esc(err)}).</p>` : !list.length ? '<p class="hint">300 m spinduliu kitų teritorijų planavimo dokumentų nerasta.</p>'
+      : `${prep.length ? `<p><b>Rengiami ar svarstomi planai šalia: ${prep.length}</b> – jie gali pakeisti kaimyninių sklypų užstatymą.</p>` : ''}<table><tr><th>Planas (iki 300 m)</th><th>Būsena</th><th>Metai</th></tr>${list.map(tr).join('')}</table>`)
+      + `<p class="hint">Statybą leidžiantys dokumentai (leidimai) aplink sklypą – <a href="https://planuojustatau.lt" target="_blank" rel="noopener">Infostatyba (planuojustatau.lt)</a>, paieška pagal adresą ar sklypą; viešos erdvinės jų paslaugos nėra.</p>
+      <p class="src">Teritorijų planavimo dokumentų registras (TPDR), registruotų TPD ribos. Savivaldybės ir valstybės lygmens planai šiame sąraše neminimi.</p>`;
+  }
   // ---------- Ką ir kur galima statyti: reglamentai skaičiais + apsaugos zonos ----------
   const num = v => { if (v == null) return null; const m = String(v).replace(',', '.').match(/-?\d+(\.\d+)?/g); return m ? m.map(Number) : null; };
   async function buildHtml(poly) {
@@ -507,6 +663,11 @@ window.Packages = function (A) {
     }).catch(() => {});
     await Promise.all([
       section(w, 'Ką ir kur galima statyti', () => buildHtml(poly)),
+      section(w, 'Projektavimo sąlygos vietai', () => designCondHtml(poly, place)),
+      section(w, 'Prisijungimai ir atstumai', () => connectHtml(poly)),
+      section(w, 'Saulė ir šešėliai', () => sunHtml(poly)),
+      section(w, 'Žemės darbai (lygi aikštelė)', () => earthHtml(poly)),
+      section(w, 'Planai ir statybos aplink', () => nearbyPlansHtml(poly)),
       section(w, 'Reljefas', async () => {
         const t = await terrainStats(poly);
         return row('Aukštis centre', fmt(t.center, 1) + ' m') + row('Žemiausias / aukščiausias taškas', `${fmt(t.min, 1)} / ${fmt(t.max, 1)} m`) + row('Aukščių skirtumas', fmt(t.max - t.min, 1) + ' m')
@@ -554,7 +715,7 @@ window.Packages = function (A) {
     s.innerHTML = `<h2>3D failai</h2><p class="hint noprint">Reljefas, horizontalės, ploto riba, pastatai, keliai ir takai, vanduo, kaimyniniai sklypai. Plotas ir aplinka – atskiri sluoksniai (RELJEFAS ir RELJEFAS_APLINKA), aplinką galima paslėpti. Koordinatės LKS94, aukščiai LAS07.</p>
       <p class="noprint ctxrow"><label>Aplinka aplink plotą <select id="ctxM"><option value="0">be aplinkos – tik plotas</option><option value="50">50 m</option><option value="100">100 m</option><option value="200">200 m</option></select></label> <small class="hint">Galioja failams ir ZIP.</small></p>
       <p class="noprint ctxrow"><label><input type="checkbox" id="bldDet"> Pastatai su sienomis, aukštais ir stogais</label> <small class="hint">Revit – atskiros sienos, perdangos ir stogas (šlaitinis, kur žinomas iš LiDAR). Rekomenduojama iki 0,5 km² su aplinka (~400 pastatų); didesniam plotui automatiškai – paprasti blokai.</small></p>
-      <p class="printonly hint">3D modelius (IFC – Revit, ArchiCAD; DXF – AutoCAD, Civil 3D; OBJ – Blender) su reljefu, horizontalėmis, ploto kontūru ir pastatais atsisiųsi svetainėje lt-zemelapis.lt – atsidarius šią ataskaitą, jos apačioje. PDF faile jų nėra.</p><div class="files"><button data-k="ifc">IFC (Revit, ArchiCAD)</button><button data-k="dxf">DXF (AutoCAD, Civil 3D)</button><button data-k="obj">OBJ (Blender)</button></div><p class="hint" id="fprog"></p>`;
+      <p class="printonly hint">3D modelius (IFC – Revit, ArchiCAD; DXF – AutoCAD, Civil 3D; OBJ – Blender) su reljefu, horizontalėmis, ploto kontūru ir pastatais atsisiųsi svetainėje lt-zemelapis.lt – atsidarius šią ataskaitą, jos apačioje. PDF faile jų nėra.</p><div class="files"><button data-k="ifc">IFC (Revit, ArchiCAD)</button><button data-k="dxf">DXF (AutoCAD, Civil 3D)</button><button data-k="obj">OBJ (Blender)</button><button data-k="glb">GLB (3D peržiūra)</button><button data-k="xml">LandXML (Civil 3D reljefas)</button></div><p class="hint" id="fprog"></p>`;
     w.document.getElementById('m').appendChild(s);
     const sel = s.querySelector('#ctxM'); sel.value = localStorage.getItem('ltz-ctx-m') || '100';
     sel.onchange = () => localStorage.setItem('ltz-ctx-m', sel.value);
@@ -673,7 +834,7 @@ window.Packages = function (A) {
   }
 
   const MTL = [['reljefas', '0.55 0.68 0.42'], ['aplinka', '0.72 0.76 0.66'], ['pastatai', '0.92 0.90 0.86'], ['keliai', '0.30 0.30 0.32'], ['takai', '0.78 0.70 0.55'],
-    ['vanduo', '0.30 0.55 0.82'], ['gelezinkeliai', '0.40 0.32 0.28'], ['linijos', '0.45 0.15 0.75'], ['riba', '0.85 0.15 0.10'], ['kita', '0.6 0.6 0.6']]
+    ['vanduo', '0.30 0.55 0.82'], ['gelezinkeliai', '0.40 0.32 0.28'], ['linijos', '0.45 0.15 0.75'], ['riba', '0.85 0.15 0.10'], ['stogai', '0.62 0.30 0.25'], ['perdangos', '0.70 0.70 0.70'], ['kita', '0.6 0.6 0.6']]
     .map(([n, c]) => `newmtl ${n}\r\nKd ${c}\r\nKa 0 0 0\r\nKs 0.05 0.05 0.05\r\nNs 10\r\nd 1\r\nillum 2\r\n`).join('\r\n');
   // kaip atsidaryti failus – rodoma ataskaitos lange ir įrašoma į SKAITYK.txt
   const HOWTO = [
@@ -719,6 +880,8 @@ window.Packages = function (A) {
       'reljefo_taskai_LKS94.csv': 'Tie patys reljefo taškai LKS94 koordinatėmis (X rytai, Y šiaurė, Z LAS07) – Civil 3D, QGIS ir kt.',
       'dxf_revit': 'Tas pats DXF planas, bet koordinatės nuo to paties taško kaip IFC – Revit plano vaizdui: Insert › Link CAD › Current view only, „Auto – Origin to Origin“.',
       'mtl': 'Spalvos (medžiagos) OBJ modeliui – laikyk šalia .obj, Blender jas įsikelia pats.',
+      'glb': 'Visas 3D modelis su spalvomis vienu failu (glTF) – atsidaro dukart spustelėjus Windows „3D peržiūros“ programoje, naršyklėje (gltf-viewer), SketchUp, Unreal, Twinmotion.',
+      'xml': 'Reljefo paviršius LandXML 1.2 (TIN, LKS94, LAS07) – Civil 3D: Insert › LandXML; taip pat 12d, Trimble Business Center.',
       'Revit_atskaitos_taskas.txt': 'Kur Revit modelio pradžia yra LKS94 ir LAS07 sistemoje.',
       'obj': 'OBJ (Blender ir kt.): reljefas, pastatai, keliai, vanduo atskirais objektais; ribos ir sklypai – linijomis. Vietinės koordinatės metrais, aukščiai tikri.'
     };
@@ -772,7 +935,7 @@ ${meta.detNote ? '  ' + meta.detNote[0].toUpperCase() + meta.detNote.slice(1) + 
         add('3D/Revit_atskaitos_taskas.txt', `Revit modelio (IFC ir reljefo_taskai_Revit.csv) pradžios taškas 0,0,0 atitinka:\r\nLKS94 X (rytai) = ${P.content.origin.E.toFixed(0)} m\r\nLKS94 Y (šiaurė) = ${P.content.origin.N.toFixed(0)} m\r\nAukštis LAS07 = ${P.content.origin.H} m\r\n\r\nRevit: Manage › Coordinates › Specify Coordinates at a Point – įvesk šias reikšmes projekto pradžios taške, kad bendros koordinatės sutaptų su LKS94.\r\n`);
       }
       let detNote = '';
-      for (const [k, o] of [['ifc', {}], ['dxf', {}], ['dxf', { revit: true }], ['obj', {}]]) {
+      for (const [k, o] of [['ifc', {}], ['dxf', {}], ['dxf', { revit: true }], ['obj', {}], ['glb', {}], ['xml', {}]]) {
         pr.textContent = o.revit ? 'Kuriamas DXF planas Revit programai…' : `Kuriamas ${k.toUpperCase()}…`;
         const r = await A.exportFile(k, { ...poly, properties: { ...(poly.properties || {}), name: meta.fileName || meta.name } }, pr, { collect: true, margin, detail: w.document.getElementById('bldDet')?.checked ?? true, ...o });
         if (r?.detailNote) detNote = r.detailNote;
