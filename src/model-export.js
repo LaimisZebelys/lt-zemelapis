@@ -521,5 +521,63 @@
     let best = 0, ang = 0; for (let i = 0; i < r.length; i++) { const A = r[i], B = r[(i + 1) % r.length], L = Math.hypot(B[0] - A[0], B[1] - A[1]); if (L > best) { best = L; ang = Math.atan2(B[0] - A[0], B[1] - A[1]); } } return ang;
   }
 
-  window.modelExport = { ifc, dxf, points, splitTri, bldModel, DETAIL_KM2: 0.5, DETAIL_MAX: 400 };
+  // ---------- LandXML 1.2 (Civil 3D, 12d, Trimble): reljefo TIN paviršius LKS94 / LAS07 ----------
+  function landxml({ mesh, boundary, name = 'reljefas' }) {
+    const sp = splitTri(mesh, boundary), esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+    const surf = (nm, tri) => {
+      if (!tri.length) return '';
+      const used = new Map(), P = [], F = [];
+      const id = v => { if (!used.has(v)) { used.set(v, used.size + 1); P.push(`<P id="${used.size}">${(mesh.N0 + mesh.pos[3 * v + 1]).toFixed(3)} ${(mesh.E0 + mesh.pos[3 * v]).toFixed(3)} ${mesh.pos[3 * v + 2].toFixed(3)}</P>`); } return used.get(v); };
+      for (let k = 0; k < tri.length; k += 3) F.push(`<F>${id(tri[k])} ${id(tri[k + 1])} ${id(tri[k + 2])}</F>`);
+      return `<Surface name="${esc(nm)}" desc="lt-zemelapis.lt"><Definition surfType="TIN"><Pnts>\n${P.join('\n')}\n</Pnts><Faces>\n${F.join('\n')}\n</Faces></Definition></Surface>`;
+    };
+    const d = new Date().toISOString();
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<LandXML xmlns="http://www.landxml.org/schema/LandXML-1.2" version="1.2" date="${d.slice(0, 10)}" time="${d.slice(11, 19)}">
+<Units><Metric areaUnit="squareMeter" linearUnit="meter" volumeUnit="cubicMeter" temperatureUnit="celsius" pressureUnit="milliBars" angularUnit="decimal degrees" directionUnit="decimal degrees"/></Units>
+<CoordinateSystem name="LKS94 / Lithuania TM" epsgCode="3346" verticalDatum="LAS07" desc="Taškai: šiaurė (X), rytai (Y), aukštis"/>
+<Application name="lt-zemelapis.lt" manufacturer="Geriausias LT žemėlapis"/>
+<Surfaces>
+${surf(sp.outer.length ? name + '_sklypas' : name, sp.inner.length ? sp.inner : mesh.tri)}
+${sp.outer.length ? surf(name + '_aplinka', sp.outer) : ''}
+</Surfaces>
+</LandXML>
+`;
+  }
+
+  // ---------- GLB (glTF 2.0 dvejetainis): visas modelis iš OBJ teksto ir spalvų – peržiūrai naršyklėse, Windows 3D, SketchUp, Unreal ----------
+  function objToGlb(objText, colors = {}) {
+    const V = [], groups = []; let cur = null;
+    for (const l of objText.split('\n')) {
+      if (l.startsWith('v ')) { const [, x, y, z] = l.split(/\s+/); V.push(+x, +y, +z); }
+      else if (l.startsWith('o ')) { cur = { name: l.slice(2).trim(), mat: 'kita', f: [] }; groups.push(cur); }
+      else if (l.startsWith('usemtl ') && cur) cur.mat = l.slice(7).trim();
+      else if (l.startsWith('f ')) { if (!cur) { cur = { name: 'modelis', mat: 'kita', f: [] }; groups.push(cur); } const ix = l.slice(2).trim().split(/\s+/).map(t => parseInt(t, 10) - 1); for (let k = 1; k + 1 < ix.length; k++) cur.f.push(ix[0], ix[k], ix[k + 1]); }
+    }
+    const bufs = [], acc = [], views = [], meshes = [], nodes = [], mats = [], matIx = {}; let off = 0;
+    const push = (arr, target) => { const b = new Uint8Array(arr.buffer); views.push({ buffer: 0, byteOffset: off, byteLength: b.byteLength, target }); bufs.push(b); off += b.byteLength; const pad = (4 - off % 4) % 4; if (pad) { bufs.push(new Uint8Array(pad)); off += pad; } return views.length - 1; };
+    for (const g of groups) {
+      if (!g.f.length) continue;
+      const map = new Map(), P = [], I = new Uint32Array(g.f.length);
+      g.f.forEach((v, k) => { if (!map.has(v)) { map.set(v, map.size); P.push(V[3 * v], V[3 * v + 1], V[3 * v + 2]); } I[k] = map.get(v); });
+      const pos = new Float32Array(P), mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
+      for (let k = 0; k < pos.length; k += 3) for (let a = 0; a < 3; a++) { mn[a] = Math.min(mn[a], pos[k + a]); mx[a] = Math.max(mx[a], pos[k + a]); }
+      const pv = push(pos, 34962), iv = push(I, 34963);
+      acc.push({ bufferView: pv, componentType: 5126, count: pos.length / 3, type: 'VEC3', min: mn, max: mx }); const pa = acc.length - 1;
+      acc.push({ bufferView: iv, componentType: 5125, count: I.length, type: 'SCALAR' }); const ia = acc.length - 1;
+      if (!(g.mat in matIx)) { const c = colors[g.mat] || [0.6, 0.6, 0.6]; mats.push({ name: g.mat, doubleSided: true, pbrMetallicRoughness: { baseColorFactor: [...c, 1], metallicFactor: 0, roughnessFactor: 0.9 } }); matIx[g.mat] = mats.length - 1; }
+      meshes.push({ name: g.name, primitives: [{ attributes: { POSITION: pa }, indices: ia, material: matIx[g.mat] }] });
+      nodes.push({ name: g.name, mesh: meshes.length - 1 });
+    }
+    const json = { asset: { version: '2.0', generator: 'lt-zemelapis.lt' }, scene: 0, scenes: [{ nodes: nodes.map((_, i) => i) }], nodes, meshes, materials: mats, accessors: acc, bufferViews: views, buffers: [{ byteLength: off }] };
+    let js = new TextEncoder().encode(JSON.stringify(json)); const jp = (4 - js.length % 4) % 4; if (jp) { const t = new Uint8Array(js.length + jp).fill(32); t.set(js); js = t; }
+    const total = 12 + 8 + js.length + 8 + off, out = new Uint8Array(total), dv = new DataView(out.buffer);
+    dv.setUint32(0, 0x46546C67, true); dv.setUint32(4, 2, true); dv.setUint32(8, total, true);
+    dv.setUint32(12, js.length, true); dv.setUint32(16, 0x4E4F534A, true); out.set(js, 20);
+    let o = 20 + js.length; dv.setUint32(o, off, true); dv.setUint32(o + 4, 0x004E4942, true); o += 8;
+    for (const b of bufs) { out.set(b, o); o += b.length; }
+    return out;
+  }
+
+  window.modelExport = { ifc, dxf, points, splitTri, bldModel, landxml, objToGlb, DETAIL_KM2: 0.5, DETAIL_MAX: 400 };
 })();

@@ -248,5 +248,5 @@
     }
     return res;
   }
-  window.ContextData = { collect };
+  window.ContextData = { collect, osm: openfreemap };
 })();
