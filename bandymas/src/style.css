@@ -804,7 +804,7 @@ canvas.merging{cursor:copy}
   #legendDock .field{grid-template-columns:70px minmax(0,1fr);gap:4px}
   #legendDock .seg-btns button,#legendDock .osmr-segs .seg{padding:3px 7px;font-size:11.5px}
   /* kortelė – apatinis lapas per visą plotį, be tuščios vietos */
-  #card{left:0!important;right:0!important;bottom:0!important;top:auto!important;width:auto!important;max-width:none!important;max-height:50vh;border-radius:14px 14px 0 0;padding:8px 12px 10px;font-size:13px}
+  #card{left:0!important;right:0!important;bottom:0!important;top:auto!important;width:auto!important;max-width:none!important;max-height:var(--card-h,45vh)!important;border-radius:14px 14px 0 0;padding:0 12px 10px;font-size:13px;overscroll-behavior:contain}
   #card h3{font-size:17px;margin:0 28px 6px 0}
   #card .eyebrow{font-size:11px;margin:0}
   #card .kv{padding:3px 0;font-size:12.5px}
@@ -836,3 +836,9 @@ canvas.merging{cursor:copy}
 }
 /* legendos aukštis keičiamas ir kompiuteryje (tempiant apatinį dešinį kampą) */
 @media (min-width:601px){ #legendDock{resize:vertical;min-height:60px} }
+@media (max-width:600px){
+  #card .rs-top{position:sticky;top:0;margin:0 -12px 4px;border-top:0;border-bottom:1px solid var(--line);z-index:2}
+  #card .iconbtn#cardClose{position:sticky;top:0;float:right;margin:-26px -6px 0 0;z-index:3;font-size:20px;width:34px;height:26px;background:var(--bg)}
+  #hoverTip{display:none!important}  /* telefone užvedimo nėra – užuomina tik užstotų */
+}
+@media (min-width:601px){ #card .rs-top{display:none} #card{resize:vertical} }

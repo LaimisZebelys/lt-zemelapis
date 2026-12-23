@@ -1,13 +1,13 @@
-// Telefone: meniu ir legendos aukštį galima keisti tempiant rankenėlę (meniu – apačioje, legendos – viršuje).
+// Telefone: meniu, legendos ir kortelės (paspaudus žemėlapį) aukštį galima keisti tempiant rankenėlę (meniu – apačioje, legendos – viršuje).
 // Dukart bakstelėjus rankenėlę – per visą ekraną / atgal. Aukštis įsimenamas.
 (function () {
   const mq = matchMedia('(max-width:600px)');
   const root = document.documentElement;
-  const KEY = { drop: 'ltz-h-drop', leg: 'ltz-h-leg' };
-  const DEF = { drop: 40, leg: 30 };   // % ekrano aukščio
+  const KEY = { drop: 'ltz-h-drop', leg: 'ltz-h-leg', card: 'ltz-h-card' };
+  const DEF = { drop: 40, leg: 30, card: 45 };   // % ekrano aukščio
   const get = k => { const v = +localStorage.getItem(KEY[k]); return v >= 12 && v <= 100 ? v : DEF[k]; };
   const set = (k, v) => { v = Math.max(12, Math.min(100, v)); root.style.setProperty(`--${k}-h`, v + 'vh'); try { localStorage.setItem(KEY[k], Math.round(v)); } catch {} };
-  set('drop', get('drop')); set('leg', get('leg'));
+  set('drop', get('drop')); set('leg', get('leg')); set('card', get('card'));
 
   // rankenėlė kiekvieno meniu apačioje
   const addHandles = () => document.querySelectorAll('.drop').forEach(d => {
