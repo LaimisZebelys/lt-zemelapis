@@ -81,6 +81,7 @@
     return polys;
   }
 
+  window.ltMvt = { decodeTile, toLonLat };  // naudoja ir kiti moduliai (triukšmas)
   const SRC = { 1: 'DBSM R2025 (išmatuotas / įvertintas)', 2: 'OSM aukštis ar aukštų skaičius', 3: 'Apytikslis įvertis pagal paskirtį ir plotą' };
 
   window.Buildings = function ({ map, base, baseLocal, legendBox, esc, fmt, showCard, pointRows, before }) {

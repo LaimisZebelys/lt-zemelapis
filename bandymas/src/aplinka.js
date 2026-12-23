@@ -1,24 +1,26 @@
 // Aplinkos kokybė: triukšmas ir oro tarša (meniu Gamta → „Triukšmas ir oro tarša“).
-//   Triukšmas – strateginiai triukšmo žemėlapiai (Triukšmo valdymo įstatymo 17 str., atnaujinami kas 5 m.):
-//     • ne aglomeracijose esantys pagrindiniai keliai (Via Lietuva, 2022 m. pagal 2021 m. situaciją) – geoportal.lt;
-//     • Vilniaus aglomeracija: gatvės, geležinkelis, pramonė, oro uostas (Vilniaus m. sav., 10 m gardelė) – geoportal.lt.
+//   Triukšmas – strateginiai triukšmo žemėlapiai visai Lietuvai (NVSC, INSPIRE; 4 etapas: 2022 m. pagal 2021 m. situaciją,
+//     galioja 2023–2028): pagrindiniai keliai ir geležinkeliai visoje šalyje, Vilniaus, Kauno, Klaipėdos ir Šiaulių
+//     aglomeracijose – gatvės, geležinkeliai, pramonė, oro uostai. Paruošta: scripts/triuksmas.py → data/triuksmas/triuksmas.pmtiles
+//     (sluoksnis „t“: s – šaltinis, i – d Ldvn / n Lnakties, v – klasės apačia dB).
 //   Oro tarša – Vilniaus miesto sklaidos modeliavimas (AAA, ADMS-Urban; 2018–2021 ir 2025 m. prognozė) ir
 //     AAA foninių koncentracijų stotys (2025 m. vidurkiai).
-// Tas pats modulis duoda reikšmes ataskaitai: Aplinka.noiseAt(poly), Aplinka.airAt(poly).
+// Tas pats modulis duoda reikšmes ataskaitai: Aplinka.noiseAt(poly), Aplinka.noiseShapes(area), Aplinka.airAt(poly).
 (function () {
-  const GP = 'https://www.geoportal.lt/mapproxy/';
-  // [paslauga, sluoksnis Ldvn, sluoksnis Lnakties, laukas, ribinė vertė Ldvn / Lnakties]
+  const NOISE_URL = 'data/triuksmas/triuksmas.pmtiles';
+  // šaltiniai: [pavadinimas, ribinė vertė Ldvn, Lnakties]; grupės – junginėjamos legendoje
   const SRC = {
-    roads: { label: 'Pagrindiniai keliai (ne miestuose)', svc: 'lakd_keliu_triuksmas', dvn: 3, nak: 2, f: 'DB_Low', lim: [65, 55], who: 'Via Lietuva, 2022 m.' },
-    vroad: { label: 'Vilnius – gatvės ir keliai', svc: 'vilnius_m_aplinkosauga', dvn: 4, nak: 3, f: 'TRIUKSM', lim: [65, 55], who: 'Vilniaus m. sav.', vln: true },
-    vrail: { label: 'Vilnius – geležinkelis', svc: 'vilnius_m_aplinkosauga', dvn: 9, nak: 8, f: 'TRIUKSM', lim: [65, 55], who: 'Vilniaus m. sav.', vln: true },
-    vind: { label: 'Vilnius – pramonė', svc: 'vilnius_m_aplinkosauga', dvn: 14, nak: 13, f: 'TRIUKSM', lim: [55, 45], who: 'Vilniaus m. sav.', vln: true },
-    vair: { label: 'Vilnius – oro uostas', svc: 'vilnius_m_aplinkosauga', dvn: 19, nak: 18, f: 'TRIUKSM', lim: [65, 55], who: 'Vilniaus m. sav.', vln: true }
+    mr: { label: 'Pagrindiniai keliai', lim: [65, 55], g: 'road' },
+    ar: { label: 'Miesto gatvės ir keliai', lim: [65, 55], g: 'road' },
+    mg: { label: 'Pagrindiniai geležinkeliai', lim: [65, 55], g: 'rail' },
+    ag: { label: 'Miesto geležinkelis', lim: [65, 55], g: 'rail' },
+    ap: { label: 'Pramonė (miestuose)', lim: [55, 45], g: 'ind' },
+    ao: { label: 'Oro uostas', lim: [65, 55], g: 'air' }
   };
+  const GROUPS = { road: 'Keliai ir gatvės', rail: 'Geležinkeliai', ind: 'Pramonė', air: 'Oro uostai' };
   // dB klasės ir spalvos – kaip šaltinio žemėlapiuose (HN 33 strateginio kartografavimo spalvų skalė)
   const DB = [[35, '#38a800'], [40, '#267300'], [45, '#ffff00'], [50, '#a87000'], [55, '#ffaa00'], [60, '#ff0000'], [65, '#a80000'], [70, '#c300ff'], [75, '#73b2ff'], [80, '#004ca8']];
   const dbColor = v => (DB.slice().reverse().find(d => v >= d[0]) || [0, '#c0ffc0'])[1];
-  const dbLow = s => { const m = String(s ?? '').match(/\d+/); return m ? +m[0] : null; };   // „55-59“, „>80“ → 55, 80
   const VLN = [25.02, 54.57, 25.48, 54.84];   // Vilniaus aglomeracijos duomenų ribos (apytiksliai)
 
   // ---- oro tarša: Vilniaus modeliavimas (ArcGIS Online, Vilniaus planas / AAA) ----
@@ -63,41 +65,33 @@
   // klasės užrašas „10-19“, „<= 10“, „>40 Ribine verte“ → skaičius (viršutinė riba)
   const grpVal = s => { const m = String(s || '').match(/(\d+(?:[.,]\d+)?)(?:\s*-\s*(\d+(?:[.,]\d+)?))?/); if (!m) return null; const a = parseFloat(m[1].replace(',', '.')), b = m[2] ? parseFloat(m[2].replace(',', '.')) : null; return { lo: /^\s*</.test(s) ? 0 : a, hi: b ?? (/^\s*>/.test(s) ? null : a), txt: String(s).replace(/Ribine verte/i, '(ribinė vertė)').trim() }; };
 
-  const esriPoly = poly => {
-    const g = poly.geometry || poly, ps = g.type === 'Polygon' ? [g.coordinates] : g.coordinates;
-    return JSON.stringify({ rings: ps.flatMap(p => p), spatialReference: { wkid: 4326 } });
-  };
   async function arcQuery(base, params) {
     const r = await fetch(base + '/query', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ f: 'json', ...params }) });
     const j = await r.json(); if (j.error) throw new Error(j.error.message || 'užklausos klaida'); return j;
   }
 
   window.Aplinka = function ({ map, root, esc, fmt, showCard, beforeLayer }) {
-    const st = { noise: false, ind: 'dvn', src: { roads: true, vroad: true, vrail: true, vind: true, vair: true }, air: false, pol: 'no2', year: 2021 };
+    const st = { noise: false, ind: 'd', grp: { road: true, rail: true, ind: true, air: true }, air: false, pol: 'no2', year: 2021 };
     const before = () => map.getLayer(beforeLayer) ? beforeLayer : undefined;
     root.insertAdjacentHTML('beforeend', `<details class="geo-grp" id="envGrp"><summary>Triukšmas ir oro tarša <span class="geo-n"></span></summary>
-      <label class="row"><input type="checkbox" id="lyr-noise"> <b>Triukšmo žemėlapiai</b> <small>keliai, geležinkelis, pramonė, oro uostas – dB</small></label>
+      <label class="row"><input type="checkbox" id="lyr-noise"> <b>Triukšmo žemėlapiai</b> <small>visa Lietuva: pagrindiniai keliai ir geležinkeliai, Vilnius, Kaunas, Klaipėda, Šiauliai</small></label>
       <label class="row"><input type="checkbox" id="lyr-air"> <b>Oro tarša</b> <small>NO₂, kietosios dalelės – Vilniaus modeliavimas ir AAA stotys</small></label>
-      <p class="hint" style="margin:2px 0 8px">Strateginiai triukšmo žemėlapiai yra pagrindiniams keliams ir Vilniaus aglomeracijai; Kauno, Klaipėdos ir Šiaulių žemėlapiai viešai erdvinių paslaugų neturi.</p></details>`);
+      <p class="hint" style="margin:2px 0 8px">Strateginiai triukšmo žemėlapiai sudaromi pagrindiniams keliams (> 3 mln. automobilių per metus) ir geležinkeliams visoje šalyje bei keturiems didžiausiems miestams – jų gatvėms, geležinkeliui, pramonei ir oro uostui. Vietinių gatvių mažesniuose miestuose žemėlapiuose nėra.</p></details>`);
     const $n = root.querySelector('#lyr-noise'), $a = root.querySelector('#lyr-air'), grp = root.querySelector('#envGrp');
     const count = () => { const n = (st.noise ? 1 : 0) + (st.air ? 1 : 0); grp.querySelector('.geo-n').textContent = n ? `(${n})` : ''; };
 
-    // ---- triukšmas: rastrinės plytelės iš ArcGIS export ----
-    const nid = k => 'env-noise-' + k;
+    // ---- triukšmas: vektorinės plytelės (visa Lietuva) ----
+    const noiseFilter = () => ['all', ['==', ['get', 'i'], st.ind], ['in', ['get', 's'], ['literal', Object.keys(SRC).filter(k => st.grp[SRC[k].g])]]];
     function noiseLayers() {
-      for (const [k, s] of Object.entries(SRC)) {
-        const want = st.noise && st.src[k], id = nid(k), lay = s[st.ind];
-        if (map.getLayer(id) && map.getSource(id)?._lay !== lay) { map.removeLayer(id); map.removeSource(id); }
-        if (!want) { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'none'); continue; }
-        if (!map.getSource(id)) {
-          map.addSource(id, { type: 'raster', tileSize: 512, minzoom: 0, maxzoom: 18, bounds: s.vln ? VLN : [20.9, 53.85, 26.9, 56.46],
-            tiles: [`${GP}${s.svc}/MapServer/export?bbox={bbox-epsg-3857}&bboxSR=3857&imageSR=3857&size=512,512&dpi=96&format=png32&transparent=true&layers=show:${lay}&f=image`],
-            attribution: s.vln ? '© Vilniaus m. sav. (triukšmas)' : '© Via Lietuva (triukšmas)' });
-          map.getSource(id)._lay = lay;
-          map.addLayer({ id, type: 'raster', source: id, minzoom: s.vln ? 11 : 9, paint: { 'raster-opacity': 0.62, 'raster-fade-duration': 0 } }, before());
-        }
-        map.setLayoutProperty(id, 'visibility', 'visible');
+      if (!st.noise) { if (map.getLayer('env-noise')) map.setLayoutProperty('env-noise', 'visibility', 'none'); return; }
+      if (!map.getSource('env-noise')) {
+        map.addSource('env-noise', { type: 'vector', url: 'pmtiles://' + new URL(NOISE_URL, document.baseURI).href, attribution: 'Triukšmo žemėlapiai: NVSC (INSPIRE)' });
+        map.addLayer({ id: 'env-noise', type: 'fill', source: 'env-noise', 'source-layer': 't', minzoom: 8,
+          layout: { 'fill-sort-key': ['get', 'v'] },
+          paint: { 'fill-color': ['step', ['get', 'v'], DB[0][1], ...DB.slice(1).flatMap(([v, c]) => [v, c])], 'fill-opacity': 0.55, 'fill-antialias': false } }, before());
       }
+      map.setFilter('env-noise', noiseFilter());
+      map.setLayoutProperty('env-noise', 'visibility', 'visible');
     }
     // ---- oro tarša ----
     let airReq = 0;
@@ -129,12 +123,12 @@
       if (!st.noise) LegendDock.remove('envn');
       else {
         const seg = (v, t) => `<button type="button" class="seg ${st.ind === v ? 'on' : ''}" data-envn-ind="${v}">${t}</button>`;
-        LegendDock.set('envn', { match: '^env-noise-', title: 'Triukšmas', off: () => { $n.checked = false; $n.dispatchEvent(new Event('change')); },
-          html: `<div class="osmr-segs">${seg('dvn', 'Paros (Ldvn)')}${seg('nak', 'Naktį (Lnakties)')}</div>
-            <ul class="geo-sw env-db">${DB.map(([v, c], i) => `<li><i style="background:${c}"></i>${v}${DB[i + 1] ? '–' + (DB[i + 1][0] - 1) : ' ir daugiau'} dB</li>`).join('')}</ul>
-            <p class="ld-txt">Ribinė vertė gyvenamųjų pastatų aplinkoje: transportui <b>${st.ind === 'dvn' ? 65 : 55} dB</b>, pramonei <b>${st.ind === 'dvn' ? 55 : 45} dB</b>.</p>
-            <details class="osmr-more"><summary>Šaltiniai</summary><div class="osmr-opts" style="display:grid;gap:3px">${Object.entries(SRC).map(([k, s]) => `<label><input type="checkbox" data-envn-src="${k}" ${st.src[k] ? 'checked' : ''}> ${esc(s.label)}</label>`).join('')}</div></details>`,
-          about: 'Strateginiai triukšmo žemėlapiai – modeliuotas vidutinis metinis triukšmo lygis 4 m aukštyje. Ldvn – visos paros rodiklis (vakaras +5 dB, naktis +10 dB), Lnakties – 22–6 val. Valstybiniai pagrindiniai keliai (>3 mln. automobilių per metus) – Via Lietuva, 2022 m.; Vilniaus aglomeracija – Vilniaus miesto savivaldybė. Matoma nuo 9 (Vilniuje – 11) mastelio. Paspaudus – lygiai toje vietoje.' });
+        LegendDock.set('envn', { match: '^env-noise', title: 'Triukšmas', off: () => { $n.checked = false; $n.dispatchEvent(new Event('change')); },
+          html: `<div class="osmr-segs">${seg('d', 'Paros (Ldvn)')}${seg('n', 'Naktį (Lnakties)')}</div>
+            <ul class="geo-sw env-db">${DB.slice(0, 9).map(([v, c], i) => `<li><i style="background:${c}"></i>${v}${i < 8 ? '–' + (v + 4) : ' ir daugiau'} dB</li>`).join('')}</ul>
+            <div class="osmr-opts">${Object.entries(GROUPS).map(([k, t]) => `<label><input type="checkbox" data-envn-grp="${k}" ${st.grp[k] ? 'checked' : ''}> ${t}</label>`).join('')}</div>
+            <p class="ld-txt">Ribinė vertė gyvenamųjų pastatų aplinkoje: transportui <b>${st.ind === 'd' ? 65 : 55} dB</b>, pramonei <b>${st.ind === 'd' ? 55 : 45} dB</b>. Matoma nuo 8 mastelio.</p>`,
+          about: 'Strateginiai triukšmo žemėlapiai (Nacionalinis visuomenės sveikatos centras, INSPIRE; 2022 m. pagal 2021 m. situaciją, galioja iki 2028 m.) – modeliuotas vidutinis metinis triukšmo lygis 4 m aukštyje. Ldvn – visos paros rodiklis (vakaras +5 dB, naktis +10 dB), Lnakties – 22–6 val. Žemėlapiai sudaromi pagrindiniams keliams (> 3 mln. automobilių per metus) ir geležinkeliams visoje šalyje bei Vilniaus, Kauno, Klaipėdos ir Šiaulių aglomeracijoms. Paspaudus – lygiai toje vietoje.' });
       }
       if (!st.air) LegendDock.remove('enva');
       else {
@@ -149,12 +143,12 @@
       }
     }
     function apply() { noiseLayers(); airLayer(); legend(); count(); }
-    $n.addEventListener('change', () => { st.noise = $n.checked; if (st.noise && map.getZoom() < 9) map.easeTo({ zoom: 10 }); apply(); });
+    $n.addEventListener('change', () => { st.noise = $n.checked; if (st.noise && map.getZoom() < 8) map.easeTo({ zoom: 9 }); apply(); });
     $a.addEventListener('change', () => { st.air = $a.checked; apply(); });
     document.addEventListener('click', e => { const b = e.target.closest?.('[data-envn-ind]'); if (b) { st.ind = b.dataset.envnInd; apply(); } });
     document.addEventListener('change', e => {
       const t = e.target;
-      if (t.matches?.('[data-envn-src]')) { st.src[t.dataset.envnSrc] = t.checked; apply(); }
+      if (t.matches?.('[data-envn-grp]')) { st.grp[t.dataset.envnGrp] = t.checked; apply(); }
       else if (t.matches?.('[data-enva-pol]')) { st.pol = t.value; lastRen = null; apply(); }
       else if (t.matches?.('[data-enva-year]')) { st.year = +t.value; lastRen = null; apply(); }
     });
@@ -167,21 +161,21 @@
           const s = STATIONS.find(x => { const q = map.project(x.c); return Math.hypot(q.x - e.point.x, q.y - e.point.y) < 12; });
           if (s) { showCard(stationCard(s, esc, fmt)); return true; }
         }
-        const inVln = ll.lng > VLN[0] && ll.lng < VLN[2] && ll.lat > VLN[1] && ll.lat < VLN[3];
+        const hitNoise = st.noise && map.getLayer('env-noise') && map.queryRenderedFeatures(e.point, { layers: ['env-noise'] }).length;
         const hitAir = st.air && map.getLayer('env-air') && map.queryRenderedFeatures(e.point, { layers: ['env-air'] }).length;
-        const hitNoise = st.noise && map.getZoom() >= 9;
-        if (!hitAir && !hitNoise) return false;
+        if (!hitNoise && !hitAir) return false;
         const slot = 'envSlot' + Date.now();
-        showCard(`<div id="${slot}"><p class="eyebrow">Aplinkos kokybė</p><p class="load">Ieškoma triukšmo ir oro taršos duomenų…</p></div>`);
-        const [noise, air] = await Promise.all([hitNoise ? Aplinka.noiseAt(pt, { only: inVln ? null : ['roads'] }).catch(() => null) : null, hitAir ? Aplinka.airAt(pt).catch(() => null) : null]);
+        showCard(`<div id="${slot}"><p class="eyebrow">Aplinkos kokybė šioje vietoje</p><p class="load">Ieškoma…</p></div>`);
+        const [rows, air] = await Promise.all([
+          hitNoise ? Aplinka.noiseAt(pt).then(r => r.filter(x => st.grp[SRC[x.k]?.g] && (x.dvn != null || x.nak != null))).catch(er => { console.warn('triukšmas', er); return []; }) : [],
+          hitAir ? Aplinka.airAt(pt).catch(() => null) : null]);
         const el = document.getElementById(slot); if (!el) return true;
-        const rows = (noise || []).filter(r => r.dvn != null || r.nak != null);
-        if (!rows.length && !air?.grid?.length) { (el.closest('.card-part') || el).remove(); if (!document.querySelector('#cardBody')?.textContent.trim()) document.getElementById('card').hidden = true; return true; }
         let h = '<p class="eyebrow">Aplinkos kokybė šioje vietoje</p>';
-        if (rows.length) h += `<table class="env-t"><tr><th>Triukšmo šaltinis</th><th>Paros</th><th>Naktį</th></tr>${rows.map(r => `<tr><td>${esc(r.label)}</td>${['dvn', 'nak'].map((k, i) => `<td>${r[k] == null ? '–' : `<i class="env-dot" style="background:${dbColor(r[k])}"></i>${r[k]}${r[k] >= 80 ? '+' : '–' + (r[k] + 4)} dB${r[k] >= r.lim[i] ? ` <b class="env-over" title="ribinė vertė ${r.lim[i]} dB">≥ ribos</b>` : ''}`}</td>`).join('')}</tr>`).join('')}</table>`;
-        if (air?.grid?.length) h += `<h3 style="margin-top:8px">Oro tarša (Vilniaus modeliavimas, ${air.year} m.)</h3>` + air.grid.map(g => `<div class="kv"><span>${esc(AIR[g.k].label)}</span><b>${esc(g.txt)} ${AIR[g.k].unit} <small>(riba ${AIR[g.k].lim})</small></b></div>`).join('');
-        h += '<p class="src">Strateginiai triukšmo žemėlapiai (Via Lietuva; Vilniaus m. sav.) – modeliuoti metiniai vidurkiai 4 m aukštyje. Ribinės vertės (HN 33): transportui Ldvn 65, Lnakties 55 dB; pramonei 55 / 45 dB. Oras – AAA modeliavimas.</p>';
-        el.innerHTML = h; return true;
+        if (rows.length) h += `<table class="env-t"><tr><th>Triukšmo šaltinis</th><th>Paros</th><th>Naktį</th></tr>${rows.map(r => `<tr><td>${esc(r.label)}</td>${['dvn', 'nak'].map((k, i) => `<td>${r[k] == null ? '–' : `<i class="env-dot" style="background:${dbColor(r[k])}"></i>${r[k]}${r[k] >= 75 ? '+' : '–' + (r[k] + 4)} dB${r[k] >= r.lim[i] ? ` <b class="env-over" title="ribinė vertė ${r.lim[i]} dB">≥ ribos</b>` : ''}`}</td>`).join('')}</tr>`).join('')}</table>
+          <p class="src">Strateginiai triukšmo žemėlapiai (NVSC, 2022 m.) – modeliuoti metiniai vidurkiai 4 m aukštyje. Ribinės vertės (HN 33): transportui Ldvn 65, Lnakties 55 dB; pramonei 55 / 45 dB.</p>`;
+        if (air?.grid?.length) h += `<h3 style="margin-top:8px">Oro tarša (Vilniaus modeliavimas, ${air.year} m.)</h3>` + air.grid.map(g => `<div class="kv"><span>${esc(AIR[g.k].label)}</span><b>${esc(g.txt)} ${AIR[g.k].unit} <small>(riba ${AIR[g.k].lim})</small></b></div>`).join('') + '<p class="src">Oras – AAA modeliavimas (ADMS-Urban).</p>';
+        el.innerHTML = h;
+        return true;
       }
     };
   };
@@ -194,38 +188,42 @@
   }
 
   // ---------- reikšmės ploto ar taško vietoje (ataskaitai ir kortelei) ----------
-  // grąžina [{k, label, lim:[dvn,nak], dvn, nak, share:{dvn:{dB:dalis}, nak:{…}}}] – dvn/nak = didžiausia klasė plote
-  Aplinka.noiseAt = async function (geom, { only } = {}) {
-    const isPt = (geom.geometry || geom).type === 'Point', c = turf.centroid(geom).geometry.coordinates;
-    const inVln = c[0] > VLN[0] && c[0] < VLN[2] && c[1] > VLN[1] && c[1] < VLN[3];
-    const keys = Object.keys(SRC).filter(k => (!only || only.includes(k)) && (!SRC[k].vln || inVln));
-    const gq = isPt ? { geometry: JSON.stringify({ x: c[0], y: c[1], spatialReference: { wkid: 4326 } }), geometryType: 'esriGeometryPoint' }
-      : { geometry: esriPoly(geom), geometryType: 'esriGeometryPolygon' };
-    const area = isPt ? 0 : turf.area(geom);
-    const one = async (k, ind) => {
-      const s = SRC[k], base = `${GP}${s.svc}/MapServer/${s[ind]}`;
-      const j = await arcQuery(base, { ...gq, inSR: '4326', outSR: '4326', spatialRel: 'esriSpatialRelIntersects', outFields: s.f, returnGeometry: isPt ? 'false' : 'true', geometryPrecision: '7' });
-      const m = {};
-      for (const f of j.features || []) {
-        const v = dbLow(f.attributes[s.f]); if (v == null) continue;
-        if (isPt) { m[v] = 1; continue; }
-        let a2 = 0;   // ArcGIS žiedai: pagal laikrodžio rodyklę – išorinis, prieš – skylė
-        for (const rg of f.geometry?.rings || []) { if (rg.length < 4) continue; try { const ix = turf.intersect(turf.featureCollection([geom, turf.polygon([rg])])); if (ix) a2 += (turf.booleanClockwise(rg) ? 1 : -1) * turf.area(ix); } catch {} }
-        if (a2 > 0) m[v] = (m[v] || 0) + a2 / area;
-      }
-      return m;
-    };
+  // triukšmo daugiakampiai plote iš plytelių (z14): [{s, i, v, g: Feature (apkirpta pagal plotą)}]
+  let noisePm = null;
+  Aplinka.noiseShapes = async function (area, { z = 14, clip = true } = {}) {
+    if (!window.pmtiles || !window.ltMvt) throw new Error('trūksta pmtiles modulio');
+    noisePm ||= new pmtiles.PMTiles(new URL(NOISE_URL, document.baseURI).href);
+    const [w, s, e, n] = turf.bbox(area), N = 2 ** z;
+    const tx = lo => Math.floor((lo + 180) / 360 * N), ty = la => { const r = la * Math.PI / 180; return Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * N); };
+    const X0 = tx(w), X1 = tx(e), Y0 = ty(n), Y1 = ty(s);
+    if ((X1 - X0 + 1) * (Y1 - Y0 + 1) > 64) throw new Error('plotas per didelis triukšmo analizei');
+    const lon = x => x / N * 360 - 180, lat = y => Math.atan(Math.sinh(Math.PI * (1 - 2 * y / N))) * 180 / Math.PI;
     const out = [];
-    await Promise.all(keys.map(async k => {
-      const r = { k, label: SRC[k].label, lim: SRC[k].lim, who: SRC[k].who, share: {} };
-      for (const ind of ['dvn', 'nak']) {
-        try { r.share[ind] = await one(k, ind); } catch (e) { r.err = e.message || String(e); r.share[ind] = {}; }
-        const ks = Object.keys(r.share[ind]).map(Number).filter(v => r.share[ind][v] > 0 || isPt);
-        r[ind] = ks.length ? Math.max(...ks) : null;
+    for (let x = X0; x <= X1; x++) for (let y = Y0; y <= Y1; y++) {
+      const t = await noisePm.getZxy(z, x, y); if (!t?.data) continue;
+      // plytelės ribos – kad persidengiančios plytelių paraštės nebūtų skaičiuojamos du kartus
+      const tile = turf.bboxPolygon([lon(x), lat(y + 1), lon(x + 1), lat(y)]);
+      let cut; try { cut = clip ? turf.intersect(turf.featureCollection([area, tile])) : tile; } catch { cut = null; } if (!cut) continue;
+      for (const f of ltMvt.decodeTile(t.data, 't')) {
+        const mp = ltMvt.toLonLat(f, z, x, y); if (!mp.length) continue;
+        let g = null; try { g = turf.intersect(turf.featureCollection([cut, turf.multiPolygon(mp)])); } catch {}
+        if (g) out.push({ s: f.props.s, i: f.props.i, v: f.props.v, g });
       }
-      out.push(r);
-    }));
-    return out.sort((a, b) => keys.indexOf(a.k) - keys.indexOf(b.k));
+    }
+    return out;
+  };
+  // grąžina [{k, label, lim:[dvn,nak], dvn, nak, share:{dvn:{dB:dalis}, nak:{…}}}] – dvn/nak = didžiausia klasė plote
+  Aplinka.noiseAt = async function (geom) {
+    const isPt = (geom.geometry || geom).type === 'Point';
+    const area = isPt ? turf.buffer(geom, 0.003, { units: 'kilometers' }) : (geom.type === 'Feature' ? geom : turf.feature(geom));
+    const tot = turf.area(area), shapes = await Aplinka.noiseShapes(area), by = {};
+    for (const sh of shapes) {
+      const r = by[sh.s] ||= { k: sh.s, label: SRC[sh.s]?.label || sh.s, lim: SRC[sh.s]?.lim || [65, 55], share: { dvn: {}, nak: {} } };
+      const m = r.share[sh.i === 'd' ? 'dvn' : 'nak']; m[sh.v] = (m[sh.v] || 0) + turf.area(sh.g) / tot;
+    }
+    const out = Object.values(by);
+    for (const r of out) for (const ind of ['dvn', 'nak']) { const ks = Object.keys(r.share[ind]).map(Number).filter(v => r.share[ind][v] > 0.0005); r[ind] = ks.length ? Math.max(...ks) : null; }
+    return out.sort((a, b) => Object.keys(SRC).indexOf(a.k) - Object.keys(SRC).indexOf(b.k));
   };
   // oro tarša: Vilniuje – modeliavimo klasė ploto centre (paskutiniai metai ir 2025 prognozė); visur – artimiausios AAA stotys
   Aplinka.airAt = async function (geom) {
@@ -241,5 +239,5 @@
     }
     return res;
   };
-  Aplinka.SRC = SRC; Aplinka.AIR = AIR; Aplinka.DB = DB; Aplinka.dbColor = dbColor; Aplinka.AAA_URL = AAA_URL;
+  Aplinka.SRC = SRC; Aplinka.GROUPS = GROUPS; Aplinka.AIR = AIR; Aplinka.DB = DB; Aplinka.dbColor = dbColor; Aplinka.AAA_URL = AAA_URL;
 })();

@@ -5,6 +5,7 @@
   const CONTACT_EMAIL = ['lt.zemelapis', 'gmail.com'].join('@');
   const DONATE_URL = '';      // aukų nuoroda (Contribee, Buy Me a Coffee ir pan.) – kai bus sukurta paskyra
   const NEWS = [
+    ['2026-12-23', 'Triukšmo žemėlapiai dabar visai Lietuvai: visi pagrindiniai keliai ir geležinkeliai, o Vilniuje, Kaune, Klaipėdoje ir Šiauliuose – visos gatvės, geležinkelis, pramonė ir oro uostas (oficialūs NVSC strateginiai žemėlapiai, galioja iki 2028 m.). Tie patys duomenys – projektuotojo pakete.'],
     ['2026-12-23', 'Naujas skyrius Gamta → „Triukšmas ir oro tarša“: strateginiai triukšmo žemėlapiai (pagrindiniai keliai visoje Lietuvoje ir Vilniaus gatvės, geležinkelis, pramonė, oro uostas; paros ir nakties rodikliai) ir Vilniaus oro taršos modeliavimas (NO₂, kietosios dalelės, benzo(a)pirenas) su AAA oro kokybės stotimis. Paspaudus – lygiai toje vietoje.'],
     ['2026-12-23', 'Projektuotojo pakete – skyrius „Triukšmas ir oro kokybė“ (kokia ploto dalis viršija ribines vertes, triukšmo žemėlapis aplink) ir vaizdai naujiems skyriams: Lietuvos schema su įšalo gyliu, prisijungimų planas su atstumais, saulės žemėlapiai trims dienoms ir saulės kelias, kasimo ir pylimo žemėlapis bei kreivė, planų aplink schema, reglamentų juostos.'],
     ['2026-12-23', 'Paspaudus apskritį, savivaldybę ar seniūniją, oranžinis paryškinimas dabar sutampa su detaliomis ribomis; tos pačios tikslios ribos naudojamos ir 3D eksportui.'],

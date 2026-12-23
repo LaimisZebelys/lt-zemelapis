@@ -656,29 +656,26 @@ window.Packages = function (A) {
     const total = turf.area(poly), c = turf.centroid(poly).geometry.coordinates;
     const [noise, air] = await Promise.all([AP.noiseAt(poly).catch(e => ({ error: e.message || String(e) })), AP.airAt(poly).catch(() => null)]);
     let h = '<h3>Triukšmas (strateginiai triukšmo žemėlapiai)</h3>';
-    const big = /Kaun|Klaipėd|Šiaul/.test(adminPlace(poly).sav?.properties.name || '');
+    const big = /Vilniaus m|Kauno m|Klaipėdos m|Šiaulių m/.test(adminPlace(poly).sav?.properties.name || '');
     if (noise.error) h += `<p class="hint">Triukšmo duomenų gauti nepavyko (${esc(noise.error)}).</p>`;
     else {
       const rows = noise.filter(r => r.dvn != null || r.nak != null);
-      // vaizdas: triukšmo žemėlapis aplink plotą (Ldvn)
-      const ext = turf.buffer(poly, 0.15, { units: 'kilometers' }), bb = turf.bbox(ext), cs = [[bb[0], bb[1]], [bb[2], bb[3]]].map(([lo, la]) => toLKS94(lo, la));
-      const lb = [Math.min(cs[0][0], cs[1][0]) - 40, Math.min(cs[0][1], cs[1][1]) - 40, Math.max(cs[0][0], cs[1][0]) + 40, Math.max(cs[0][1], cs[1][1]) + 40];
-      const exp = (svc, lay) => `https://www.geoportal.lt/mapproxy/${svc}/MapServer/export?bbox=${lb.map(v => v.toFixed(1)).join(',')}&bboxSR=3346&imageSR=3346&size=720,${Math.round(720 * (lb[3] - lb[1]) / (lb[2] - lb[0]))}&dpi=96&format=png32&transparent=true&layers=show:${lay}&f=image`;
-      const inV = noise.some(r => AP.SRC[r.k].vln);
-      const images = [{ href: exp('lakd_keliu_triuksmas', 3), bbox: lb, op: 0.75 }].concat(inV ? [{ href: exp('vilnius_m_aplinkosauga', '4,9,14,19'), bbox: lb, op: 0.75 }] : []);
-      const dbLeg = AP.DB.filter((d, i) => i % 2 === 0 || d[0] >= 55).slice(0, 8).map(([v, col]) => [col, v + ' dB']);
-      const pic = planSvg(ext, [], { poly, images, legend: dbLeg, title: 'Ldvn (paros triukšmas)' });
+      // vaizdas: triukšmo žemėlapis aplink plotą (Ldvn, visi šaltiniai; aukštesnė klasė – viršuje)
+      const ext = turf.buffer(poly, 0.15, { units: 'kilometers' });
+      const shapes = (await AP.noiseShapes(ext).catch(() => [])).filter(x => x.i === 'd').sort((a, b) => a.v - b.v);
+      const dbLeg = AP.DB.slice(0, 9).filter((d, i) => i % 2 === 0 || d[0] >= 55).map(([v, col]) => [col, v + (v >= 75 ? '+' : '') + ' dB']);
+      const pic = planSvg(ext, shapes.map(x => ({ g: x.g, fill: AP.dbColor(x.v), fop: 0.75 })), { poly, legend: dbLeg, title: 'Ldvn (paros triukšmas), visi šaltiniai' });
       // pasiskirstymo juosta: kokia ploto dalis kokioje dB klasėje
       const strip = (m, lim) => { const W = 190, ks = Object.keys(m).map(Number).filter(v => m[v] > 0.001).sort((a, b) => a - b); let x = 0; const tot = ks.reduce((a, v) => a + m[v], 0);
         const segs = ks.map(v => { const w2 = m[v] * W; const r = `<rect x="${x.toFixed(1)}" y="0" width="${Math.max(0.6, w2).toFixed(1)}" height="12" fill="${AP.dbColor(v)}"><title>${v}–${v + 4} dB: ${fmt(m[v] * 100, 0)} %</title></rect>`; x += w2; return r; }).join('');
         const over = ks.filter(v => v >= lim).reduce((a, v) => a + m[v], 0);
         return { svg: `<svg viewBox="0 0 ${W} 12" width="${W}" height="12" style="vertical-align:-2px"><rect width="${W}" height="12" fill="#f0eee9"/>${segs}</svg>`, over, tot }; };
-      if (!rows.length) h += `<div class="vis">${pic}<p class="hint">Plotas nepatenka į strateginių triukšmo žemėlapių ≥ 35 dB zonas. Žemėlapiai sudaromi pagrindiniams valstybiniams keliams (> 3 mln. automobilių per metus) ir Vilniaus aglomeracijai${big ? '; šio miesto (aglomeracijos) strateginiai žemėlapiai yra savivaldybėje, bet viešos erdvinės paslaugos neturi – vietinių gatvių triukšmas čia neįvertintas' : ' – vietinių gatvių triukšmas čia neįvertintas'}.</p></div>`;
+      if (!rows.length) h += `<div class="vis">${pic}<p class="hint">Plotas nepatenka į strateginių triukšmo žemėlapių zonas. Žemėlapiai sudaromi pagrindiniams keliams (> 3 mln. automobilių per metus) ir geležinkeliams visoje šalyje bei Vilniaus, Kauno, Klaipėdos ir Šiaulių miestams${big ? '' : ' – kitų miestų vietinių gatvių triukšmas juose neįvertintas'}.</p></div>`;
       else {
         const tbl = `<table class="regs"><tr><th>Šaltinis</th><th>Ldvn (paros)</th><th>Lnakties</th></tr>${rows.map(r => {
           const cell = (k, i) => { if (r[k] == null) return '<td><span class="hint">&lt; 35 dB</span></td>'; const st2 = strip(r.share[k], r.lim[i]);
-            return `<td><b style="color:${r[k] >= r.lim[i] ? '#c92a2a' : '#2b8a3e'}">iki ${r[k]}${r[k] >= 80 ? '+' : '–' + (r[k] + 4)} dB</b><br>${st2.svg}<br><small>${st2.over > 0.001 ? `≥ ${r.lim[i]} dB (ribos): <b>${fmt(st2.over * 100, 0)} %</b> ploto` : `žemiau ribos ${r.lim[i]} dB`}</small></td>`; };
-          return `<tr><td>${esc(r.label)}<br><small>${esc(r.who)}</small></td>${cell('dvn', 0)}${cell('nak', 1)}</tr>`; }).join('')}</table>`;
+            return `<td><b style="color:${r[k] >= r.lim[i] ? '#c92a2a' : '#2b8a3e'}">iki ${r[k]}${r[k] >= 75 ? '+' : '–' + (r[k] + 4)} dB</b><br>${st2.svg}<br><small>${st2.over > 0.001 ? `≥ ${r.lim[i]} dB (ribos): <b>${fmt(st2.over * 100, 0)} %</b> ploto` : `žemiau ribos ${r.lim[i]} dB`}</small></td>`; };
+          return `<tr><td>${esc(r.label)}</td>${cell('dvn', 0)}${cell('nak', 1)}</tr>`; }).join('')}</table>`;
         const anyOver = rows.some(r => (r.dvn ?? 0) >= r.lim[0] || (r.nak ?? 0) >= r.lim[1]);
         h += `<div class="vis">${pic}<div>${tbl}</div></div>` + (anyOver
           ? '<p class="note">Dalis ploto patenka į zoną, kur triukšmas siekia ar viršija ribinę vertę gyvenamųjų ir visuomeninių pastatų aplinkai. Projektuojant gyvenamąjį ar visuomeninį pastatą reikės triukšmo vertinimo, sustiprintos fasadų garso izoliacijos (STR 2.01.07), gali reikėti ekranų, tylesnės pusės miegamiesiems.</p>'
@@ -702,7 +699,7 @@ window.Packages = function (A) {
         <table><tr><th>Stotis</th><th>Atstumas</th><th>NO₂ <small>(riba 40)</small></th><th>KD₁₀ <small>(40)</small></th><th>KD₂,₅ <small>(25)</small></th></tr>${sts.map(x => `<tr><td>${esc(x.n)}</td><td>${fmt(x.d, x.d < 10 ? 1 : 0)} km</td>${[['no2', 40], ['kd10', 40], ['kd25', 25]].map(([k, l]) => `<td>${fmt(x[k], 1)}<div class="bar" style="width:70px;margin-top:2px"><i style="width:${Math.min(100, x[k] / l * 100)}%;background:${x[k] / l > 0.75 ? '#f08c00' : '#40c057'}"></i></div></td>`).join('')}</tr>`).join('')}</table>
         <p class="hint">Planuojamos ūkinės veiklos (PAOV, PAV) teršalų sklaidos skaičiavimams naudojamos oficialios foninės koncentracijos – <a href="${AP.AAA_URL}" target="_blank" rel="noopener">AAA „Foninės koncentracijos PAOV skaičiavimams“</a>. Ribinės vertės – ES direktyva 2008/50/EB, nuo 2030 m. griežtesnės (direktyva (ES) 2024/2881: NO₂ ir KD₁₀ – 20, KD₂,₅ – 10 µg/m³).</p>`;
     }
-    return h + '<p class="src">Triukšmas – strateginiai triukšmo žemėlapiai: ne aglomeracijose esantys pagrindiniai keliai (Via Lietuva, 2022 m. pagal 2021 m. situaciją), Vilniaus aglomeracija (Vilniaus m. sav.), per geoportal.lt. Oras – AAA. Orientacinė informacija: triukšmo ir oro taršos vertinimą konkrečiam projektui atlieka specialistai.</p>';
+    return h + '<p class="src">Triukšmas – strateginiai triukšmo žemėlapiai (Nacionalinis visuomenės sveikatos centras, INSPIRE; 2022 m. pagal 2021 m. situaciją, galioja iki 2028 m.). Oras – AAA. Orientacinė informacija: triukšmo ir oro taršos vertinimą konkrečiam projektui atlieka specialistai.</p>';
   }
   // ---------- Ką ir kur galima statyti: reglamentai skaičiais + apsaugos zonos ----------
   const num = v => { if (v == null) return null; const m = String(v).replace(',', '.').match(/-?\d+(\.\d+)?/g); return m ? m.map(Number) : null; };
