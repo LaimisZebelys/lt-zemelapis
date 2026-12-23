@@ -778,9 +778,20 @@ function stateCard(lngLat) {
   Government.load().then(() => { const b = $('#govState'); if (b) b.innerHTML = Government.seimasHtml() + Government.stateFinanceHtml(); });
 }
 
+// detalios RC ribos (tos pačios, kurios rodomos priartinus) – paryškinimui ir eksportui; įkeliamos prireikus
+const detGeomCache = {};
+async function detailedGeom(lvl, name) {
+  if (!/^(apskritys|savivaldybes|seniunijos)$/.test(lvl)) return null;
+  try {
+    detGeomCache[lvl] ||= fetch(`data/rc/detalios-${lvl}.json.gz?v=${window.APP_V || ''}`).then(async r => { if (!r.ok) throw 0; return JSON.parse(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text()); })
+      .then(fc => new Map(fc.features.map(x => [x.properties.n, x.geometry])));
+    return (await detGeomCache[lvl]).get(name) || null;
+  } catch { delete detGeomCache[lvl]; return null; }
+}
 function adminCard(lvl, f, lngLat) {
   cardFeature = { lvl, f };
   setSel(f);
+  detailedGeom(lvl, f.properties.name).then(g => { if (g && cardFeature?.f === f) { const d = { ...f, geometry: g }; cardFeature = { lvl, f: d }; setSel(d); } });
   const p = f.properties;
   let parent = '';
   if (lvl === 'seniunijos') { const m = parentOf(f, 'savivaldybes'); if (m) parent = m.properties.name; }
