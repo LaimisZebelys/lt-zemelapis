@@ -235,6 +235,7 @@
     const safeName = s => (s || 'breziniai').replace(/[^\p{L}\p{N} ._-]/gu, '').trim().replace(/\s+/g, '_') || 'breziniai';
 
     // ---------- sudėtų teritorijų tarpų / skylių užpildymas ----------
+    window.ltPrepGeom = g => prepGeom(g);
     function gapsInfo(g) {
       if (g.type === 'MultiPolygon') return `Plotas iš ${g.coordinates.length} atskirų dalių.`;
       if (g.type === 'Polygon' && g.coordinates.length > 1) return `Plote ${g.coordinates.length - 1} ${g.coordinates.length === 2 ? 'skylė' : 'skylės'}.`;
@@ -273,15 +274,36 @@
 
     // ---------- formos keitimas (Terra Draw) ----------
     // live: forma redaguojama iškart pasirinkus brėžinį (taškai tempiami, pakeitimai saugomi iš karto)
+    // sudėtų sklypų plotai: viena dalis → Polygon, smulkios skylutės (sujungimo likučiai) pašalinamos, koordinatės suapvalinamos (~1 cm),
+    // pasikartojantys ir persikertantys taškai sutvarkomi – kitaip Terra Draw tokios formos neleidžia redaguoti
+    function prepGeom(g) {
+      if (!g) return g;
+      if (g.type === 'MultiPolygon') {
+        const parts = g.coordinates.filter(p => { try { return turf.area(turf.polygon([p[0]])) > 5; } catch { return false; } });
+        if (parts.length !== 1) return parts.length ? { type: 'MultiPolygon', coordinates: parts } : g;
+        g = { type: 'Polygon', coordinates: parts[0] };
+      }
+      if (g.type !== 'Polygon') return g;
+      const R = v => Math.round(v * 1e7) / 1e7;
+      const fixRing = r => { const o = []; for (const c of r) { const q = [R(c[0]), R(c[1])]; const l = o[o.length - 1]; if (!l || l[0] !== q[0] || l[1] !== q[1]) o.push(q); }
+        if (o.length && (o[0][0] !== o[o.length - 1][0] || o[0][1] !== o[o.length - 1][1])) o.push(o[0]); return o; };
+      let rings = g.coordinates.map(fixRing).filter((r, i) => r.length >= 4 && (i === 0 || (() => { try { return turf.area(turf.polygon([r])) > 5; } catch { return false; } })()));
+      let f = turf.cleanCoords(turf.polygon(rings));
+      if (turf.kinks(f).features.length) { const f2 = turf.simplify(f, { tolerance: 0.1 / 111320, highQuality: true }); if (!turf.kinks(f2).features.length) f = f2; }
+      f.geometry.coordinates = f.geometry.coordinates.map(fixRing);
+      return f.geometry;
+    }
     function startGeom(id, { live = false } = {}) {
       const it = byId(id); if (!it || geom) return;
+      { const pg = prepGeom(it.geometry); if (JSON.stringify(pg) !== JSON.stringify(it.geometry)) { it.geometry = pg; changed(it); } }
+      if (it.geometry.type === 'Polygon' && it.geometry.coordinates.length > 1) { if (!live) $('#drProg').textContent = 'Plote yra skylių – taškais keisti galima tik be jų: „Tik skyles“ arba „Užpildyti tarpus“.'; return; }
       if (it.geometry.type === 'MultiPolygon') { if (!live) $('#drProg').textContent = 'Sudėtinio ploto iš kelių dalių taškų keisti negalima – naudok „Sudėti teritorijas“.'; return; }
       if (!live) closeNew(true);
       const st = it.style, noFill = st.pattern === 'none';
       const res = draw.addFeatures([{ type: 'Feature', geometry: it.geometry, properties: { mode: MODE[it.geometry.type],
         stroke: st.stroke, fill: st.fill, fop: noFill ? 0 : Math.min(+st.fillOpacity, 0.6), width: Math.max(+st.width, 1), size: +st.size } }]);
       const tid = res.find(r => r.valid)?.id;
-      if (tid == null) { $('#drProg').textContent = 'Šios formos keisti negalima (kraštinės persikerta).'; return; }
+      if (tid == null) { const pr = $('#drProg'); if (pr) pr.textContent = 'Šios formos taškais keisti negalima (kraštinės persikerta) – pabandyk „Užpildyti tarpus“.'; return; }
       geom = { id, tid, live, orig: JSON.parse(JSON.stringify(it.geometry)) }; render();
       A.setTool('select'); draw.selectFeature?.(tid);
       if (live) { $('#drawHint').textContent = LIVE_HINT; return; }

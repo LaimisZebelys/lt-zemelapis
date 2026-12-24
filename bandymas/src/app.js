@@ -1454,7 +1454,7 @@ function bindUI() {
       if (a === 'clear') { clear(); return; }
       if (a === 'save' && result) {
         const name = parts.size === 1 ? [...parts.values()][0].name : `Sudėtas plotas (${parts.size} ${parts.size % 10 === 1 && parts.size % 100 !== 11 ? 'teritorija' : (parts.size % 10 === 0 || (parts.size % 100 > 10 && parts.size % 100 < 20)) ? 'teritorijų' : 'teritorijos'})`;
-        const g = result, b = base && parts.has('d:' + base) ? base : null;
+        const g = window.ltPrepGeom ? ltPrepGeom(result) : result, b = base && parts.has('d:' + base) ? base : null;
         clear(); setTool('static');
         if (b) drawings.setGeometry(b, g); else drawings.addGeometry(g, name);
       }

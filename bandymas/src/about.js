@@ -5,6 +5,7 @@
   const CONTACT_EMAIL = ['lt.zemelapis', 'gmail.com'].join('@');
   const DONATE_URL = '';      // aukų nuoroda (Contribee, Buy Me a Coffee ir pan.) – kai bus sukurta paskyra
   const NEWS = [
+    ['2026-12-24', 'Telefone brėžinių skydelis ir „Dalintis“ atsiveria apačioje per visą plotį (aukštį galima keisti tempiant rankenėlę). Sudėtų teritorijų plotą dabar galima keisti tempiant kampų taškus (anksčiau per tikslios koordinatės neleisdavo).'],
     ['2026-12-24', '2D planas (DXF) papildytas: planų funkcinės zonos ir reglamentai iš TPDR (pirmiausia detalusis planas), potvynių zonos, saugomos teritorijos, Natura 2000, kultūros paveldo objektai su KVR kodais ir pastatų numeriai – kiekvienas atskirame sluoksnyje.'],
     ['2026-12-24', 'Partizanų apygardos (1946–1953) perdarytos: vietoje trijų apytikslių sričių – 10 apygardų (Žemaičių, Kęstučio, Prisikėlimo, Algimanto, Dariaus ir Girėno, Vyčio, Vytauto, Didžiosios Kovos, Tauro, Dainavos) su ribomis, atsektomis iš istorinio apygardų žemėlapio, o ne iš dabartinių savivaldybių. Klaipėda, pajūris ir Kuršių nerija – be apygardos.'],
     ['2026-12-24', 'Istorijos režimas: iš toli persidengiantys pavadinimai ir ženklai paslepiami (lieka svarbiausi), priartinus atsiranda. Prie kiekvieno laikotarpio – visi valdovai iki kito laikotarpio (anksčiau dalis praleista, pvz. Augustas III), pažymėti tarpuvaldžiai; pridėtas Daumantas (1282–1285) ir A. Brazauskas kaip laikinai einantis Prezidento pareigas (1992–1993).'],

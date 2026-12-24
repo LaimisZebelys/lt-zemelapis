@@ -877,3 +877,12 @@ ul.env-db{columns:2;column-gap:10px}
 @media (max-width:600px){ #legendDock{padding-bottom:calc(6px + env(safe-area-inset-bottom,0px))!important} }
 #instHelp .inst-share{display:block;width:100%;margin:4px 0 6px;background:var(--accent);border:0;color:#fff;font:inherit;font-weight:600;border-radius:9px;padding:9px 12px;cursor:pointer}
 #instHelp .inst-note{margin-bottom:6px}
+
+/* telefone brėžinių skydelis ir „Dalintis“ – apatinis lapas per visą plotį, kaip legenda ir kortelė */
+@media (max-width:600px){
+  #drawPanel{left:0!important;right:0!important;bottom:0!important;top:auto!important;width:auto!important;max-height:var(--draw-h,50vh)!important;border-radius:14px 14px 0 0!important;padding:0 12px calc(10px + env(safe-area-inset-bottom,0px))!important;overscroll-behavior:contain;box-shadow:0 -4px 18px rgba(0,0,0,.45)!important;z-index:30}
+  #drawPanel>.rs-top{position:sticky;top:0;bottom:auto;margin:0 -12px 6px;border-top:0;border-bottom:1px solid var(--line);z-index:3}
+  #drawPanel:not([hidden]) ~ #legendDock{display:none}
+  #mapwrap:has(#drawPanel:not([hidden])) #editBar{left:8px;right:8px;top:8px;bottom:auto}
+  #sharePop{left:0!important;right:0!important;top:auto!important;bottom:0!important;width:auto!important;border-radius:14px 14px 0 0!important;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))!important;max-height:80vh;overflow-y:auto}
+}
