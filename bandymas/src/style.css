@@ -5,7 +5,7 @@
   --bar:#1f1e1d;--bar-ink:#f2f1ee;--bar-muted:#a8a4ae;
   --accent:#5b66f0;--accent-ink:#fff;--warn:#ff7b7b;
   --font:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--display:'Spectral',Georgia,serif;
-  --barh:56px;
+  --barc:56px;--sat:env(safe-area-inset-top,0px);--barh:calc(var(--barc) + var(--sat));
 }
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
@@ -14,7 +14,7 @@ button,select,input,.btn{font:inherit;color:inherit}
 select:focus-visible,button:focus-visible,input:focus-visible,.btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
 /* viršutinė juosta */
-#topbar{height:var(--barh);flex:none;display:flex;align-items:center;gap:20px;padding:0 max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));background:var(--bar);color:var(--bar-ink);position:relative;z-index:10}
+#topbar{height:var(--barh);padding-top:var(--sat)!important;flex:none;display:flex;align-items:center;gap:20px;padding:0 max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));background:var(--bar);color:var(--bar-ink);position:relative;z-index:10}
 #topbar h1{font:600 22px/1 var(--display);margin:0;white-space:nowrap;letter-spacing:-.01em}
 #menu{display:flex;gap:2px;height:100%;align-items:stretch}
 .menu-item{position:relative;display:flex}
@@ -779,7 +779,7 @@ canvas.merging{cursor:copy}
 
 /* ---------- telefonas: kompaktiškas vaizdas (kuo daugiau vietos žemėlapiui) ---------- */
 @media (max-width:600px){
-  :root{--barh:44px}
+  :root{--barc:50px}
   #topbar{gap:4px;padding:0 4px 0 6px}
   .menu-btn{font-size:13px;padding:0 7px}
   .menu-arrow{width:20px}
@@ -816,7 +816,7 @@ canvas.merging{cursor:copy}
   .maplibregl-ctrl-scale{font-size:10px;padding:0 4px}
   .maplibregl-ctrl-attrib.maplibregl-compact{min-height:22px}
 }
-@media (max-width:600px){#stagingBadge{top:48px!important;bottom:auto!important;left:6px!important;font-size:10px!important;padding:2px 6px!important;opacity:.85}}
+@media (max-width:600px){#stagingBadge{top:calc(var(--barh) + 4px)!important;bottom:auto!important;left:6px!important;font-size:10px!important;padding:2px 6px!important;opacity:.85}}
 
 @media (max-width:600px){
   .drop details>summary,.drop .grp>summary{padding:4px 0!important;font-size:12.5px}
@@ -867,3 +867,7 @@ ul.env-db{columns:2;column-gap:10px}
 #instHelp p{margin:0;font-size:12px}
 #instHelp .inst-x,#instHint .inst-x{background:none;border:0;color:var(--muted);font-size:20px;cursor:pointer;padding:2px 6px}
 #instHelp .inst-x{position:absolute;top:8px;right:8px}
+
+/* įdiegta programėlė (iPhone): juosta tęsiasi po būsenos juosta, apačioje – vieta namų juostelei */
+.maplibregl-ctrl-bottom-left,.maplibregl-ctrl-bottom-right{margin-bottom:env(safe-area-inset-bottom,0px)}
+@media (max-width:600px){ #legendDock{padding-bottom:calc(6px + env(safe-area-inset-bottom,0px))!important} }
