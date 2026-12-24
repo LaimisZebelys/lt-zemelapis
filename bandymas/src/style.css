@@ -886,3 +886,9 @@ ul.env-db{columns:2;column-gap:10px}
   #mapwrap:has(#drawPanel:not([hidden])) #editBar{left:8px;right:8px;top:8px;bottom:auto}
   #sharePop{left:0!important;right:0!important;top:auto!important;bottom:0!important;width:auto!important;border-radius:14px 14px 0 0!important;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))!important;max-height:80vh;overflow-y:auto}
 }
+
+/* naujos versijos juosta */
+#updBar{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:10px;background:#1f2a44;color:#fff;border-radius:999px;padding:8px 8px 8px 16px;box-shadow:0 6px 24px rgba(0,0,0,.35);font-size:14px;max-width:calc(100vw - 24px);white-space:nowrap}
+#updBar button{border:0;border-radius:999px;cursor:pointer;font:inherit}
+#updBar .upd-go{background:var(--accent,#5b6cff);color:#fff;font-weight:600;padding:7px 14px}
+#updBar .upd-x{background:transparent;color:#cfd6e6;font-size:18px;line-height:1;padding:4px 8px}
