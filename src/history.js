@@ -106,7 +106,7 @@ window.History = (map) => {
   const POI_NAME = { cap: 'Sostinė', castle: 'Pilis', battle: 'Mūšis', event: 'Įvykis' };
   // Valdovai (LDK, Lenkija iki 1569, ATR, Rusijos imperija, Lietuvos valstybės vadovai); portretai – Vikipedijoje
   const RULERS = [
-    ['LDK', 'Mindaugas', 1236, 1263], ['LDK', 'Treniota', 1263, 1264], ['LDK', 'Vaišvilkas', 1264, 1267], ['LDK', 'Švarnas', 1267, 1269], ['LDK', 'Traidenis', 1269, 1282],
+    ['LDK', 'Mindaugas', 1236, 1263], ['LDK', 'Treniota', 1263, 1264], ['LDK', 'Vaišvilkas', 1264, 1267], ['LDK', 'Švarnas', 1267, 1269], ['LDK', 'Traidenis', 1269, 1282], ['LDK', 'Daumantas', 1282, 1285],
     ['LDK', 'Butigeidis', 1285, 1290], ['LDK', 'Butvydas', 1290, 1295], ['LDK', 'Vytenis', 1295, 1316], ['LDK', 'Gediminas', 1316, 1341], ['LDK', 'Jaunutis', 1341, 1345],
     ['LDK', 'Algirdas', 1345, 1377], ['LDK', 'Jogaila', 1377, 1381], ['LDK', 'Kęstutis', 1381, 1382], ['LDK', 'Jogaila', 1382, 1392], ['LDK', 'Vytautas', 1392, 1430],
     ['LDK', 'Švitrigaila', 1430, 1432], ['LDK', 'Žygimantas Kęstutaitis', 1432, 1440], ['LDK', 'Kazimieras Jogailaitis', 1440, 1492], ['LDK', 'Aleksandras Jogailaitis', 1492, 1506],
@@ -126,10 +126,10 @@ window.History = (map) => {
     ['LKP pirmasis sekretorius (faktinis valdytojas)', 'Antanas Sniečkus', 1944, 1974], ['Aukščiausiosios Tarybos Prezidiumo pirmininkas (formalus)', 'Justas Paleckis', 1944, 1967],
     ['LLKS Tarybos prezidiumo pirmininkas – partizanų vadas', 'Jonas Žemaitis', 1949, 1953],
     ['LKP pirmasis sekretorius', 'Petras Griškevičius', 1974, 1987], ['LKP pirmasis sekretorius', 'Ringaudas Songaila', 1987, 1988], ['LKP pirmasis sekretorius', 'Algirdas Brazauskas', 1988, 1990],
-    ['Aukščiausiosios Tarybos pirmininkas', 'Vytautas Landsbergis', 1990, 1992], ['Prezidentas', 'Algirdas Brazauskas', 1993, 1998], ['Prezidentas', 'Valdas Adamkus', 1998, 2003],
+    ['Aukščiausiosios Tarybos pirmininkas', 'Vytautas Landsbergis', 1990, 1992], ['Seimo pirmininkas, laikinai einantis Prezidento pareigas', 'Algirdas Brazauskas', 1992, 1993], ['Prezidentas', 'Algirdas Brazauskas', 1993, 1998], ['Prezidentas', 'Valdas Adamkus', 1998, 2003],
     ['Prezidentas', 'Rolandas Paksas', 2003, 2004], ['Prezidentas', 'Valdas Adamkus', 2004, 2009], ['Prezidentė', 'Dalia Grybauskaitė', 2009, 2019], ['Prezidentas', 'Gitanas Nausėda', 2019, 2100]];
   // Vikipedijos straipsnių pavadinimai, kur skiriasi nuo vardo
-  const WT = { 'Jadvyga': 'Jadvyga Andegavietė', 'Liudvikas Vengras': 'Liudvikas I Didysis', 'Augustas II': 'Augustas II Stiprusis' };
+  const WT = { 'Daumantas': 'Daumantas (Lietuvos didysis kunigaikštis)', 'Jadvyga': 'Jadvyga Andegavietė', 'Liudvikas Vengras': 'Liudvikas I Didysis', 'Augustas II': 'Augustas II Stiprusis' };
   const pcache = {};
   function portrait(img) {
     const t = img.dataset.w;
@@ -139,11 +139,14 @@ window.History = (map) => {
       .then(r => r.ok ? r.json() : null).then(j => { pcache[t] = j?.thumbnail?.source || null; set(pcache[t]); }).catch(() => {});
   }
   const wiki = n => 'https://lt.wikipedia.org/wiki/' + encodeURIComponent(n.replace(/ /g, '_'));
-  function rulersHtml(y) {
-    const r = RULERS.filter(([, , a, b]) => a <= y && (y < b || (a === b && a === y)));
+  // y2 – kito laikotarpio pradžia: rodomi visi valdovai iki jo (kad slenkant laikotarpiais nė vienas nebūtų praleistas)
+  function rulersHtml(y, y2 = y + 1) {
+    const r = RULERS.filter(([, , a, b]) => a < y2 && (b > y || (a === b && a >= y)));
     if (!r.length) return '';
+    const span = y2 - y > 1 ? ` <small>${y}–${y2 - 1} m.</small>` : '';
+    const gaps = []; if (y2 - y > 1) { const seq = r.filter(x => x[0] === r[0][0]); for (let i = 1; i < seq.length; i++) if (seq[i][2] > seq[i - 1][3]) gaps.push(`${seq[i - 1][3]}–${seq[i][2]}`); }
     setTimeout(() => $$('#histModern img[data-w]').forEach(portrait), 0);
-    return `<p class="hp-sub">Valdovai</p>` + r.map(([t, n, a, b]) => `<div class="hp-ruler">${b <= 1800 ? `<img data-w="${esc(WT[n] || n)}" alt="" hidden>` : ''}<div><span>${esc(t)}</span><a href="${wiki(WT[n] || n)}" target="_blank" rel="noopener">${esc(n)}</a></div><small>${a}–${b >= 2100 ? 'dabar' : b}</small></div>`).join('') + (r.some(x => x[3] <= 1800) ? '<p class="hint">Portretai – tapyti, dažnai vėlesnių laikų dailininkų įsivaizdavimas (Vikipedija). Paspaudus vardą – straipsnis.</p>' : '<p class="hint">Paspaudus vardą – straipsnis Vikipedijoje.</p>');
+    return `<p class="hp-sub">Valdovai${span}</p>` + r.map(([t, n, a, b]) => `<div class="hp-ruler">${b <= 1800 ? `<img data-w="${esc(WT[n] || n)}" alt="" hidden>` : ''}<div><span>${esc(t)}</span><a href="${wiki(WT[n] || n)}" target="_blank" rel="noopener">${esc(n)}</a></div><small>${a}–${b >= 2100 ? 'dabar' : b}</small></div>`).join('') + (r.some(x => x[3] <= 1800) ? '<p class="hint">Portretai – tapyti, dažnai vėlesnių laikų dailininkų įsivaizdavimas (Vikipedija). Paspaudus vardą – straipsnis.</p>' : '<p class="hint">Paspaudus vardą – straipsnis Vikipedijoje.</p>') + (gaps.length ? `<p class="hint">Tarpuvaldis (valdovas dar neišrinktas): ${gaps.join(', ')} m.</p>` : '');
   }
   const TERMS = [[1995, 1997], [1997, 2000], [2000, 2002], [2003, 2007], [2007, 2011], [2011, 2015], [2015, 2019], [2019, 2023], [2023, 2027]];
   const SEIMAS = [[1990, 1992, 'Aukščiausioji Taryba – Atkuriamasis Seimas'], [1992, 1996], [1996, 2000], [2000, 2004], [2004, 2008], [2008, 2012], [2012, 2016], [2016, 2020], [2020, 2024], [2024, 2028]];
@@ -177,12 +180,30 @@ window.History = (map) => {
   }
   const setData = (id, feats) => map.getSource(id)?.setData({ type: 'FeatureCollection', features: feats });
   const label = () => ERAS[era].yearly ? (year === 2026 ? 'Dabar' : year + ' m.') : EP[idx].y + ' m.';
-  function addMarker(html, ll, cls, popup) {
+  // pavadinimų ir ženklų „išretinimas“: iš toli persidengiantys užrašai paslepiami, svarbesni (valstybės, didesni plotai) – lieka
+  const PRIO = c => /\blt\b/.test(c) ? 100 : /\bpl\b/.test(c) ? 90 : /\bup\b/.test(c) ? 85 : /\bpart\b/.test(c) ? 80 : /\bvas\b/.test(c) ? 70 : /\bocc\b/.test(c) ? 60 : /\bcap\b/.test(c) ? 55 : /\bunit\b/.test(c) ? 40 : 30;
+  function addMarker(html, ll, cls, popup, area = 0) {
     const el = document.createElement('div'); el.className = cls; el.innerHTML = html;
     const m = new maplibregl.Marker({ element: el }).setLngLat(ll);
     if (popup) m.setPopup(new maplibregl.Popup({ offset: 12, maxWidth: '300px', className: 'hist-pop' }).setHTML(popup));
+    m._prio = PRIO(cls) * 1e3 + Math.min(999, Math.log10(1 + area) * 60);
     markers.push(m.addTo(map));
   }
+  let dcRaf = 0;
+  function declutter() {
+    dcRaf = 0; if (!markers.length) return;
+    const placed = [], pad = 3, ord = [...markers].sort((a, b) => b._prio - a._prio);
+    for (const m of ord) m.getElement().style.visibility = '';
+    const boxes = ord.map(m => m.getElement().getBoundingClientRect());
+    ord.forEach((m, i) => {
+      const r = boxes[i], el = m.getElement();
+      if (!r.width) return;
+      const hit = placed.some(q => r.left < q.right + pad && r.right > q.left - pad && r.top < q.bottom + pad && r.bottom > q.top - pad);
+      if (hit && !m.getPopup()?.isOpen()) el.style.visibility = 'hidden'; else placed.push(r);
+    });
+  }
+  const queueDeclutter = () => { if (!dcRaf) dcRaf = requestAnimationFrame(declutter); };
+  map.on('move', queueDeclutter);
   function draw() {
     const e = EP[idx];
     $('#histYear').textContent = label(); $('#histTitle').textContent = e.t; $('#histDesc').textContent = e.d;
@@ -192,7 +213,7 @@ window.History = (map) => {
     // 1385–1430 (Jogaila; Vytautas – jo vietininkas), 1447–1492 (Kazimieras), nuo 1501 m. (Aleksandras, Žygimantai, ATR)
     const union = y => (y >= 1385 && y < 1430) || (y >= 1447 && y < 1492) || y >= 1501;
     const polishOnly = f => f.properties.lt === 2 || (f.properties.lt === 3 && /Lenkijos lenas/.test(f.properties.n || ''));
-    // okupacijos metais (1944–1990) – Lietuvos TSR siena geltonai, 1946–1953 m. – partizanų sritys
+    // okupacijos metais (1944–1990) – Lietuvos TSR siena geltonai, 1946–1953 m. – partizanų apygardos (ribos atsektos iš istorinio žemėlapio)
     const yy = ERAS[era].yearly ? year : e.y, lssr = e.k === 'now' && yy < 1990;
     const feats = lssr ? [...(data.lssr || []), ...(yy >= 1946 && yy <= 1953 ? data._partizanai || [] : [])]
       : (e.k === 'now' ? [] : (data[e.k] || [])).filter(f => e.y >= 1795 || union(e.y) || !polishOnly(f));
@@ -221,7 +242,8 @@ window.History = (map) => {
       if (f.properties.edge || (!f.properties.lt && (!showNb() || turf.area(f) < 4e10))) continue;
       const n = f.properties.n === 'LDK' ? (e.y < 1251 ? 'Lietuva' : e.y < 1263 ? 'Lietuvos karalystė' : e.y >= 1569 ? 'LDK (Abiejų Tautų Respublikoje)' : 'Lietuvos Didžioji Kunigaikštystė') : f.properties.n === 'Lenkijos Karalystė' ? (e.y < 1320 ? 'Lenkijos kunigaikštystės (susiskaldžiusi Lenkija)' : e.y >= 1569 ? 'Lenkijos Karūna (ATR)' : 'Lenkijos Karalystė') : f.properties.n === 'Poland-Lithuania' && e.y >= 1569 ? 'Abiejų Tautų Respublika' : f.properties.n === 'Poland-Lithuania' && e.y >= 1385 ? 'Lietuva ir Lenkija (unija)' : (NAMES[f.properties.n] || f.properties.n);
       const c = turf.pointOnFeature(f).geometry.coordinates;
-      addMarker(esc(n), c, 'hist-label' + (f.properties.lt === 1 ? ' lt' : f.properties.lt === 2 ? ' pl' : f.properties.lt === 3 ? ' vas' : f.properties.lt === 4 ? ' part ' + f.properties.pw : f.properties.lt === 5 ? ' up' : ''));
+      const ar = turf.area(f);
+      addMarker(esc(n), c, 'hist-label' + (f.properties.lt === 1 ? ' lt' : f.properties.lt === 2 ? ' pl' : f.properties.lt === 3 ? ' vas' : f.properties.lt === 4 ? ' part ' + f.properties.pw : f.properties.lt === 5 ? ' up' : ''), null, ar);
     }
     for (const f of occ) addMarker(esc(f.properties.n), turf.pointOnFeature(f).geometry.coordinates, 'hist-label occ');
     // vidiniai vienetai
@@ -229,7 +251,7 @@ window.History = (map) => {
     const unitF = !uOn ? [] : (e.y >= 1795 && e.y < 1918) ? (e.y >= 1867 ? data._gub1867 : e.y >= 1843 ? data._gub1843 : data._gub1795) || [] : (data['u_' + e.k] || []);
     const gub = unitF.length > 0;
     setData('hist-units', unitF);
-    if (gub) for (const f of unitF) addMarker(esc(f.properties.n === 'Užnemunė' ? (e.y < 1807 ? 'Užnemunė (Prūsija)' : e.y < 1815 ? 'Užnemunė (Varšuvos kunigaikštystė)' : 'Užnemunė (Lenkijos Karalystė)') : f.properties.n), turf.pointOnFeature(f).geometry.coordinates, 'hist-label unit');
+    if (gub) for (const f of unitF) addMarker(esc(f.properties.n === 'Užnemunė' ? (e.y < 1807 ? 'Užnemunė (Prūsija)' : e.y < 1815 ? 'Užnemunė (Varšuvos kunigaikštystė)' : 'Užnemunė (Lenkijos Karalystė)') : f.properties.n), turf.pointOnFeature(f).geometry.coordinates, 'hist-label unit', null, turf.area(f));
     const uk = Object.keys(UNITS).map(Number).filter(k => k <= e.y).pop();
     if ($('#histUnits')?.checked !== false && e.y < 1918 && !gub) for (const [n, lon, lat] of UNITS[uk] || []) addMarker(esc(n), [lon, lat], 'hist-label unit');
     // sostinės, pilys, mūšiai, įvykiai
@@ -244,6 +266,7 @@ window.History = (map) => {
         addMarker(POI_ICON[p.t], p.ll, 'hist-poi ' + p.t, `<p class="eyebrow">${POI_NAME[p.t]} · ${yrs}</p><h4>${esc(p.n)}</h4><p>${esc(p.d)}</p><p class="hp-wiki"><a href="https://lt.wikipedia.org/w/index.php?search=${encodeURIComponent(p.w || p.n)}" target="_blank" rel="noopener">Skaityti Vikipedijoje ↗</a></p>`);
       }
     }
+    queueDeclutter(); setTimeout(queueDeclutter, 60);
     $('#histPanel').hidden = false; document.body.classList.add('hist-on');
     $('#histEraName').innerHTML = esc(ERAS[era].n) + (e.occ && (!ERAS[era].yearly || year < 1990) ? ' <small>okupacija</small>' : '');
     // šio laikotarpio mūšiai ir įvykiai – sąrašas, paspaudus – parodo vietoje
@@ -307,7 +330,8 @@ window.History = (map) => {
     eraJump();
     const prev = EP[idx].k; idx = epFor(year);
     if (!on) { $('#lyr-hist').checked = true; toggle(true); } else { draw(); if (refit || prev !== EP[idx].k) fit(); }
-    $('#histModern').innerHTML = rulersHtml(ERAS[era].yearly ? year : EP[idx].y) + modernInfo(year);
+    const nextY = ERAS[era].yearly ? null : Math.min(ERAS[era].to, ...EP.filter(x => x.y > EP[idx].y).map(x => x.y));
+    $('#histModern').innerHTML = (ERAS[era].yearly ? rulersHtml(year) : rulersHtml(EP[idx].y, nextY)) + modernInfo(year);
   }
   const step = d => { const e = ERAS[era]; sl.value = Math.max(+sl.min, Math.min(+sl.max, +sl.value + d)); sl.oninput(); };
   $('#histPrev').onclick = () => step(-1); $('#histNext').onclick = () => step(1);
