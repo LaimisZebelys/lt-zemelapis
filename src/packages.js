@@ -53,7 +53,7 @@ window.Packages = function (A) {
     h1{font:700 26px/1.2 Lora,Georgia,serif;margin:4px 0 2px} .sub{color:#6b665e;margin:0}
     .tools{display:flex;gap:8px;flex-wrap:wrap} .tools button,.files button{font:500 13px Inter,sans-serif;border:1px solid #c9c4ba;background:#fff;border-radius:8px;padding:7px 12px;cursor:pointer}
     .tools button.primary{background:#1f1e1c;color:#fff;border-color:#1f1e1c} .tools button:disabled{opacity:.55;cursor:default} .tools{align-items:center;justify-content:flex-end;max-width:340px} #zipProg{width:100%;text-align:right}
-    .plan-vis{grid-template-columns:1.4fr 1fr} .plan-legend{list-style:none;margin:0;padding:0;font-size:11.5px;display:grid;gap:3px} .plan-legend li{display:flex;gap:6px;align-items:center} .vis .plan-legend img{width:16px;height:16px;flex:none;border-radius:2px;max-height:none;aspect-ratio:auto;object-fit:contain;box-shadow:none;border:0}
+    .plan-vis{grid-template-columns:1.4fr 1fr} .zlist{list-style:none;margin:4px 0;padding:0;display:grid;gap:8px;font-size:13px} .zlist .sw{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:6px;vertical-align:-1px} .regs-all{margin:10px 0} .regs-all summary{cursor:pointer;font-weight:600;color:#5f5a52} .plan-legend{list-style:none;margin:0;padding:0;font-size:11.5px;display:grid;gap:3px} .plan-legend li{display:flex;gap:6px;align-items:center} .vis .plan-legend img{width:16px;height:16px;flex:none;border-radius:2px;max-height:none;aspect-ratio:auto;object-fit:contain;box-shadow:none;border:0}
     .sec{margin:10px 0 4px;break-inside:avoid} .sec-h{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12px;margin-bottom:2px} .sec-h span{color:#5f5a52}
     .ctxrow{margin:6px 0} .ctxrow select{font:inherit;padding:3px 6px;border-radius:6px;border:1px solid #c9c4ba;margin-left:6px}
     .howto{margin:-10px 0 22px;border:1px solid #e3e0da;border-radius:8px;padding:8px 12px;background:#fbfaf8} .howto summary{cursor:pointer;font-weight:600} .howto table{margin-top:6px} .howto th{width:150px;vertical-align:top} .howto th small{font-weight:400;color:#7a756c} .howto td{font-size:12.5px}
@@ -192,6 +192,30 @@ window.Packages = function (A) {
       ${title ? `<text x="8" y="14" font-size="10.5" font-weight="600" fill="#333">${esc(title)}</text>` : ''}${lg}
       <g transform="translate(${W - 8 - nice * sc},${H - 12})"><rect width="${(nice * sc).toFixed(1)}" height="4" fill="#333"/><text y="-3" font-size="9">${nice >= 1000 ? nice / 1000 + ' km' : nice + ' m'}</text></g>
       <g transform="translate(${W - 16},${title ? 30 : 20})"><path d="M0,-12 L5,2 L0,-1 L-5,2Z" fill="#333"/><text x="-3" y="12" font-size="9">Š</text></g></svg>`;
+  }
+  // ortofoto pagrindas schemoms: ESRI World Imagery plytelės sujungiamos į vieną paveikslėlį duotam plotui (LKS94 bbox – planSvg „images“)
+  const orthoCache = new Map();
+  function orthoImage(bboxLL, px = 700) {
+    const key = bboxLL.map(v => v.toFixed(5)).join(',') + '|' + px;
+    if (orthoCache.has(key)) return orthoCache.get(key);
+    const pr = (async () => {
+      const [w, s, e, n] = bboxLL, X = lo => (lo + 180) / 360, Y = la => { const r = la * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2; };
+      let z = Math.min(19, Math.max(10, Math.round(Math.log2(px / 256 / (X(e) - X(w))))));
+      const N = 2 ** z, tx0 = Math.floor(X(w) * N), tx1 = Math.floor(X(e) * N), ty0 = Math.floor(Y(n) * N), ty1 = Math.floor(Y(s) * N);
+      if ((tx1 - tx0 + 1) * (ty1 - ty0 + 1) > 48) return null;
+      const cv = document.createElement('canvas'), Wp = Math.round((X(e) - X(w)) * N * 256), Hp = Math.round((Y(s) - Y(n)) * N * 256);
+      cv.width = Wp; cv.height = Hp; const ctx = cv.getContext('2d'); ctx.fillStyle = '#e9ecef'; ctx.fillRect(0, 0, Wp, Hp); let ok = 0;
+      const tpl = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+      const jobs = [];
+      for (let x = tx0; x <= tx1; x++) for (let y = ty0; y <= ty1; y++) jobs.push(new Promise(res => { const im = new Image(); im.crossOrigin = 'anonymous';
+        im.onload = () => { ctx.drawImage(im, Math.round((x / N - X(w)) * N * 256), Math.round((y / N - Y(n)) * N * 256), 256, 256); ok++; res(); }; im.onerror = () => res();
+        im.src = tpl.replace('{z}', z).replace('{y}', y).replace('{x}', x); }));
+      await Promise.all(jobs); if (!ok) return null;
+      let href; try { href = cv.toDataURL('image/jpeg', 0.8); } catch { return null; }
+      const cs = [[w, s], [e, s], [e, n], [w, n]].map(([lo, la]) => toLKS94(lo, la));
+      return { href, bbox: [Math.min(...cs.map(c => c[0])), Math.min(...cs.map(c => c[1])), Math.max(...cs.map(c => c[0])), Math.max(...cs.map(c => c[1]))] };
+    })().catch(() => null);
+    orthoCache.set(key, pr); return pr;
   }
   // horizontalios juostos (paprastas palyginimas): rows [{lab, v, color, txt}]
   function hbars(rows, { w = 330, max = null, mark = null, markLab = '' } = {}) {
@@ -665,12 +689,20 @@ window.Packages = function (A) {
     // šilumos žemėlapiai: kiekviena diena – kokia dienos dalis saulėta (bendra skalė 0–100 %)
     const xs = pts.map(p => p.xy[0]), ys = pts.map(p => p.xy[1]), X0 = Math.min(...xs), X1 = Math.max(...xs), Y0 = Math.min(...ys), Y1 = Math.max(...ys);
     const col = t => `hsl(${8 + 40 * t},${45 + 45 * t}%,${22 + 50 * t}%)`;
-    const heat = (r, lab) => { const W = 200, Hh = 170, sc = Math.min((W - 16) / (X1 - X0 + st), (Hh - 30) / (Y1 - Y0 + st)), cs = Math.max(1, st * sc);
-      const ox = (W - (X1 - X0 + st) * sc) / 2, oy = 22;
-      const near = blds.filter(bl => bl.pts.some(([x, y]) => x > X0 - 30 && x < X1 + 30 && y > Y0 - 30 && y < Y1 + 30)).slice(0, 80);
-      const bp = near.map(bl => { const hl = hull(bl.pts); return `<path d="M${hl.map(([x, y]) => `${(ox + (x - X0) * sc).toFixed(1)},${(Hh - 8 - (y - Y0) * sc).toFixed(1)}`).join('L')}Z" fill="#495057" fill-opacity=".35" stroke="#343a40" stroke-width=".6"/>`; }).join('');
-      return `<svg viewBox="0 0 ${W} ${Hh}" xmlns="http://www.w3.org/2000/svg" font-family="Inter,sans-serif" style="width:100%;background:#fafaf7;border:1px solid #ddd;border-radius:6px"><defs><clipPath id="sc${lab.length}${Math.round(r.mean * 10)}"><rect width="${W}" height="${Hh}"/></clipPath></defs>
-        <g clip-path="url(#sc${lab.length}${Math.round(r.mean * 10)})">${pts.map((p, i) => `<rect x="${(ox + (p.xy[0] - X0) * sc).toFixed(1)}" y="${(Hh - 8 - (p.xy[1] - Y0) * sc - cs).toFixed(1)}" width="${(cs + 0.3).toFixed(1)}" height="${(cs + 0.3).toFixed(1)}" fill="${col(r.dayLen ? r.hours[i] / r.dayLen : 0)}"/>`).join('')}${bp}</g>
+    // pagrindas – ortofoto su aplinka (kad būtų aišku, kur kas), plotas su ~60 % aplinkos
+    const ext0 = turf.buffer(poly, Math.max(0.015, Math.sqrt(area) * 0.6 / 1000), { units: 'kilometers' });
+    const ortho = await orthoImage(turf.bbox(ext0), 520);
+    const ring = (poly.geometry.type === 'Polygon' ? [poly.geometry.coordinates] : poly.geometry.coordinates).flatMap(pp => pp.map(r => r.map(toXY)));
+    const heat = (r, lab) => { const W = 200, Hh = 170, sc = 0.62 * Math.min((W - 16) / (X1 - X0 + st), (Hh - 30) / (Y1 - Y0 + st)), cs = Math.max(1, st * sc);
+      const ox = (W - (X1 - X0 + st) * sc) / 2, by = (Hh + 22) / 2 + (Y1 - Y0 + st) * sc / 2;
+      const fx = x => ox + (x - X0) * sc, fy = y => by - (y - Y0) * sc;
+      const near = blds.filter(bl => bl.pts.some(([x, y]) => x > X0 - 80 && x < X1 + 80 && y > Y0 - 80 && y < Y1 + 80)).slice(0, 120);
+      const bp = near.map(bl => { const hl = hull(bl.pts); return `<path d="M${hl.map(([x, y]) => `${fx(x).toFixed(1)},${fy(y).toFixed(1)}`).join('L')}Z" fill="#495057" fill-opacity=".25" stroke="#fff" stroke-width=".6"/>`; }).join('');
+      const im = ortho ? `<image href="${ortho.href}" x="${fx(ortho.bbox[0]).toFixed(1)}" y="${fy(ortho.bbox[3]).toFixed(1)}" width="${((ortho.bbox[2] - ortho.bbox[0]) * sc).toFixed(1)}" height="${((ortho.bbox[3] - ortho.bbox[1]) * sc).toFixed(1)}" preserveAspectRatio="none"/>` : '';
+      const outl = ring.map(rr => `<path d="M${rr.map(([x, y]) => `${fx(x).toFixed(1)},${fy(y).toFixed(1)}`).join('L')}Z" fill="none" stroke="#fff" stroke-width="1.6"/><path d="M${rr.map(([x, y]) => `${fx(x).toFixed(1)},${fy(y).toFixed(1)}`).join('L')}Z" fill="none" stroke="#c92a2a" stroke-width="1"/>`).join('');
+      const cid = 'sc' + lab.length + Math.round(r.mean * 10);
+      return `<svg viewBox="0 0 ${W} ${Hh}" xmlns="http://www.w3.org/2000/svg" font-family="Inter,sans-serif" style="width:100%;background:#fafaf7;border:1px solid #ddd;border-radius:6px"><defs><clipPath id="${cid}"><rect y="20" width="${W}" height="${Hh - 20}"/></clipPath></defs>
+        <g clip-path="url(#${cid})">${im}${bp}<g opacity=".78">${pts.map((p, i) => `<rect x="${fx(p.xy[0]).toFixed(1)}" y="${(fy(p.xy[1]) - cs).toFixed(1)}" width="${(cs + 0.3).toFixed(1)}" height="${(cs + 0.3).toFixed(1)}" fill="${col(r.dayLen ? r.hours[i] / r.dayLen : 0)}"/>`).join('')}</g>${outl}</g>
         <text x="6" y="13" font-size="10.5" font-weight="600">${esc(lab)}</text><text x="${W - 6}" y="13" font-size="10" text-anchor="end">vid. ${fmt(r.mean, 1)} iš ${fmt(r.dayLen, 1)} val.</text></svg>`; };
     const heats = `<div class="sun3">${res.map((r, i) => heat(r, ['Kovo 21 d.', 'Birželio 21 d.', 'Gruodžio 21 d.'][i])).join('')}</div>
       <div class="sunlg"><span>visą dieną šešėlyje</span><i style="background:linear-gradient(90deg,${[0, .25, .5, .75, 1].map(col).join(',')})"></i><span>visą dieną saulė</span> <small>· pilka – pastatai</small></div>`;
@@ -820,11 +852,34 @@ window.Packages = function (A) {
     else if (!reg.list.length) h += '<p class="hint">Šiam plotui TPDR registre skaitinių reglamentų nerasta (detaliojo plano nėra arba bendrasis planas reglamentų skaičiais nenustato).</p>';
     else {
       const cell = v => blank(v) ? '<span class="hint">–</span>' : esc(v);
-      h += `<table class="regs"><tr><th>Šaltinis</th><th>Aukštis</th><th>Tankis</th><th>Intensyv.</th><th>Kita</th></tr>${reg.list.slice(0, 8).map(r => `<tr>
+      // ---- schema: kur kokia zona (detaliausias turimas planas) + apsaugos zonos, ant ortofoto ----
+      const rank = { dp: 0, vt: 1, sav: 2 }, withG = reg.list.filter(r => r.geom);
+      const best = withG.length ? Math.min(...withG.map(r => rank[r.level])) : null;
+      const shown = best == null ? [] : withG.filter(r => rank[r.level] === best && (r.share ?? 1) >= 0.01);
+      const PAL = ['#f08c00', '#1c7ed6', '#2f9e44', '#ae3ec9', '#e8590c', '#0c8599', '#c2255c', '#5c940d'];
+      const zname = r => (r.zone || r.nr ? [r.zone, r.nr && `(${r.nr})`].filter(Boolean).join(' ') : r.kind);
+      const regTxt = r => [r.maxH && `aukštis iki ${r.maxH} m`, r.floors && `iki ${r.floors} aukštų`, r.dens && `užstatymo tankis iki ${r.dens} %`, r.int && `intensyvumas iki ${r.int}`, r.green && `apželdinti ≥ ${r.green} %`].filter(Boolean).join(', ');
+      const groups = new Map(); for (const r of shown) { const k = zname(r) + '|' + regTxt(r); if (!groups.has(k)) groups.set(k, { r, geoms: [], share: 0 }); const gr = groups.get(k); gr.geoms.push(r.geom); gr.share += r.share || 0; }
+      const G = [...groups.values()].sort((a, b) => b.share - a.share).slice(0, 8);
+      if (G.length) {
+        const ext = turf.buffer(poly, Math.max(0.01, Math.sqrt(total) * 0.12 / 1000), { units: 'kilometers' });
+        const ortho = await orthoImage(turf.bbox(ext));
+        const items = G.flatMap((g, i) => g.geoms.map(gm => ({ g: gm, fill: PAL[i % PAL.length], fop: 0.42, stroke: PAL[i % PAL.length], sw: 1.5 })));
+        if (zones?.list?.length) items.push(...zones.list.map(z => ({ g: z.zone, fill: 'none', stroke: '#fff', sw: 1.6, dash: '5 3' })));
+        const legend = G.map((g, i) => [PAL[i % PAL.length], `${zname(g.r)}`.slice(0, 34)]);
+        if (zones?.list?.length) legend.push(['#ffffff', 'apsaugos zonos (punktyras)']);
+        const svg = planSvg(ext, items, { poly, W: 420, H: 320, legend, legendAt: 'bl', images: ortho ? [ortho] : [] });
+        const lvlName = { dp: 'detalusis planas', vt: 'vietovės planas', sav: 'savivaldybės bendrasis planas' }[shown[0].level];
+        const lines = G.map((g, i) => `<li><i class="sw" style="background:${PAL[i % PAL.length]}"></i><b>${fmt(Math.min(100, g.share * 100), 0)} % ploto – ${esc(zname(g.r))}</b>${g.r.zdesc ? ` <small>${esc(String(g.r.zdesc).slice(0, 160))}</small>` : ''}<br>
+          ${regTxt(g.r) ? esc(regTxt(g.r)) : '<span class="hint">skaitinių reglamentų plane nenurodyta</span>'}${g.r.use || g.r.ways ? `<br><small>Leidžiama: ${esc([g.r.use, g.r.ways].filter(Boolean).join('; ').slice(0, 220))}</small>` : ''}</li>`).join('');
+        const free = zones?.list?.length ? `<p>Apsaugos zonos užima ${pct(total - zones.freeArea, total)} ploto; statyti be apribojimų lieka <b>${fmtArea(zones.freeArea)}</b>.</p>` : '';
+        h += `<div class="vis plan-vis"><div>${svg}</div><div><p><b>Trumpai</b> (pagal ${lvlName}):</p><ul class="zlist">${lines}</ul>${free}</div></div>`;
+      }
+      h += `<details class="regs-all"><summary>Visi planų įrašai su nuorodomis (${reg.list.length})</summary><table class="regs"><tr><th>Šaltinis</th><th>Aukštis</th><th>Tankis</th><th>Intensyv.</th><th>Kita</th></tr>${reg.list.slice(0, 8).map(r => `<tr>
         <td><b>${esc(r.kind)}</b>${r.share != null ? ` <small>${pct(r.share * total, total)} ploto</small>` : ''}<br><small>${r.zone ? esc(r.zone) + (r.nr ? ` (${esc(r.nr)})` : '') + '<br>' : r.nr ? 'Nr. ' + esc(r.nr) + '<br>' : ''}${r.doc ? (r.docId ? `<a href="${reg.docUrl(r.docId)}" target="_blank" rel="noopener">${esc(r.doc)}</a>` : esc(r.doc)) : ''}</small></td>
         <td>${[r.maxH && `iki ${esc(r.maxH)} m`, r.maxHk && `karnizas ${esc(r.maxHk)} m`, r.floors && `${esc(r.floors)} a.`, r.prev && `vyraujantis ${esc(r.prev)} m`, r.alt && `abs. ${esc(r.alt)} m`].filter(Boolean).join('<br>') || cell()}</td>
         <td>${r.dens ? esc(r.dens) + ' %' : cell()}</td><td>${cell(r.int)}</td>
-        <td><small>${[r.green && `apželdinti ≥ ${esc(r.green)} %`, r.types && 'užstatymas: ' + esc(r.types), r.use && esc(r.use), r.minPl && `sklypas ≥ ${esc(r.minPl)} m²`].filter(Boolean).join('<br>') || ''}</small></td></tr>`).join('')}</table>`;
+        <td><small>${[r.green && `apželdinti ≥ ${esc(r.green)} %`, r.types && 'užstatymas: ' + esc(r.types), r.use && esc(r.use), r.minPl && `sklypas ≥ ${esc(r.minPl)} m²`].filter(Boolean).join('<br>') || ''}</small></td></tr>`).join('')}</table></details>`;
       // skaičiavimas: detaliausias šaltinis su reikšme
       const first = k => reg.list.find(r => num(r[k]))?.[k];
       const d = num(first('dens'))?.[0], I = num(first('int')), H = num(first('maxH'))?.[0], F = num(first('floors'))?.[0];
