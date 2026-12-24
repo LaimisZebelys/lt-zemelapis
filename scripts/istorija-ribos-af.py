@@ -329,7 +329,8 @@ PART = [
     ('Nemuno (Pietų Lietuvos) sritis – Dainavos ir Tauro apygardos',
      S('Alytaus rajono', 'Alytaus miesto', 'Lazdijų rajono', 'Varėnos rajono', 'Druskininkų', 'Prienų rajono', 'Birštono', 'Marijampolės', 'Kalvarijos', 'Kazlų Rūdos',
        'Vilkaviškio rajono', 'Šakių rajono'))]
-d['_partizanai'] = [F(clean(g, 0.002, 0.01), n=n, lt=5) for n, g in PART]
+# 2026-12-24: apygardų ribos – atsektos iš istorinio apygardų žemėlapio (scripts/partizanai-apygardos.py), ne iš savivaldybių
+d['_partizanai'] = json.load(open('scripts/partizanai-apygardos.geojson', encoding='utf8'))['features']
 
 json.dump(d, open(PATH, 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':'))
 for k in list(STATES) + ['_gub1795', '_gub1843', '_gub1867']:

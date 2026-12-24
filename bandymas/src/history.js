@@ -213,7 +213,7 @@ window.History = (map) => {
     // 1385–1430 (Jogaila; Vytautas – jo vietininkas), 1447–1492 (Kazimieras), nuo 1501 m. (Aleksandras, Žygimantai, ATR)
     const union = y => (y >= 1385 && y < 1430) || (y >= 1447 && y < 1492) || y >= 1501;
     const polishOnly = f => f.properties.lt === 2 || (f.properties.lt === 3 && /Lenkijos lenas/.test(f.properties.n || ''));
-    // okupacijos metais (1944–1990) – Lietuvos TSR siena geltonai, 1946–1953 m. – partizanų sritys
+    // okupacijos metais (1944–1990) – Lietuvos TSR siena geltonai, 1946–1953 m. – partizanų apygardos (ribos atsektos iš istorinio žemėlapio)
     const yy = ERAS[era].yearly ? year : e.y, lssr = e.k === 'now' && yy < 1990;
     const feats = lssr ? [...(data.lssr || []), ...(yy >= 1946 && yy <= 1953 ? data._partizanai || [] : [])]
       : (e.k === 'now' ? [] : (data[e.k] || [])).filter(f => e.y >= 1795 || union(e.y) || !polishOnly(f));
