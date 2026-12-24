@@ -427,7 +427,8 @@
         if (seen.has(key)) continue; seen.add(key);
         const bits = [a.nr, a.zone].filter(Boolean).join(' ');
         const reg = [a.maxH && `H ${a.maxH} m`, a.dens && `tankis ${a.dens}`, a.int && `int. ${a.int}`].filter(Boolean).join(', ');
-        out.push({ rings: res.geometry.rings, level: L[1], label: (bits || L[2]) + (reg ? ' (' + reg + ')' : '') });
+        const head = a.zone ? bits : a.nr ? (L[1] === 'dp' ? 'DP zona ' : 'Zona ') + a.nr : L[2];
+        out.push({ rings: res.geometry.rings, level: L[1], label: head + (reg ? ' (' + reg + ')' : '') });
       }
       const rank = { dp: 0, vt: 1, sav: 2 }; out.sort((x, y) => rank[x.level] - rank[y.level]);
       // jei yra detalusis planas – rodomas jis (smulkiausias), kitaip vietovės, kitaip bendrasis planas
