@@ -546,7 +546,7 @@ window.Packages = function (A) {
           st.user.push(calc(mkLine(pending, [xx, yy], lab))); pending = null; redraw(); return;
         }
         if (e.target.closest('[data-sec=undo]')) { st.user.pop(); pending = null; redraw(); }
-        if (e.target.closest('[data-sec=dxf]')) { const b = st.dxf(), u = URL.createObjectURL(new Blob([b], { type: 'application/dxf' })), a2 = w.document.createElement('a'); a2.href = u; a2.download = 'pjuviai.dxf'; w.document.body.append(a2); a2.click(); a2.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }
+        if (e.target.closest('[data-sec=dxf]')) { window.__dl('pjuviai.dxf', st.dxf(), 'application/dxf'); }
       });
     }, 0);
     const [zmin, zmax] = zRange(), ve = (secs[0].len / 760) / ((zmax - zmin) / 156);
@@ -1175,6 +1175,17 @@ window.Packages = function (A) {
   function openNow(type, feature, meta = {}) {
     const name = meta.name || feature.properties?.name || 'Teritorija', no = docNo(feature);
     const w = openWindow(type, name, no); if (!w) return;
+    // telefone: failai siunčiami sau, o paketą galima tęsti kompiuteryje (nuoroda į tą patį sklypą/plotą ir paketą)
+    window.__pkgWin = window.__dlWin = w; w.addEventListener('pointerdown', () => { window.__dlWin = w; }, true);
+    const H = window.ltHandoff, cUrl = H?.continueUrl({ type, props: meta.props || feature.properties || {}, feature, name });
+    if (cUrl) {
+      w.__ltContinue = async () => {
+        const r = await H.sendLink(w, cUrl, `${TITLES[type]} – ${name}`);
+        const pr = w.document.getElementById('contMsg'); if (pr) pr.textContent = r === 'shared' ? 'Nuoroda nusiųsta – atidaryk ją kompiuteryje.' : r === 'mail' ? 'Nuoroda nukopijuota ir atidarytas laiškas – nusiųsk jį sau.' : '';
+      };
+      if (H.isPhone()) w.document.querySelector('.tools')?.insertAdjacentHTML('beforeend', `<button id="contBtn" title="Nusiųsti sau nuorodą, kuri kompiuteryje atidarys šį sklypą ir paketą">Tęsti kompiuteryje</button><small id="contMsg" class="hint" style="flex-basis:100%"></small>`);
+      w.document.getElementById('contBtn')?.addEventListener('click', () => w.__ltContinue());
+    }
     // santraukos langeliai po antrašte
     const area = turf.area(feature), pl = adminPlace(feature);
     const fact = (k, v) => v ? `<div><span>${k}</span><b>${esc(v)}</b></div>` : '';
