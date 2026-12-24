@@ -87,5 +87,7 @@
     if (mobile && n >= 3 && ls.get('ltz-inst-hint') !== 'done') setTimeout(showHint, 45000);
   }
 
+  // failų talpykla (sw.js svetainės šaknyje) – greitesnis pakartotinis atidarymas ir darbas be ryšio
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) addEventListener('load', () => navigator.serviceWorker.register('/sw.js', { scope: location.pathname.startsWith('/bandymas') ? '/bandymas/' : '/' }).catch(() => {}));
   window.ltInstall = { can, run, ios };
 })();

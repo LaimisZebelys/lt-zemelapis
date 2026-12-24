@@ -30,7 +30,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Spectral:wght@600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="src/style.css?v=202612241921">
+<link rel="stylesheet" href="src/style.css?v=202612250000">
 <script>addEventListener('beforeinstallprompt', e => { e.preventDefault(); window.__bip = e; });</script>
 </head>
 <body>
@@ -201,7 +201,7 @@
     </div>
   </nav>
   <button class="menu-arrow r" type="button" aria-label="Meniu į dešinę" hidden>›</button></div>
-  <button id="addrBtn" aria-pressed="false" title="Ieškoti adreso (klavišas /)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><span>Adresas</span></button>
+  <button id="addrBtn" aria-pressed="false" title="Ieškoti pagal adresą arba kadastro numerį (klavišas /)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><span>Paieška</span></button>
   <button id="shareBtn" aria-pressed="false" title="Dalintis nuoroda"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/></svg><span>Dalintis</span></button>
   <button id="drawBtn" aria-pressed="false" title="Braižyti, matuoti ir eksportuoti"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><rect x="10.5" y="10.5" width="10" height="10" rx="1"/></svg><span>Braižyti</span></button>
 </header>
@@ -320,54 +320,54 @@
   <div id="status"><span id="coords">Užvesk pelę ant žemėlapio</span></div>
 </main>
 
-<script src="vendor/maplibre-gl.js"></script>
-<script src="vendor/pmtiles.js"></script>
-<script src="vendor/turf.min.js"></script>
-<script src="vendor/terra-draw.umd.js"></script>
-<script src="vendor/terra-draw-maplibre-gl-adapter.umd.js"></script>
-<script>window.APP_V = "202612241921";</script>
-<script src="src/config.js?v=202612241921"></script>
-<script src="data/apskritys.js"></script>
-<script src="data/savivaldybes.js"></script>
-<script src="data/seniunijos.js"></script>
-<script src="data/valstybe.js"></script>
-<script src="data/valdzia.js"></script>
-<script src="src/lks94.js?v=202612241921"></script>
-<script src="src/terrain-export.js?v=202612241921"></script>
-<script src="src/model-export.js?v=202612241921"></script>
-<script src="src/buildings.js?v=202612241921"></script>
-<script src="src/context-data.js?v=202612241921"></script>
-<script src="src/lidar.js?v=202612241921"></script>
-<script src="src/szns.js?v=202612241921"></script>
-<script src="src/plan2d.js?v=202612241921"></script>
-<script src="src/aplinka.js?v=202612241921"></script>
-<script src="src/osm-roads.js?v=202612241921"></script>
-<script src="src/color-scale.js?v=202612241921"></script>
-<script src="src/stat-presets.js?v=202612241921"></script>
-<script src="src/stat-catalog.js?v=202612241921"></script>
-<script src="src/elections.js?v=202612241921"></script>
-<script src="src/networks.js?v=202612241921"></script>
-<script src="src/osm-networks.js?v=202612241921"></script>
-<script src="src/mobile.js?v=202612241921"></script>
-<script src="src/legend-dock.js?v=202612241921"></script>
-<script src="src/geo-lt.js?v=202612241921"></script>
-<script src="src/overlay-warp.js?v=202612241921"></script>
-<script src="src/geo-layers.js?v=202612241921"></script>
-<script src="src/plans.js?v=202612241921"></script>
-<script src="src/kml.js?v=202612241921"></script>
-<script src="src/drawings.js?v=202612241921"></script>
-<script src="src/government.js?v=202612241921"></script>
-<script src="src/install.js?v=202612242000"></script>
-<script src="src/about.js?v=202612241921"></script>
-<script src="src/roadmap.js?v=202612241921"></script>
-<script src="vendor/maplibre-contour.min.js"></script>
-<script src="src/packages.js?v=202612241921"></script>
-<script src="src/address-search.js?v=202612241921"></script>
-<script src="src/themes.js?v=202612241921"></script>
-<script src="src/history.js?v=202612241921"></script>
-<script src="src/share.js?v=202612241921" defer></script>
-<script src="src/update-check.js?v=202612241921" defer></script>
-<script src="src/welcome.js?v=202612241921" defer></script>
-<script src="src/app.js?v=202612241921"></script>
+<script src="vendor/maplibre-gl.js" defer></script>
+<script src="vendor/pmtiles.js" defer></script>
+<script src="vendor/turf.min.js" defer></script>
+<script src="vendor/terra-draw.umd.js" defer></script>
+<script src="vendor/terra-draw-maplibre-gl-adapter.umd.js" defer></script>
+<script>window.APP_V = "202612250000";</script>
+<script src="src/config.js?v=202612250000" defer></script>
+<script src="src/lazy.js?v=202612250000" defer></script>
+<script src="data/apskritys.js" defer></script>
+<script src="data/savivaldybes.js" defer></script>
+<script src="data/seniunijos.js" defer></script>
+<script src="data/valstybe.js" defer></script>
+<script src="data/valdzia.js" defer></script>
+<script src="src/lks94.js?v=202612250000" defer></script>
+<script src="src/terrain-export.js?v=202612250000" defer></script>
+<script src="src/buildings.js?v=202612250000" defer></script>
+<script src="src/context-data.js?v=202612250000" defer></script>
+<script src="src/lidar.js?v=202612250000" defer></script>
+<script src="src/szns.js?v=202612250000" defer></script>
+<script src="src/aplinka.js?v=202612250000" defer></script>
+<script src="src/osm-roads.js?v=202612250000" defer></script>
+<script src="src/color-scale.js?v=202612250000" defer></script>
+<script src="src/stat-presets.js?v=202612250000" defer></script>
+<script src="src/stat-catalog.js?v=202612250000" defer></script>
+<script src="src/elections.js?v=202612250000" defer></script>
+<script src="src/networks.js?v=202612250000" defer></script>
+<script src="src/osm-networks.js?v=202612250000" defer></script>
+<script src="src/mobile.js?v=202612250000" defer></script>
+<script src="src/legend-dock.js?v=202612250000" defer></script>
+<script src="src/geo-lt.js?v=202612250000" defer></script>
+<script src="src/overlay-warp.js?v=202612250000" defer></script>
+<script src="src/geo-layers.js?v=202612250000" defer></script>
+<script src="src/plans.js?v=202612250000" defer></script>
+<script src="src/kml.js?v=202612250000" defer></script>
+<script src="src/drawings.js?v=202612250000" defer></script>
+<script src="src/government.js?v=202612250000" defer></script>
+<script src="src/install.js?v=202612250000" defer></script>
+<script src="src/about.js?v=202612250000" defer></script>
+<script src="src/roadmap.js?v=202612250000" defer></script>
+<script src="vendor/maplibre-contour.min.js" defer></script>
+<script src="src/sec-ask.js?v=202612250000" defer></script>
+<script src="src/packages.js?v=202612250000" defer></script>
+<script src="src/address-search.js?v=202612250000" defer></script>
+<script src="src/themes.js?v=202612250000" defer></script>
+<script src="src/history.js?v=202612250000" defer></script>
+<script src="src/app.js?v=202612250000" defer></script>
+<script src="src/share.js?v=202612250000" defer></script>
+<script src="src/update-check.js?v=202612250000" defer></script>
+<script src="src/welcome.js?v=202612250000" defer></script>
 </body>
 </html>

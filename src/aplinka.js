@@ -73,10 +73,15 @@
   window.Aplinka = function ({ map, root, esc, fmt, showCard, beforeLayer }) {
     const st = { noise: false, ind: 'd', grp: { road: true, rail: true, ind: true, air: true }, air: false, pol: 'no2', year: 2024 };
     const before = () => map.getLayer(beforeLayer) ? beforeLayer : undefined;
-    root.insertAdjacentHTML('beforeend', `<details class="geo-grp" id="envGrp"><summary>Triukšmas ir oro tarša <span class="geo-n"></span></summary>
+    // grupė – tarp kitų Gamtos temų (prie „Saugomos teritorijos“, „Vanduo ir pavojai“), ne po aprašymu skydelio apačioje
+    const host = root.querySelector(':scope > .tem-box') || root.querySelector(':scope > .geo-op');
+    if (host?.classList.contains('tem-box')) host.insertAdjacentHTML('beforeend', '<i id="envSlot" hidden></i>');
+    else if (host) host.insertAdjacentHTML('beforebegin', '<i id="envSlot" hidden></i>');
+    else root.insertAdjacentHTML('beforeend', '<i id="envSlot" hidden></i>');
+    root.querySelector('#envSlot').outerHTML = `<details class="geo-grp" id="envGrp"><summary>Triukšmas ir oro tarša <span class="geo-n"></span></summary>
       <label class="row"><input type="checkbox" id="lyr-noise"> <b>Triukšmo žemėlapiai</b> <small>visa Lietuva: pagrindiniai keliai ir geležinkeliai, Vilnius, Kaunas, Klaipėda, Šiauliai</small></label>
       <label class="row"><input type="checkbox" id="lyr-air"> <b>Oro tarša</b> <small>NO₂, kietosios dalelės, SO₂, CO – 10 miestų modeliavimas ir AAA stotys</small></label>
-      <p class="hint" style="margin:2px 0 8px">Strateginiai triukšmo žemėlapiai sudaromi pagrindiniams keliams (> 3 mln. automobilių per metus) ir geležinkeliams visoje šalyje bei keturiems didžiausiems miestams – jų gatvėms, geležinkeliui, pramonei ir oro uostui. Vietinių gatvių mažesniuose miestuose žemėlapiuose nėra.</p></details>`);
+      <details class="env-about"><summary>Kur yra triukšmo duomenys?</summary><p class="hint">Strateginiai triukšmo žemėlapiai sudaromi pagrindiniams keliams (> 3 mln. automobilių per metus) ir geležinkeliams visoje šalyje bei keturiems didžiausiems miestams – jų gatvėms, geležinkeliui, pramonei ir oro uostui. Vietinių gatvių mažesniuose miestuose žemėlapiuose nėra.</p></details></details>`;
     const $n = root.querySelector('#lyr-noise'), $a = root.querySelector('#lyr-air'), grp = root.querySelector('#envGrp');
     const count = () => { const n = (st.noise ? 1 : 0) + (st.air ? 1 : 0); grp.querySelector('.geo-n').textContent = n ? `(${n})` : ''; };
 

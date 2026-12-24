@@ -5,6 +5,11 @@
   const CONTACT_EMAIL = ['lt.zemelapis', 'gmail.com'].join('@');
   const DONATE_URL = '';      // aukų nuoroda (Contribee, Buy Me a Coffee ir pan.) – kai bus sukurta paskyra
   const NEWS = [
+    ['2026-12-24', 'Gamtos meniu: „Triukšmas ir oro tarša“ perkelta prie kitų temų (šalia „Saugomos teritorijos“ ir „Vanduo ir pavojai“), o ilgas paaiškinimas paslėptas po „Kur yra triukšmo duomenys?“.'],
+    ['2026-12-24', 'Paieška: galima ieškoti pagal adresą arba kadastro numerį (pvz. 1901/0123:456). Radus atidaroma to sklypo kortelė su paskirtimi, 3D, brėžiniais ir paketais – nebereikia papildomai spausti sklypo.'],
+    ['2026-12-24', '2D brėžiniai – gatavi lapai A4, A3, A2 ar A1: situacijos, apribojimų, reglamentų ir reljefo planai, kiekvienas su savo legenda, rėmeliu ir spaudu, DXF (AutoCAD) ir PDF (spausdinti tiksliu masteliu). Užrašai nebeužlenda vienas ant kito, turinys apkarpomas pagal lapą, mastelis parenkamas pagal sklypą.'],
+    ['2026-12-24', 'Greitesnis atidarymas: programos kodas kraunamas nestabdant puslapio, 3D/DXF eksporto ir 2D plano moduliai – tik kai jų prireikia. Antrą kartą svetainė ir programėlė atsidaro iš įrenginio talpyklos (veikia ir be ryšio, išskyrus žemėlapio duomenis).'],
+    ['2026-12-24', 'Projektuotojo paketas: prieš atidarant pasiūloma nusibraižyti savus vidinius pjūvius tiesiai žemėlapyje (galima praleisti). Pjūviai patenka į ataskaitą, į pjūvių DXF ir į 2D planą (pjūvių linijos su žymėmis A–A′, C–C′…), taigi ir į ZIP.'],
     ['2026-12-24', 'Paketas: skyriuje „Ką ir kur galima statyti“ – schema ant ortofoto, kur kokia plano zona, ir trumpa išvada tekstu (zona, aukštis, tankis, intensyvumas, kas leidžiama); visi planų įrašai su nuorodomis – suskleisti. Saulės žemėlapiai – ant ortofoto su aplinka. Brėžinį galima ištrinti tiesiog jį paspaudus.'],
     ['2026-12-24', 'Sudedant teritorijas mygtukai „Užpildyti tarpus“ ir „Tik skyles“ yra iškart, dar prieš išsaugant – išsaugotą plotą galima iškart keisti tempiant kampus.'],
     ['2026-12-24', 'Telefone brėžinių skydelis ir „Dalintis“ atsiveria apačioje per visą plotį (aukštį galima keisti tempiant rankenėlę). Sudėtų teritorijų plotą dabar galima keisti tempiant kampų taškus (anksčiau per tikslios koordinatės neleisdavo).'],

@@ -3,9 +3,9 @@
   const KEY = 'ltz-welcome-v1';
   const openMenu = id => { const b = document.querySelector(`#${id} .menu-btn`); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); };
   const ACTIONS = [
-    ['Mano sklypas', 'Įvesk savo adresą – nuvesime prie sklypo. Paspaudęs sklypą matysi paskirtį, plotą, dirvožemį, 3D modelį.', () => {
+    ['Mano sklypas', 'Įvesk adresą arba kadastro numerį – atidarysime sklypo kortelę: paskirtis, plotas, reglamentai, 3D modelis, brėžiniai.', () => {
       const c = document.getElementById('lyr-parcels'); if (c && !c.checked) { c.checked = true; c.dispatchEvent(new Event('change')); }
-      const b = document.getElementById('addrBtn'); if (b && b.getAttribute('aria-pressed') !== 'true') b.click(); }],
+      if (window.ltAddr) window.ltAddr.open('addr'); else document.getElementById('addrBtn')?.click(); }],
     ['Lietuvos istorija', 'Nuo Mindaugo iki šių dienų: sienos, valdovai, mūšiai, pilys.', () => {
       openMenu('histMenu'); setTimeout(() => document.querySelector('#histEras button[data-i="0"]')?.click(), 50); }],
     ['Kas valdo', 'Seimas, savivaldybių tarybos, merai ir biudžetai.', () => document.getElementById('govNowBtn')?.click()],
