@@ -850,3 +850,20 @@ ul.env-db{columns:2;column-gap:10px}
 /* planų legenda doke: savas × dubliuoja doko ×, todėl paslepiamas kartu su tuščia antrašte */
 #legendDock .plan-x{display:none}
 #legendDock #planLegend .leg-head:not(:has(> :not(b):not(.plan-x))){display:none}
+
+#sharePop .sh-inst{display:flex;align-items:center;gap:10px;margin-top:12px;padding-top:10px;border-top:1px solid rgba(127,127,127,.25)}
+#sharePop .sh-inst span{flex:1;display:flex;flex-direction:column;gap:2px}
+#sharePop .sh-inst small{color:var(--muted);font-size:12px}
+#sharePop .sh-inst-go{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+#instHint{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:60;display:flex;align-items:center;gap:10px;padding:10px 10px 10px 12px;background:var(--panel,#2b2a28);color:var(--ink);border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.4);max-width:480px;margin:0 auto}
+#instHint img{border-radius:9px;flex:none}
+#instHint span{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
+#instHint small{color:var(--muted);font-size:12px}
+#instHint .inst-go{background:var(--accent);border:0;color:#fff;font:inherit;font-weight:600;border-radius:9px;padding:8px 12px;cursor:pointer}
+#instHelp{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(380px,calc(100vw - 24px));z-index:70;background:var(--panel,#2b2a28);color:var(--ink);border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.45);padding:14px 16px 12px}
+#instHelp h3{margin:0 0 8px;font-size:15px;padding-right:24px}
+#instHelp ol{margin:0 0 8px;padding-left:20px;display:grid;gap:6px;font-size:14px}
+#instHelp svg{vertical-align:-4px}
+#instHelp p{margin:0;font-size:12px}
+#instHelp .inst-x,#instHint .inst-x{background:none;border:0;color:var(--muted);font-size:20px;cursor:pointer;padding:2px 6px}
+#instHelp .inst-x{position:absolute;top:8px;right:8px}

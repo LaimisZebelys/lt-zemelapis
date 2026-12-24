@@ -1,7 +1,11 @@
 {
+ "id": "/",
  "name": "Lietuvos žemėlapis",
  "short_name": "LT žemėlapis",
+ "description": "Sklypai, reljefas, planai, apsaugos zonos, statistika ir istorija viename Lietuvos žemėlapyje.",
+ "lang": "lt",
  "start_url": "/",
+ "scope": "/",
  "display": "standalone",
  "background_color": "#16181c",
  "theme_color": "#16181c",

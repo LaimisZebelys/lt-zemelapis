@@ -75,7 +75,8 @@
         <button type="button" data-net="li">LinkedIn</button>
         <button type="button" data-net="wa">WhatsApp</button>
         <button type="button" data-net="mail">El. paštu</button>
-      </div>`;
+      </div>
+      ${window.ltInstall?.can() ? `<div class="sh-inst"><span><b>Programėlė</b><small>${window.ltInstall.ios ? 'Pridėk žemėlapį prie telefono pradžios ekrano' : 'Įdiek žemėlapį – atsidarys kaip atskira programa'}</small></span><button type="button" class="sh-inst-go">Įdiegti</button></div>` : ''}`;
     document.body.append(pop);
     const inp = pop.querySelector('input[type=text]'), copyBtn = pop.querySelector('.sh-copy');
     const url = () => pop.querySelector('input[name=shWhat]:checked').value === 'view' ? viewUrl() : SITE;
@@ -99,6 +100,7 @@
       };
       if (n === 'mail') location.href = links.mail; else window.open(links[n], '_blank', 'noopener,width=640,height=560');
     };
+    const ig = pop.querySelector('.sh-inst-go'); if (ig) ig.onclick = () => { close(); window.ltInstall.run(); };
     btn.setAttribute('aria-pressed', 'true');
     document.addEventListener('pointerdown', outside, true); document.addEventListener('keydown', esc);
   }
