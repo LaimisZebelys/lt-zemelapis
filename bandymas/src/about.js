@@ -6,7 +6,7 @@
   const DONATE_URL = '';      // aukų nuoroda (Contribee, Buy Me a Coffee ir pan.) – kai bus sukurta paskyra
   const NEWS = [
     ['2026-12-24', 'Paketai telefone: viršuje mygtukas „← Grįžti į žemėlapį“ (programėlėje anksčiau nebuvo kaip išeiti), lentelės ir grafikai nebeišlenda už ekrano – plačios lentelės slenkamos į šoną.'],
-    ['2026-12-24', 'Įdiegtoje programėlėje (iPhone) viršutinė juosta nebeužsilieja po būsenos juosta; telefone juosta šiek tiek aukštesnė.'],
+    ['2026-12-24', 'Įdiegtoje programėlėje (iPhone, iOS 26) viršutinė juosta nebeužsilieja (reikia programėlę pridėti prie pradžios ekrano iš naujo); telefone juosta šiek tiek aukštesnė.'],
     ['2026-12-24', 'Žemėlapį galima įdiegti kaip programėlę: „Dalintis“ → „Įdiegti“ (Android ir kompiuteryje – vienu paspaudimu, iPhone – trumpa instrukcija). Telefone, apsilankius kelis kartus, kartą pasiūloma apačioje.'],
     ['2026-12-23', 'Naujas 2D situacijos planas AutoCAD (DXF): visi sluoksniai atskirai (sklypo riba, kampų koordinatės ir kraštinių ilgiai, kaimyniniai sklypai, pastatai su aukščiais, gatvės ir pavadinimai, horizontalės, apsaugos zonos, tinklai, LiDAR medžiai, nuolydžio zonos, triukšmas, galima statybos zona), A3 rėmelis su spaudu, LKS-94 koordinačių tinklu, šiaurės rodykle, mastelio juosta ir legenda.'],
     ['2026-12-23', 'Pjūviai: be automatinių A–A ir B–B galima nusibraižyti iki 8 savų pjūvių tiesiai plane; pjūviai kerta pastatus, atsisiunčiami DXF 1:1. ZIP rinkinyje galima pasirinkti, kokius formatus įtraukti.'],
