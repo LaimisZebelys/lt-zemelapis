@@ -490,6 +490,11 @@
       const id = e.target.closest('[data-drc]').dataset.id;
       if (/^(plan|ifc|dxf|obj|r16)$/.test(a)) { const it = byId(id); if (it) A.exportTerrain(a, feat(it), document.getElementById('drcProg')); return; }
       if (a === 'edit') { A.hideCard(); A.openPanel(); select(id); }
+      if (a === 'del') {   // dvigubas patvirtinimas, kaip redagavimo lange
+        const b = e.target.closest('button'), it = byId(id); if (!it) return;
+        if (b.dataset.confirm) { if (geom?.id === id) endGeom(false, { keepEditor: false }); items = items.filter(x => x !== it); if (newId === it.id) newId = null; persist(); if (selId === id) select(null); A.clearHighlight?.(); A.hideCard(); }
+        else { b.dataset.confirm = 1; b.textContent = 'Tikrai ištrinti?'; setTimeout(() => { if (b.isConnected) { delete b.dataset.confirm; b.textContent = 'Ištrinti'; } }, 3000); }
+      }
       if (a === 'view') lightbox(e.target.src);
     });
     function card(it) {
@@ -498,7 +503,7 @@
         ${desc ? `<p class="dr-desc">${desc}</p>` : ''}
         ${it.images?.length ? `<div class="dr-imgs card">${it.images.map(im => `<figure><img src="${im.data}" alt="${esc(im.name)}" data-drc="view" data-id="${esc(it.id)}"></figure>`).join('')}</div>` : ''}
         ${A.measureRows(feat(it), true)}
-        <div class="btnrow"><button class="primary" data-drc="edit" data-id="${esc(it.id)}">Redaguoti</button></div>
+        <div class="btnrow"><button class="primary" data-drc="edit" data-id="${esc(it.id)}">Redaguoti</button><button class="danger" data-drc="del" data-id="${esc(it.id)}">Ištrinti</button></div>
         ${isPolyT(it.geometry.type) ? `<div class="act-g"><span class="act-l">Brėžiniai ir 3D modeliai</span><div class="btnrow">
           <button data-drc="plan" data-id="${esc(it.id)}" title="AutoCAD – 2D situacijos planas su sluoksniais, rėmeliu ir koordinatėmis">2D planas</button>
           <button data-drc="ifc" data-id="${esc(it.id)}" title="Revit, ArchiCAD">IFC</button><button data-drc="dxf" data-id="${esc(it.id)}" title="AutoCAD, Civil 3D">3D DXF</button>

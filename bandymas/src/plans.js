@@ -405,9 +405,16 @@
         if (seen.has(key)) continue; seen.add(key);
         let share = null;
         // ArcGIS žiedai: pagal laikrodžio rodyklę – išoriniai, prieš – skylės
-        try { if (res.geometry?.rings) { let a2 = 0; for (const rg of res.geometry.rings) { if (rg.length < 4) continue; const ix = turf.intersect(turf.featureCollection([poly, turf.polygon([rg])])); if (ix) a2 += (turf.booleanClockwise(rg) ? 1 : -1) * turf.area(ix); } share = Math.max(0, a2) / total; } } catch {}
+        let geom = null;
+        try { if (res.geometry?.rings) { let a2 = 0; const outs = [], holes = [];
+          for (const rg of res.geometry.rings) { if (rg.length < 4) continue; const cw = turf.booleanClockwise(rg); (cw ? outs : holes).push(rg); const ix = turf.intersect(turf.featureCollection([poly, turf.polygon([rg])])); if (ix) a2 += (cw ? 1 : -1) * turf.area(ix); }
+          share = Math.max(0, a2) / total;
+          // zonos dalis plote – vizualizacijai (išoriniai žiedai be skylių; skylės atimamos)
+          let g = null; for (const rg of outs) { const ix = turf.intersect(turf.featureCollection([poly, turf.polygon([rg])])); if (ix) g = g ? turf.union(turf.featureCollection([g, ix])) : ix; }
+          for (const rg of holes) if (g) { const d = turf.difference(turf.featureCollection([g, turf.polygon([rg])])); g = d; }
+          geom = g?.geometry || null; } } catch {}
         if (share != null && share < 0.03) continue;
-        out.push({ layer: res.layerId, level: L[1], kind: L[2], layerName: res.layerName, share, ...a });
+        out.push({ layer: res.layerId, level: L[1], kind: L[2], layerName: res.layerName, share, geom, ...a });
       }
       const rank = { dp: 0, vt: 1, sav: 2 };
       out.sort((x, y) => rank[x.level] - rank[y.level] || (y.share ?? 1) - (x.share ?? 1));
