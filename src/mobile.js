@@ -28,7 +28,8 @@
     const now = Date.now();
     if (now - lastTap < 320) { set(k, get(k) > 80 ? DEF[k] : 100); lastTap = 0; e.preventDefault(); return; }  // dukart – visas ekranas / įprastas
     lastTap = now;
-    drag = { k, y: e.clientY, h0: get(k) * vh, vh, moved: false };
+    drag = { k, y: e.clientY, h0: get(k) * vh, vh, moved: false, el: h, raf: 0, v: null };
+    h.classList.add('on'); e.preventDefault();
     h.setPointerCapture?.(e.pointerId);
   });
   document.addEventListener('pointermove', e => {
@@ -37,8 +38,9 @@
     if (!drag.moved) return;
     e.preventDefault();
     const hpx = drag.k === 'drop' ? drag.h0 + dy : drag.h0 - dy;
-    set(drag.k, hpx / drag.vh);
+    drag.v = hpx / drag.vh;
+    if (!drag.raf) drag.raf = requestAnimationFrame(() => { if (drag) { drag.raf = 0; set(drag.k, drag.v); } });
   }, { passive: false });
-  const end = () => { if (drag?.moved) lastTap = 0; drag = null; };
+  const end = () => { if (!drag) return; if (drag.v != null) set(drag.k, drag.v); drag.el?.classList.remove('on'); if (drag.moved) lastTap = 0; drag = null; };
   document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
 })();
