@@ -5,6 +5,7 @@
   const CONTACT_EMAIL = ['lt.zemelapis', 'gmail.com'].join('@');
   const DONATE_URL = '';      // aukų nuoroda (Contribee, Buy Me a Coffee ir pan.) – kai bus sukurta paskyra
   const NEWS = [
+    ['2026-12-24', 'Greitesnis atidarymas: programos kodas kraunamas nestabdant puslapio, 3D/DXF eksporto ir 2D plano moduliai – tik kai jų prireikia. Antrą kartą svetainė ir programėlė atsidaro iš įrenginio talpyklos (veikia ir be ryšio, išskyrus žemėlapio duomenis).'],
     ['2026-12-24', 'Projektuotojo paketas: prieš atidarant pasiūloma nusibraižyti savus vidinius pjūvius tiesiai žemėlapyje (galima praleisti). Pjūviai patenka į ataskaitą, į pjūvių DXF ir į 2D planą (pjūvių linijos su žymėmis A–A′, C–C′…), taigi ir į ZIP.'],
     ['2026-12-24', 'Paketas: skyriuje „Ką ir kur galima statyti“ – schema ant ortofoto, kur kokia plano zona, ir trumpa išvada tekstu (zona, aukštis, tankis, intensyvumas, kas leidžiama); visi planų įrašai su nuorodomis – suskleisti. Saulės žemėlapiai – ant ortofoto su aplinka. Brėžinį galima ištrinti tiesiog jį paspaudus.'],
     ['2026-12-24', 'Sudedant teritorijas mygtukai „Užpildyti tarpus“ ir „Tik skyles“ yra iškart, dar prieš išsaugant – išsaugotą plotą galima iškart keisti tempiant kampus.'],

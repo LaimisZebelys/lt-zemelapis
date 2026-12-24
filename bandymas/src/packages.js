@@ -1168,7 +1168,7 @@ window.Packages = function (A) {
     w.document.getElementById('facts').insertAdjacentHTML('afterend', howtoHtml(type));
     const run = type === 'design' ? design : type === 'nature' ? nature : overview;
     const zb = w.document.getElementById('zipBtn');
-    run(w, feature, { ...meta, name }).catch(e => { try { w.document.getElementById('m').insertAdjacentHTML('beforeend', `<p class="note">Klaida: ${esc(e.message)}</p>`); } catch {} })
+    (window.ltLazy ? ltLazy.need('model-export', 'plan2d') : Promise.resolve()).then(() => run(w, feature, { ...meta, name })).catch(e => { try { w.document.getElementById('m').insertAdjacentHTML('beforeend', `<p class="note">Klaida: ${esc(e.message)}</p>`); } catch {} })
       .then(() => { zb.disabled = false; zb.textContent = 'Atsisiųsti viską (ZIP)'; });
     w.document.querySelectorAll('[data-zf]').forEach(cb => cb.onchange = () => { try { localStorage.setItem('ltz-zip-fmt', JSON.stringify([...w.document.querySelectorAll('[data-zf]')].filter(x => x.checked).map(x => x.dataset.zf))); } catch {} });
     zb.onclick = () => bundle(w, type, feature, { ...meta, name, no }).catch(e => { w.document.getElementById('zipProg').textContent = 'Nepavyko: ' + (e.message || e); zb.disabled = false; });

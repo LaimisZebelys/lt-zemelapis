@@ -1006,6 +1006,7 @@ window.ltExport = (...a) => exportCurrent(...a);   // testams ir kitiems modulia
 async function exportCurrent(kind, f = cardFeature?.f, prog = $('#prog'), opts = {}) {
   if (!f || !prog) return;
   // opts.collect – failas negrąžinamas atsisiuntimui, o grąžinamas (paketo ZIP failui)
+  await window.ltLazy?.need('model-export', 'plan2d');   // eksporto moduliai kraunami tik dabar
   let got = null; const download = (name, content, type) => opts.collect ? (got = { name, content, type }) : window.__dl(name, content, type);
   if (kind === 'plan') {
     try { const base = (f.properties?.name || f.properties?.cadastral_number || 'planas').replace(/[^\p{L}\p{N} _-]/gu, '').trim().replace(/\s+/g, '_') || 'planas'; const c = await planDxf(f, prog, opts); if (opts.collect) return { name: base + '_2D_planas.dxf', content: c, type: 'application/dxf' }; window.__dl(base + '_2D_planas.dxf', c, 'application/dxf'); }
