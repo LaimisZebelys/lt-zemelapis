@@ -22,9 +22,12 @@
         <li>Slink žemyn ir pasirink <b>„Pridėti prie pradžios ekrano“</b> (<i>Add to Home Screen</i>).</li>
         <li>Paspausk <b>„Pridėti“</b>.</li>
       </ol>
+      ${navigator.share ? '<button class="inst-share">Atidaryti dalinimo meniu</button><p class="muted inst-note">Jei šiame meniu nėra „Pridėti prie pradžios ekrano“, naudok Safari mygtuką (1 žingsnis).</p>' : ''}
       <p class="muted">Žemėlapis atsidarys kaip programėlė – su savo ikona ir be naršyklės juostos.</p>`;
     document.body.append(d);
     d.querySelector('.inst-x').onclick = () => d.remove();
+    const sh = d.querySelector('.inst-share');
+    if (sh) sh.onclick = () => navigator.share({ title: document.title.replace(/^BANDYMAS – /, ''), url: location.origin + (location.pathname.startsWith('/bandymas') ? '/bandymas/' : '/') }).catch(() => {});
     setTimeout(() => document.addEventListener('pointerdown', function o(e) { if (!d.contains(e.target)) { d.remove(); document.removeEventListener('pointerdown', o, true); } }, true), 0);
   }
 

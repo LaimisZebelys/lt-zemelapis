@@ -871,3 +871,5 @@ ul.env-db{columns:2;column-gap:10px}
 /* įdiegta programėlė (iPhone): juosta tęsiasi po būsenos juosta, apačioje – vieta namų juostelei */
 .maplibregl-ctrl-bottom-left,.maplibregl-ctrl-bottom-right{margin-bottom:env(safe-area-inset-bottom,0px)}
 @media (max-width:600px){ #legendDock{padding-bottom:calc(6px + env(safe-area-inset-bottom,0px))!important} }
+#instHelp .inst-share{display:block;width:100%;margin:4px 0 6px;background:var(--accent);border:0;color:#fff;font:inherit;font-weight:600;border-radius:9px;padding:9px 12px;cursor:pointer}
+#instHelp .inst-note{margin-bottom:6px}
