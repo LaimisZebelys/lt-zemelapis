@@ -5,6 +5,7 @@
   const CONTACT_EMAIL = ['lt.zemelapis', 'gmail.com'].join('@');
   const DONATE_URL = '';      // aukų nuoroda (Contribee, Buy Me a Coffee ir pan.) – kai bus sukurta paskyra
   const NEWS = [
+    ['2026-12-25', 'Pataisyta: „Yra nauja versija → Atnaujinti“ dabar tikrai parsiunčia naują versiją (anksčiau serverio talpykla kartais grąžindavo senąją ir juosta iššokdavo vėl).'],
     ['2026-12-25', 'Telefone: paruošti failai (ZIP, DXF, IFC, PDF lapai) nebedingsta „Atsisiuntimuose“ – iššoka langelis „Siųsti sau“ (paštas, Drive, iCloud, Messenger…). Paketo lange – mygtukas „Tęsti kompiuteryje“: nusiunti sau nuorodą, kuri kompiuteryje atidaro tą patį sklypą ar plotą su mygtuku paketui atidaryti.'],
     ['2026-12-24', 'Gamtos meniu: „Triukšmas ir oro tarša“ perkelta prie kitų temų (šalia „Saugomos teritorijos“ ir „Vanduo ir pavojai“), o ilgas paaiškinimas paslėptas po „Kur yra triukšmo duomenys?“.'],
     ['2026-12-24', 'Paieška: galima ieškoti pagal adresą arba kadastro numerį (pvz. 1901/0123:456). Radus atidaroma to sklypo kortelė su paskirtimi, 3D, brėžiniais ir paketais – nebereikia papildomai spausti sklypo.'],

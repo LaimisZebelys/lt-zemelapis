@@ -893,8 +893,9 @@ ul.env-db{columns:2;column-gap:10px}
 }
 
 /* naujos versijos juosta */
-#updBar{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:10px;background:#1f2a44;color:#fff;border-radius:999px;padding:8px 8px 8px 16px;box-shadow:0 6px 24px rgba(0,0,0,.35);font-size:14px;max-width:calc(100vw - 24px);white-space:nowrap}
-#updBar button{border:0;border-radius:999px;cursor:pointer;font:inherit}
+#updBar{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2000;touch-action:manipulation;pointer-events:auto;display:flex;align-items:center;gap:10px;background:#1f2a44;color:#fff;border-radius:999px;padding:8px 8px 8px 16px;box-shadow:0 6px 24px rgba(0,0,0,.35);font-size:14px;max-width:calc(100vw - 24px);white-space:nowrap}
+#updBar button{border:0;border-radius:999px;cursor:pointer;font:inherit;min-height:40px}
+#updBar.busy{padding:10px 18px}
 #updBar .upd-go{background:var(--accent,#5b6cff);color:#fff;font-weight:600;padding:7px 14px}
 #updBar .upd-x{background:transparent;color:#cfd6e6;font-size:18px;line-height:1;padding:4px 8px}
 
