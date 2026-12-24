@@ -211,7 +211,7 @@ async function init() {
       askSections: window.SecAsk ? (() => { const ask = SecAsk({ map, esc }); return (f, cb) => { hideCard?.(); ask(f, cb); }; })() : null });
     window.ltPkgs = pkgs;
   } catch (e) { console.warn('paketai', e); }
-  try { AddressSearch({ map, esc, pointRows, button: $('#addrBtn'), showCard: html => { cardFeature = null; setSel(null); showCard(html); } }); } catch (e) { console.warn('adresai', e); }
+  try { window.ltAddr = AddressSearch({ map, esc, pointRows, button: $('#addrBtn'), showCard: html => { cardFeature = null; setSel(null); showCard(html); } }); } catch (e) { console.warn('adresai', e); }
   try {
     lidar = Lidar({ map, cfg: C.lidar, esc, fmt, demFallback: C.dem.tiles[0],
       terrainOff: () => map.setTerrain($('#terrain3d').checked ? { source: 'dem-terrain', exaggeration: 2 } : null), before: () => map.getLayer('sel-line') ? 'sel-line' : undefined, showCard: html => { cardFeature = null; setSel(null); showCard(html); },
@@ -997,8 +997,18 @@ async function planDxf(f, prog, opts = {}) {
   ]);
   for (const a of osm.addr || []) if (turf.booleanPointInPolygon(a.c, area)) points.push({ layer: 'ADRESAI', c: a.c, label: a.n });
   prog.textContent = 'Braižomas planas…';
-  const out = Plan2D.dxf({ poly: f, props: f.properties || {}, name: f.properties?.name || '', area, mesh: res.mesh, ground: res.ground, buildings: b.list, lines: extras?.lines || [], osm, zones, nets, trees, noise, areas, points, sections: opts.sections || [] });
-  prog.textContent = `Paruoštas 2D planas: pastatų ${fmt(b.list.length)}, apsaugos zonų ${zones.length}${trees.length ? ', medžių ' + fmt(trees.length) : ''}.`;
+  const data = { poly: f, props: f.properties || {}, name: f.properties?.name || '', area, mesh: res.mesh, ground: res.ground, buildings: b.list, lines: extras?.lines || [], osm, zones, nets, trees, noise, areas, points, sections: opts.sections || [] };
+  const info = `pastatų ${fmt(b.list.length)}, apsaugos zonų ${zones.length}${trees.length ? ', medžių ' + fmt(trees.length) : ''}`;
+  // gatavi lapai: [{ size, view }] → DXF + PDF kiekvienam; be jų – vienas DXF su visais sluoksniais (A3)
+  if (opts.sheets?.length) {
+    const out = [];
+    for (const sh of opts.sheets) { prog.textContent = `Braižomas lapas: ${Plan2D.VIEWS[sh.view]?.label || sh.view}, ${sh.size}…`; await new Promise(r => setTimeout(r, 0));
+      out.push(Plan2D.sheet(data, { size: sh.size, view: sh.view, formats: sh.view === 'visi' ? ['dxf'] : ['dxf', 'pdf'] })); }
+    prog.textContent = `Paruošta lapų: ${out.length} (${info}).`;
+    return out;
+  }
+  const out = Plan2D.dxf(data);
+  prog.textContent = `Paruoštas 2D planas: ${info}.`;
   return out;
 }
 
@@ -1009,7 +1019,13 @@ async function exportCurrent(kind, f = cardFeature?.f, prog = $('#prog'), opts =
   await window.ltLazy?.need('model-export', 'plan2d');   // eksporto moduliai kraunami tik dabar
   let got = null; const download = (name, content, type) => opts.collect ? (got = { name, content, type }) : window.__dl(name, content, type);
   if (kind === 'plan') {
-    try { const base = (f.properties?.name || f.properties?.cadastral_number || 'planas').replace(/[^\p{L}\p{N} _-]/gu, '').trim().replace(/\s+/g, '_') || 'planas'; const c = await planDxf(f, prog, opts); if (opts.collect) return { name: base + '_2D_planas.dxf', content: c, type: 'application/dxf' }; window.__dl(base + '_2D_planas.dxf', c, 'application/dxf'); }
+    try { const base = (f.properties?.name || f.properties?.cadastral_number || 'planas').replace(/[^\p{L}\p{N} _-]/gu, '').trim().replace(/\s+/g, '_') || 'planas'; const c = await planDxf(f, prog, opts);
+      if (opts.sheets?.length) {
+        const files = []; for (const r of c) { const nm = `${base}_${r.size}_${r.file}`; files.push({ name: nm + '.dxf', content: r.dxf, type: 'application/dxf' }); if (r.pdf) files.push({ name: nm + '.pdf', content: r.pdf, type: 'application/pdf' }); }
+        if (opts.collect) return { files };
+        for (const x of files) window.__dl(x.name, x.content, x.type); return null;
+      }
+      if (opts.collect) return { name: base + '_2D_planas.dxf', content: c, type: 'application/dxf' }; window.__dl(base + '_2D_planas.dxf', c, 'application/dxf'); }
     catch (e) { console.error(e); prog.textContent = 'Nepavyko paruošti 2D plano: ' + (e.message || e); }
     return null;
   }
@@ -1487,6 +1503,35 @@ function bindUI() {
       }
     };
   })();
+  // paieškai (adresas, kadastro nr.): nuskrenda, įjungia sklypus ir atidaro to sklypo kortelę kaip paspaudus
+  // cad – jei žinomas kadastro numeris, sklypas atrenkamas pagal jį (taškas gali būti šalia ribos)
+  window.ltOpenParcelAt = (ll, { cad, zoom = 17.5, onFail, label } = {}) => {
+    ll = maplibregl.LngLat.convert(ll);
+    const c = $('#lyr-parcels'); if (c && !c.checked) { c.checked = true; c.dispatchEvent(new Event('change')); }
+    map.flyTo({ center: ll, zoom: Math.max(map.getZoom(), zoom), speed: 1.6 });
+    const go = () => {
+      let k = 0;
+      const tryClick = () => {
+        const pl = parcelFillIds().filter(id => map.getLayer(id));
+        let pt = map.project(ll), fs = pl.length ? map.queryRenderedFeatures(pt, { layers: pl }) : [];
+        if (cad) {
+          const all = pl.length ? map.queryRenderedFeatures({ layers: pl }).filter(f => f.properties.cadastral_number === cad) : [];
+          if (all.length && !fs.some(f => f.properties.cadastral_number === cad)) {
+            const g = all.length > 1 ? turf.union(turf.featureCollection(all.map(f => turf.feature(f.geometry)))) || all[0] : all[0];
+            const q = turf.pointOnFeature(g).geometry.coordinates; ll = { lng: q[0], lat: q[1] }; pt = map.project(ll); fs = all;
+          }
+        }
+        if (fs.length || ++k > 40) {
+          if (!fs.length) onFail?.();
+          map.fire('click', { lngLat: maplibregl.LngLat.convert(ll), point: pt, originalEvent: {} });
+          const h = label && $('#card h3'); if (h) h.insertAdjacentHTML('beforebegin', `<p class="found-by">${label}</p>`);
+        }
+        else setTimeout(tryClick, 250);
+      };
+      tryClick();
+    };
+    map.once('moveend', go);
+  };
   function handleClick(e) {
     // istoriniame režime: paspaudus ženkliuką ar užrašą – tik jo aprašymas, be kitų kortelių
     if (e.originalEvent?.target?.closest?.('.maplibregl-marker, .maplibregl-popup')) return;

@@ -9,12 +9,51 @@ window.AddressSearch = function ({ map, esc, showCard, pointRows, button }) {
   const hit = (t, ws) => { const st = stem(t); return ws.some(w => w.startsWith(t) || (st !== t && w.startsWith(st))); };
   const box = document.createElement('div');
   box.id = 'addrBox'; box.hidden = true;
-  box.innerHTML = `<div class="ad-row"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+  box.innerHTML = `<div class="ad-tabs" role="tablist"><button data-m="addr" class="on" role="tab">Adresas</button><button data-m="cad" role="tab">Kadastro nr.</button></div><div class="ad-row"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
     <input type="search" id="addrQ" placeholder="Adresas, gatvė ar gyvenvietė, pvz. Laisvės al. 50 Kaunas" autocomplete="off" spellcheck="false" aria-label="Adreso paieška">
     <button class="iconbtn" id="addrX" aria-label="Uždaryti paiešką">×</button></div>
     <ul id="addrRes" role="listbox"></ul><p class="ad-note" id="addrNote"></p>`;
   document.body.appendChild(box);
   const q = box.querySelector('#addrQ'), ul = box.querySelector('#addrRes'), note = box.querySelector('#addrNote');
+  // paieškos būdas: adresas arba kadastro numeris (įvedus numerį – persijungia savaime)
+  const PH = { addr: 'Adresas, gatvė ar gyvenvietė, pvz. Laisvės al. 50 Kaunas', cad: 'Kadastro numeris, pvz. 1901/0123:456' };
+  let mode = 'addr';
+  const setMode = m => { mode = m; box.querySelectorAll('.ad-tabs button').forEach(b => b.classList.toggle('on', b.dataset.m === m)); q.placeholder = PH[m]; q.inputMode = m === 'cad' ? 'numeric' : 'text'; };
+  box.querySelectorAll('.ad-tabs button').forEach(b => b.onclick = () => { setMode(b.dataset.m); cur = []; ul.innerHTML = ''; note.textContent = ''; q.focus(); if (q.value.trim()) q.dispatchEvent(new Event('input')); });
+  // 4400/0123:456, 4400-0123-456, 4400 0123 456, 440001230456
+  const parseCad = s => { const t = s.trim(); let m = t.match(/^(\d{4})\s*[\/\-\s]\s*(\d{1,4})\s*[:\-\s\/]\s*(\d{1,4})$/) || t.match(/^(\d{4})(\d{4})(\d{4})$/);
+    return m ? { v: m[1], b: m[2].padStart(4, '0'), n: +m[3] } : null; };
+  const looksCad = s => /^\d{4}\s*[\/\-]\s*\d/.test(s.trim()) || /^\d{12}$/.test(s.trim());
+  const cadShard = {};
+  const getCad = v => cadShard[v] || (cadShard[v] = fetch(new URL('data/kadastras/' + v + '.txt', document.baseURI).href).then(r => r.ok ? r.text() : '').catch(() => { delete cadShard[v]; return ''; }));
+  async function findCad(c) {
+    const txt = await getCad(c.v); if (!txt) return { err: `Kadastro vietovės ${c.v} nerasta. Patikrink pirmus 4 skaitmenis.` };
+    const lines = txt.split('\n'), [bx, by] = lines[0].split(' ').map(Number);
+    const ln = lines.find(l => l.startsWith(c.b + ' '));
+    if (!ln) return { err: `Vietovėje ${c.v} bloko ${c.b} nerasta.` };
+    let nr = 0, near = null;
+    for (const t of ln.split(' ').slice(1)) { const [d, dx, dy] = t.split(',').map(Number); nr += d;
+      if (nr === c.n) return { ll: [(bx + dx) / 1e4, (by + dy) / 1e4] };
+      if (!near || Math.abs(nr - c.n) < Math.abs(near - c.n)) near = nr; }
+    return { err: `Sklypo ${c.v}/${c.b}:${String(c.n).padStart(4, '0')} rodyklėje nėra` + (near != null ? ` (artimiausias bloke – :${String(near).padStart(4, '0')}).` : '.') };
+  }
+  function cadRender() {
+    const c = parseCad(q.value);
+    if (!c) { cur = []; ul.innerHTML = ''; note.textContent = q.value.trim() ? 'Formatas: 4 skaitmenys (vietovė) / blokas : sklypo nr., pvz. 1901/0123:456.' : ''; return; }
+    const lab = `${c.v}/${c.b}:${String(c.n).padStart(4, '0')}`;
+    cur = [{ cad: c, lab }]; sel = 0;
+    ul.innerHTML = `<li role="option" data-i="0" class="on"><b>Sklypas ${esc(lab)}</b><small>Kadastro numeris · Enter – rasti žemėlapyje</small></li>`; note.textContent = '';
+  }
+  async function goCad(r) {
+    note.textContent = 'Ieškoma…';
+    const f = await findCad(r.cad);
+    if (f.err) { note.textContent = f.err + (/^\d{12}$/.test(q.value.trim()) ? ' Jei tai unikalus numeris – įvesk kadastro numerį (jis yra registro išraše).' : ''); return; }
+    note.textContent = '';
+    if (!marker) { const el = document.createElement('div'); el.className = 'addr-pin'; marker = new maplibregl.Marker({ element: el, anchor: 'bottom' }); }
+    marker.setLngLat(f.ll).addTo(map);
+    window.ltOpenParcelAt?.(f.ll, { cad: r.lab, label: 'Rasta pagal kadastro nr. ' + esc(r.lab) });
+    if (window.innerWidth <= 700) close();
+  }
   let D = null, loading = null, idx = [], shard = {}, marker = null, sel = -1, cur = [];
   function load() {
     if (loading) return loading;
@@ -52,15 +91,19 @@ window.AddressSearch = function ({ map, esc, showCard, pointRows, button }) {
     note.textContent = q.value.trim() && !cur.length && D ? 'Nieko nerasta. Pabandyk be trumpinių arba su gyvenvietės pavadinimu.' : '';
   }
   let tmr = 0;
-  q.addEventListener('input', () => { clearTimeout(tmr); tmr = setTimeout(async () => { await load(); cur = search(q.value); sel = cur.length ? 0 : -1; render(); }, 120); });
+  q.addEventListener('input', () => { clearTimeout(tmr);
+    if (mode === 'addr' && looksCad(q.value)) setMode('cad');
+    if (mode === 'cad') { tmr = setTimeout(cadRender, 80); return; }
+    tmr = setTimeout(async () => { await load(); cur = search(q.value); sel = cur.length ? 0 : -1; render(); }, 120); });
   q.addEventListener('keydown', e => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { if (!cur.length) return; sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + cur.length) % cur.length; render(); e.preventDefault(); }
-    else if (e.key === 'Enter') { if (cur[sel]) go(cur[sel]); e.preventDefault(); }
+    else if (e.key === 'Enter') { if (mode === 'cad') { clearTimeout(tmr); cadRender(); } if (cur[sel]) go(cur[sel]); e.preventDefault(); }
     else if (e.key === 'Escape') close();
   });
   ul.addEventListener('click', e => { const li = e.target.closest('li[data-i]'); if (li && cur[+li.dataset.i]) go(cur[+li.dataset.i]); });
   box.querySelector('#addrX').onclick = close;
   async function go(r) {
+    if (r.cad) return goCad(r);
     const e = r.e;
     if (e.t === 'v' && !r.nr) return place(e.x, e.y, e.name, e.sub, null, 13.5, e.n + ' adresų');
     const key = (e.t === 's' ? 's' : 'v') + e.code;
@@ -91,16 +134,22 @@ window.AddressSearch = function ({ map, esc, showCard, pointRows, button }) {
   function place(x, y, title, sub, post, z, extra, warn) {
     if (!marker) { const el = document.createElement('div'); el.className = 'addr-pin'; marker = new maplibregl.Marker({ element: el, anchor: 'bottom' }); }
     marker.setLngLat([x, y]).addTo(map);
+    // konkretus namas → atidaroma jo sklypo kortelė (su paketais, 3D ir kt.); gyvenvietė ar gatvė – tik adreso kortelė
+    if (z >= 17 && window.ltOpenParcelAt) {
+      window.ltOpenParcelAt([x, y], { zoom: z, label: `Adresas: <b>${esc(title)}</b>, ${esc(sub)}${post ? ' · LT-' + String(post).padStart(5, '0') : ''}${warn ? `<br><small>${esc(warn)}</small>` : ''}`,
+        onFail: () => setTimeout(() => showCard(`<p class="eyebrow">Adresas</p><h3>${esc(title)}</h3><p class="muted">${esc(sub)}</p><p class="hint">Sklypo šioje vietoje nerasta – galbūt adresas yra ant valstybinės žemės be suformuoto sklypo.</p>${pointRows({ lng: x, lat: y })}`), 50) });
+      if (window.innerWidth <= 700) close(); return;
+    }
     map.flyTo({ center: [x, y], zoom: Math.max(map.getZoom(), z), speed: 1.6 });
     showCard(`<p class="eyebrow">Adresas</p><h3>${esc(title)}</h3><p class="muted">${esc(sub)}${post ? ' · LT-' + String(post).padStart(5, '0') : ''}${extra ? ' · ' + esc(extra) : ''}</p>${warn ? `<p class="hint">${esc(warn)}</p>` : ''}${pointRows({ lng: x, lat: y })}
       <p class="note">Šaltinis: Registrų centro adresų registras (INSPIRE, ${'2026-11'}).</p>`);
     if (window.innerWidth <= 700) close();
   }
-  function open() { box.hidden = false; button?.setAttribute('aria-pressed', 'true'); q.focus(); q.select(); load(); }
+  function open(m) { if (m === 'addr' || m === 'cad') setMode(m); box.hidden = false; button?.setAttribute('aria-pressed', 'true'); q.focus(); q.select(); load(); }
   function close() { box.hidden = true; button?.setAttribute('aria-pressed', 'false'); }
   if (button) button.onclick = e => { e.stopPropagation(); box.hidden ? open() : close(); };
   document.addEventListener('keydown', e => { if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) { e.preventDefault(); open(); } });
   // pasirinkto adreso smeigtukas dingsta, kai paspaudžiama kitur žemėlapyje
-  map.on('click', () => marker?.remove());
+  map.on('click', e => { if (e.originalEvent?.type) marker?.remove(); });
   return { open, close, clearMarker: () => marker?.remove() };
 };

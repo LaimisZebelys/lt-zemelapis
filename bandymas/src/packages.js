@@ -55,6 +55,7 @@ window.Packages = function (A) {
     .tools button.primary{background:#1f1e1c;color:#fff;border-color:#1f1e1c} .tools button:disabled{opacity:.55;cursor:default} .tools{align-items:center;justify-content:flex-end;max-width:340px} #zipProg{width:100%;text-align:right}
     .plan-vis{grid-template-columns:1.4fr 1fr} .zlist{list-style:none;margin:4px 0;padding:0;display:grid;gap:8px;font-size:13px} .zlist .sw{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:6px;vertical-align:-1px} .regs-all{margin:10px 0} .regs-all summary{cursor:pointer;font-weight:600;color:#5f5a52} .plan-legend{list-style:none;margin:0;padding:0;font-size:11.5px;display:grid;gap:3px} .plan-legend li{display:flex;gap:6px;align-items:center} .vis .plan-legend img{width:16px;height:16px;flex:none;border-radius:2px;max-height:none;aspect-ratio:auto;object-fit:contain;box-shadow:none;border:0}
     .sec{margin:10px 0 4px;break-inside:avoid} .sec-h{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12px;margin-bottom:2px} .sec-h span{color:#5f5a52}
+    .sheets{margin:10px 0 14px;padding:10px 12px;border:1px solid #ddd6c8;border-radius:10px;background:#faf8f3} .sheets small{display:block;margin:2px 0 6px} .sh-row{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:4px 0 8px;font-size:14px} .sh-row select{font:inherit;padding:3px 6px;border-radius:6px;border:1px solid #c9c4ba} .sheets .primary2{font:inherit;padding:7px 12px;border-radius:8px;border:0;background:#2f3a8f;color:#fff;cursor:pointer}
     .ctxrow{margin:6px 0} .ctxrow select{font:inherit;padding:3px 6px;border-radius:6px;border:1px solid #c9c4ba;margin-left:6px}
     .howto{margin:-10px 0 22px;border:1px solid #e3e0da;border-radius:8px;padding:8px 12px;background:#fbfaf8} .howto summary{cursor:pointer;font-weight:600} .howto table{margin-top:6px} .howto th{width:150px;vertical-align:top} .howto th small{font-weight:400;color:#7a756c} .howto td{font-size:12.5px}
     .facts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:-6px 0 22px} .facts:empty{display:none}
@@ -1046,13 +1047,28 @@ window.Packages = function (A) {
     s.innerHTML = `<h2>3D failai</h2><p class="hint noprint">Reljefas, horizontalės, ploto riba, pastatai, keliai ir takai, vanduo, kaimyniniai sklypai. Plotas ir aplinka – atskiri sluoksniai (RELJEFAS ir RELJEFAS_APLINKA), aplinką galima paslėpti. Koordinatės LKS94, aukščiai LAS07.</p>
       <p class="noprint ctxrow"><label>Aplinka aplink plotą <select id="ctxM"><option value="0">be aplinkos – tik plotas</option><option value="50">50 m</option><option value="100">100 m</option><option value="200">200 m</option></select></label> <small class="hint">Galioja failams ir ZIP.</small></p>
       <p class="noprint ctxrow"><label><input type="checkbox" id="bldDet"> Pastatai su sienomis, aukštais ir stogais</label> <small class="hint">Revit – atskiros sienos, perdangos ir stogas (šlaitinis, kur žinomas iš LiDAR). Rekomenduojama iki 0,5 km² su aplinka (~400 pastatų); didesniam plotui automatiškai – paprasti blokai.</small></p>
-      <p class="printonly hint">3D modelius (IFC – Revit, ArchiCAD; DXF – AutoCAD, Civil 3D; OBJ – Blender) su reljefu, horizontalėmis, ploto kontūru ir pastatais atsisiųsi svetainėje lt-zemelapis.lt – atsidarius šią ataskaitą, jos apačioje. PDF faile jų nėra.</p><div class="files"><button data-k="plan">2D planas (AutoCAD DXF su rėmeliu)</button><button data-k="ifc">IFC (Revit, ArchiCAD)</button><button data-k="dxf">DXF (AutoCAD, Civil 3D)</button><button data-k="obj">OBJ (Blender)</button><button data-k="glb">GLB (3D peržiūra)</button><button data-k="xml">LandXML (Civil 3D reljefas)</button></div><p class="hint" id="fprog"></p>`;
+      <p class="printonly hint">3D modelius (IFC – Revit, ArchiCAD; DXF – AutoCAD, Civil 3D; OBJ – Blender) su reljefu, horizontalėmis, ploto kontūru ir pastatais atsisiųsi svetainėje lt-zemelapis.lt – atsidarius šią ataskaitą, jos apačioje. PDF faile jų nėra.</p><div class="sheets noprint"><b>2D brėžiniai – gatavi lapai</b> <small class="hint">Kiekvienas vaizdas – atskiras lapas su rėmeliu, legenda ir spaudu: DXF (AutoCAD, tikros LKS94 koordinatės) ir PDF spausdinti tiksliu masteliu.</small>
+        <div class="sh-row"><label>Lapas <select id="shSize">${['A4', 'A3', 'A2', 'A1'].map(x => `<option>${x}</option>`).join('')}</select></label>
+        ${SHEET_VIEWS.map(([v, t, d]) => `<label title="${d}"><input type="checkbox" data-sv="${v}"> ${t}</label>`).join('')}</div>
+        <button data-k="sheets" class="primary2">Atsisiųsti lapus (DXF + PDF)</button></div><div class="files"><button data-k="plan">2D planas – visi sluoksniai (DXF)</button><button data-k="ifc">IFC (Revit, ArchiCAD)</button><button data-k="dxf">DXF (AutoCAD, Civil 3D)</button><button data-k="obj">OBJ (Blender)</button><button data-k="glb">GLB (3D peržiūra)</button><button data-k="xml">LandXML (Civil 3D reljefas)</button></div><p class="hint" id="fprog"></p>`;
     w.document.getElementById('m').appendChild(s);
     const sel = s.querySelector('#ctxM'); sel.value = localStorage.getItem('ltz-ctx-m') || '100';
     sel.onchange = () => localStorage.setItem('ltz-ctx-m', sel.value);
     const det = s.querySelector('#bldDet'); det.checked = localStorage.getItem('ltz-bld-det') !== '0';
     det.onchange = () => localStorage.setItem('ltz-bld-det', det.checked ? '1' : '0');
-    s.querySelector('.files').onclick = e => { const k = e.target.closest('[data-k]')?.dataset.k; if (k) A.exportFile(k, { ...poly, properties: { ...(poly.properties || {}), name: meta.fileName || meta.name } }, s.querySelector('#fprog'), { margin: +sel.value, detail: det.checked, sections: w.__secLines?.() }); };
+    const shSize = s.querySelector('#shSize'), sv = sheetPrefs(); shSize.value = sv.size;
+    s.querySelectorAll('[data-sv]').forEach(cb => cb.checked = sv.views.includes(cb.dataset.sv));
+    const saveSv = () => { try { localStorage.setItem('ltz-2d-sheets', JSON.stringify({ size: shSize.value, views: [...s.querySelectorAll('[data-sv]')].filter(x => x.checked).map(x => x.dataset.sv) })); } catch {} };
+    shSize.onchange = saveSv; s.querySelectorAll('[data-sv]').forEach(cb => cb.onchange = saveSv);
+    s.querySelector('[data-k="sheets"]').onclick = async () => {
+      const pr = s.querySelector('#fprog'), sh = sheetList(); if (!sh.length) { pr.textContent = 'Pažymėk bent vieną vaizdą.'; return; }
+      const r = await A.exportFile('plan', { ...poly, properties: { ...(poly.properties || {}), name: meta.fileName || meta.name } }, pr, { collect: true, margin: +sel.value, sections: w.__secLines?.(), sheets: sh });
+      if (!r?.files?.length) return;
+      const { zipSync } = await loadZip(), files = {}; for (const f of r.files) files[f.name] = [f.content, { level: 6 }];
+      window.__dl(safe(meta.name) + `_2D_lapai_${sh[0].size}.zip`, new Blob([zipSync(files)], { type: 'application/zip' }), 'application/zip');
+      pr.textContent = `Atsisiųsta: ${r.files.length} failai (${sh.length} lapai, ${sh[0].size}).`;
+    };
+    s.querySelector('.files').onclick = e => { const k = e.target.closest('.files [data-k]')?.dataset.k; if (k) A.exportFile(k, { ...poly, properties: { ...(poly.properties || {}), name: meta.fileName || meta.name } }, s.querySelector('#fprog'), { margin: +sel.value, detail: det.checked, sections: w.__secLines?.() }); };
   }
 
   async function nature(w, poly, meta) {
@@ -1187,7 +1203,11 @@ window.Packages = function (A) {
     ['Google Earth', 'KML', 'Failas → Atidaryti → kontūras.kml.']
   ];
   const howtoHtml = type => `<details class="howto noprint"${type === 'design' ? ' open' : ''}><summary>Kaip atsidaryti failus</summary><table>${HOWTO.filter(h => type === 'design' || !/IFC|DXF|OBJ/.test(h[1])).map(([pr, f, t]) => `<tr><th>${pr}<br><small>${f}</small></th><td>${t}</td></tr>`).join('')}</table></details>`;
-  const ZIPFMT = [['plan', '2D planas (DXF)'], ['sec', 'Pjūviai (DXF)'], ['ifc', 'IFC'], ['dxf', '3D DXF'], ['dxfrevit', 'DXF Revit planui'], ['pts', 'Reljefo taškai (CSV)'], ['obj', 'OBJ (Blender)'], ['glb', 'GLB'], ['xml', 'LandXML']];
+  const SHEET_VIEWS = [['situacija', 'Situacija', 'sklypas, kaimynai, pastatai, gatvės, pagrindinės horizontalės'], ['apribojimai', 'Apribojimai', 'apsaugos zonos, potvyniai, saugomos teritorijos, paveldas'],
+    ['reglamentai', 'Reglamentai', 'planų funkcinės zonos su aukščiu, tankiu, intensyvumu'], ['reljefas', 'Reljefas', 'horizontalės, nuolydžiai, pjūvių linijos'], ['visi', 'Visi sluoksniai (CAD)', 'vienas DXF su visais sluoksniais']];
+  const sheetPrefs = () => { try { const v = JSON.parse(localStorage.getItem('ltz-2d-sheets') || 'null'); if (v?.views) return v; } catch {} return { size: 'A3', views: ['situacija', 'apribojimai', 'reglamentai', 'reljefas'] }; };
+  const sheetList = () => { const v = sheetPrefs(); return v.views.map(view => ({ size: v.size, view })); };
+  const ZIPFMT = [['plan', '2D lapai (DXF + PDF)'], ['sec', 'Pjūviai (DXF)'], ['ifc', 'IFC'], ['dxf', '3D DXF'], ['dxfrevit', 'DXF Revit planui'], ['pts', 'Reljefo taškai (CSV)'], ['obj', 'OBJ (Blender)'], ['glb', 'GLB'], ['xml', 'LandXML']];
   const zipFmt = () => { try { const v = JSON.parse(localStorage.getItem('ltz-zip-fmt') || 'null'); if (Array.isArray(v)) return v; } catch {} return ZIPFMT.map(x => x[0]); };
   // ---------- visas paketas vienu ZIP failu ----------
   let fflateP = null;
@@ -1230,7 +1250,13 @@ window.Packages = function (A) {
       'Revit_atskaitos_taskas.txt': 'Kur Revit modelio pradžia yra LKS94 ir LAS07 sistemoje.',
       'obj': 'OBJ (Blender ir kt.): reljefas, pastatai, keliai, vanduo atskirais objektais; ribos ir sklypai – linijomis. Vietinės koordinatės metrais, aukščiai tikri.'
     };
-    const line = f => { const ext = /_pjuviai\.dxf$/.test(f) ? 'pjuviai' : /_2D_planas\.dxf$/.test(f) ? 'plan' : /_Revit_planas\.dxf$/.test(f) ? 'dxf_revit' : f.split('.').pop(); return `  ${f}\n      ${desc[f.split('/').pop()] || desc[ext] || ''}`; };
+    const SHD = { situacijos_planas: 'Situacijos planas: sklypas su ribos taškais ir kraštinėmis, kaimyniniai sklypai, pastatai, gatvės, pagrindinės horizontalės, medžiai, tinklai.',
+      apribojimu_planas: 'Apribojimų planas: apsaugos zonos (SŽNS), tinklai, pakrantės juostos, potvyniai, saugomos ir Natura 2000 teritorijos, paveldas, galima statybos zona.',
+      reglamentu_planas: 'Reglamentų planas: galiojančių planų funkcinės zonos (aukštis, tankis, intensyvumas), galima statybos zona.',
+      reljefo_planas: 'Reljefo planas: visos horizontalės su aukščiais, nuolydžiai sklype, pjūvių linijos.' };
+    const shLine = f => { const m = f.match(/_(A[1-4])_([a-z_]+?)(_planas)?\.(dxf|pdf)$/); if (!m) return null; const key = m[2] + (m[3] || ''); const d = SHD[key] || (key === '2D_planas' ? desc.plan : '');
+      return d ? `${d} Lapas ${m[1]}. ${m[4] === 'pdf' ? 'PDF – spausdinti 100 % dydžiu (ne „pritaikyti lapui“), tada mastelis tikslus.' : 'DXF – AutoCAD, LKS94 tikromis koordinatėmis, rėmelis ir legenda modelio erdvėje.'}` : null; };
+    const line = f => { const sl = shLine(f); if (sl) return `  ${f}\n      ${sl}`; const ext = /_pjuviai\.dxf$/.test(f) ? 'pjuviai' : /_2D_planas\.dxf$/.test(f) ? 'plan' : /_Revit_planas\.dxf$/.test(f) ? 'dxf_revit' : f.split('.').pop(); return `  ${f}\n      ${desc[f.split('/').pop()] || desc[ext] || ''}`; };
     return `LIETUVOS ŽEMĖLAPIS · ${TITLES[type].toUpperCase()}
 ${meta.name}
 Ataskaitos Nr. ${meta.no} · parengta ${d} · lt-zemelapis.lt
@@ -1286,9 +1312,10 @@ ${meta.detNote ? '  ' + meta.detNote[0].toUpperCase() + meta.detNote.slice(1) + 
       for (const [k, o] of [['plan', {}], ['ifc', {}], ['dxf', {}], ['dxf', { revit: true }], ['obj', {}], ['glb', {}], ['xml', {}]]) {
         if (!want.has(o.revit ? 'dxfrevit' : k)) continue;
         pr.textContent = o.revit ? 'Kuriamas DXF planas Revit programai…' : k === 'plan' ? 'Kuriamas 2D planas…' : `Kuriamas ${k.toUpperCase()}…`;
-        const r = await A.exportFile(k, { ...poly, properties: { ...(poly.properties || {}), name: meta.fileName || meta.name } }, pr, { collect: true, margin, detail: w.document.getElementById('bldDet')?.checked ?? true, sections: w.__secLines?.(), ...o });
+        const r = await A.exportFile(k, { ...poly, properties: { ...(poly.properties || {}), name: meta.fileName || meta.name } }, pr, { collect: true, margin, detail: w.document.getElementById('bldDet')?.checked ?? true, sections: w.__secLines?.(), ...(k === 'plan' ? { sheets: sheetList().length ? sheetList() : [{ size: 'A3', view: 'visi' }] } : {}), ...o });
         if (r?.detailNote) detNote = r.detailNote;
         if (!r) continue;
+        if (r.files) { for (const x of r.files) add('2D/' + x.name, x.content); continue; }
         add(`${k === 'plan' ? '2D' : '3D'}/${r.name}`, typeof r.content === 'string' ? r.content : r.content instanceof Blob ? new Uint8Array(await r.content.arrayBuffer()) : r.content);
         // spalvos Blender ir kitoms programoms
         if (k === 'obj') add(`3D/${r.name.replace(/\.obj$/, '.mtl')}`, MTL);
