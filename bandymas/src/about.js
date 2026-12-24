@@ -5,6 +5,7 @@
   const CONTACT_EMAIL = ['lt.zemelapis', 'gmail.com'].join('@');
   const DONATE_URL = '';      // aukų nuoroda (Contribee, Buy Me a Coffee ir pan.) – kai bus sukurta paskyra
   const NEWS = [
+    ['2026-12-24', 'Telefone meniu ir legendos aukštį lengviau keisti: rankenėlė didesnė (patogu pagauti pirštu), tempiant paryškinama; dukart bakstelėjus – per visą ekraną.'],
     ['2026-12-24', 'Paketai telefone: viršuje mygtukas „← Grįžti į žemėlapį“ (programėlėje anksčiau nebuvo kaip išeiti), lentelės ir grafikai nebeišlenda už ekrano – plačios lentelės slenkamos į šoną.'],
     ['2026-12-24', 'Įdiegtoje programėlėje (iPhone, iOS 26) viršutinė juosta nebeužsilieja (reikia programėlę pridėti prie pradžios ekrano iš naujo); telefone juosta šiek tiek aukštesnė.'],
     ['2026-12-24', 'Žemėlapį galima įdiegti kaip programėlę: „Dalintis“ → „Įdiegti“ (Android ir kompiuteryje – vienu paspaudimu, iPhone – trumpa instrukcija). Telefone, apsilankius kelis kartus, kartą pasiūloma apačioje.'],
