@@ -394,7 +394,7 @@ window.Packages = function (A) {
   //            + savi pjūviai: plane spustelėjus du taškus (iki 8), su pastatais; visi pjūviai – DXF brėžiniu ----------
   const SEC_COL = ['#d1421b', '#1c6dd0', '#2b8a3e', '#ae3ec9', '#e8590c', '#0c8599', '#5c940d', '#c2255c', '#364fc7', '#862e9c'];
   const SEC_MAX = 8;
-  async function profilesHtml(poly, w) {
+  async function profilesHtml(poly, w, preset = []) {
     const c = turf.centroid(poly).geometry.coordinates, kx = Math.cos(c[1] * Math.PI / 180) * 111320, ky = 110574;
     const toXY = ([lo, la]) => [(lo - c[0]) * kx, (la - c[1]) * ky], toLL = ([x, y]) => [c[0] + x / kx, c[1] + y / ky];
     let V = (poly.geometry.type === 'Polygon' ? [poly.geometry.coordinates] : poly.geometry.coordinates).flatMap(p => p[0]).map(toXY);
@@ -436,6 +436,8 @@ window.Packages = function (A) {
     };
     secs.forEach(calc);
     const st = { secs, user: [], res, blds, toXY, toLL, poly };
+    // pjūviai, nubraižyti žemėlapyje prieš atidarant paketą ([[lon,lat],[lon,lat]])
+    for (const [a, b] of (preset || []).slice(0, SEC_MAX)) st.user.push(calc(mkLine(toXY(a), toXY(b), String.fromCharCode(67 + st.user.length))));
     const zRange = () => { const all = st.secs.concat(st.user).flatMap(q => q.pts.map(p => p[1]).filter(z => z !== null).concat(q.bld.map(bb => { const z = q.pts.find(p => p[0] >= bb[0] && p[1] !== null)?.[1]; return z != null ? z + bb[2] : null; }).filter(z => z != null))); if (!all.length) return null; let lo = Math.min(...all), hi = Math.max(...all); const zr = Math.max(2, hi - lo); return [lo - zr * 0.15, hi + zr * 0.1]; };
     if (!zRange()) return '';
     // planas su pjūvių linijomis (spustelėjus – savi pjūviai)
@@ -524,6 +526,7 @@ window.Packages = function (A) {
     if (w) setTimeout(() => {
       const root = w.document.getElementById('secTool'); if (!root) return;
       w.__secDxf = () => st.dxf();
+      w.__secLines = () => st.secs.concat(st.user).map(q => ({ lab: q.lab, a: toLL(q.p0), b: toLL(q.p1) }));
       let pending = null;
       const redraw = () => {
         root.querySelector('.secplan').innerHTML = planSvgSec(pending);
@@ -1000,7 +1003,7 @@ window.Packages = function (A) {
         const t = await terrainStats(poly);
         return row('Aukštis centre', fmt(t.center, 1) + ' m') + row('Žemiausias / aukščiausias taškas', `${fmt(t.min, 1)} / ${fmt(t.max, 1)} m`) + row('Aukščių skirtumas', fmt(t.max - t.min, 1) + ' m')
           + row('Vidutinis nuolydis', fmt(t.mean, 1) + '°') + row('Didžiausias nuolydis', fmt(t.maxS, 1) + '°')
-          + await profilesHtml(poly, w).catch(e => { console.warn('pjūviai', e); return `<p class="hint">Pjūvių nepavyko paruošti: ${esc(e.message || String(e))}</p>`; }) + `<p class="src">Aukščiai – atviras aukščių modelis (žingsnis ~${fmt(t.step, 1)} m), aukščių sistema LAS07. Tikslesniam projektavimui reikalinga topografinė nuotrauka.</p>`;
+          + await profilesHtml(poly, w, meta?.sections).catch(e => { console.warn('pjūviai', e); return `<p class="hint">Pjūvių nepavyko paruošti: ${esc(e.message || String(e))}</p>`; }) + `<p class="src">Aukščiai – atviras aukščių modelis (žingsnis ~${fmt(t.step, 1)} m), aukščių sistema LAS07. Tikslesniam projektavimui reikalinga topografinė nuotrauka.</p>`;
       }),
       section(w, 'Gruntai, dirvožemis ir žemės danga', geoSec(poly, ['litho', 'geom', 'soil', 'erosion', 'peat', 'corine', 'agri', 'gwb'])),
       section(w, 'Apribojimai', () => constraintsHtml(poly, area)),
@@ -1049,7 +1052,7 @@ window.Packages = function (A) {
     sel.onchange = () => localStorage.setItem('ltz-ctx-m', sel.value);
     const det = s.querySelector('#bldDet'); det.checked = localStorage.getItem('ltz-bld-det') !== '0';
     det.onchange = () => localStorage.setItem('ltz-bld-det', det.checked ? '1' : '0');
-    s.querySelector('.files').onclick = e => { const k = e.target.closest('[data-k]')?.dataset.k; if (k) A.exportFile(k, { ...poly, properties: { ...(poly.properties || {}), name: meta.fileName || meta.name } }, s.querySelector('#fprog'), { margin: +sel.value, detail: det.checked }); };
+    s.querySelector('.files').onclick = e => { const k = e.target.closest('[data-k]')?.dataset.k; if (k) A.exportFile(k, { ...poly, properties: { ...(poly.properties || {}), name: meta.fileName || meta.name } }, s.querySelector('#fprog'), { margin: +sel.value, detail: det.checked, sections: w.__secLines?.() }); };
   }
 
   async function nature(w, poly, meta) {
@@ -1145,7 +1148,15 @@ window.Packages = function (A) {
 
   // ---------- viešoji dalis ----------
   // kind: 'parcel' | 'drawing' | 'admin'; meta: { name, props, lvl, parent, fileName }
+  // prieš projektuotojo paketą – pasiūlymas nusibraižyti savus pjūvius žemėlapyje (jie pateks į ataskaitą ir ZIP)
   function open(type, feature, meta = {}) {
+    if (type === 'design' && !meta.sections && !meta.noAsk && A.askSections && feature?.geometry?.type?.includes('Polygon')) {
+      A.askSections(feature, sections => openNow(type, feature, { ...meta, sections, noAsk: true }));
+      return;
+    }
+    return openNow(type, feature, meta);
+  }
+  function openNow(type, feature, meta = {}) {
     const name = meta.name || feature.properties?.name || 'Teritorija', no = docNo(feature);
     const w = openWindow(type, name, no); if (!w) return;
     // santraukos langeliai po antrašte
@@ -1275,7 +1286,7 @@ ${meta.detNote ? '  ' + meta.detNote[0].toUpperCase() + meta.detNote.slice(1) + 
       for (const [k, o] of [['plan', {}], ['ifc', {}], ['dxf', {}], ['dxf', { revit: true }], ['obj', {}], ['glb', {}], ['xml', {}]]) {
         if (!want.has(o.revit ? 'dxfrevit' : k)) continue;
         pr.textContent = o.revit ? 'Kuriamas DXF planas Revit programai…' : k === 'plan' ? 'Kuriamas 2D planas…' : `Kuriamas ${k.toUpperCase()}…`;
-        const r = await A.exportFile(k, { ...poly, properties: { ...(poly.properties || {}), name: meta.fileName || meta.name } }, pr, { collect: true, margin, detail: w.document.getElementById('bldDet')?.checked ?? true, ...o });
+        const r = await A.exportFile(k, { ...poly, properties: { ...(poly.properties || {}), name: meta.fileName || meta.name } }, pr, { collect: true, margin, detail: w.document.getElementById('bldDet')?.checked ?? true, sections: w.__secLines?.(), ...o });
         if (r?.detailNote) detNote = r.detailNote;
         if (!r) continue;
         add(`${k === 'plan' ? '2D' : '3D'}/${r.name}`, typeof r.content === 'string' ? r.content : r.content instanceof Blob ? new Uint8Array(await r.content.arrayBuffer()) : r.content);

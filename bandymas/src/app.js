@@ -207,7 +207,8 @@ async function init() {
     osmNets = OsmNetworks({ map, root: box, esc, fmt, pointRows, beforeLayer: 'dr-hit', showCard: html => { cardFeature = null; setSel(null); showCard(html); } }); }
   try {
     pkgs = Packages({ map, esc, fmt, fmtArea, fmtLen, data, geo, buildings, plans, populationIn, parentOf, demTiles: C.dem.tiles,
-      senPop: loadSenPop, popReady: () => loadPopGrid(), highlight: f => setSel(f), exportFile: (k, f, prog, o) => exportCurrent(k, f, prog, o) });
+      senPop: loadSenPop, popReady: () => loadPopGrid(), highlight: f => setSel(f), exportFile: (k, f, prog, o) => exportCurrent(k, f, prog, o),
+      askSections: window.SecAsk ? (() => { const ask = SecAsk({ map, esc }); return (f, cb) => { hideCard?.(); ask(f, cb); }; })() : null });
     window.ltPkgs = pkgs;
   } catch (e) { console.warn('paketai', e); }
   try { AddressSearch({ map, esc, pointRows, button: $('#addrBtn'), showCard: html => { cardFeature = null; setSel(null); showCard(html); } }); } catch (e) { console.warn('adresai', e); }
@@ -942,7 +943,7 @@ function liveMeasure(ids) {
 }
 
 // 2D situacijos planas (DXF, LKS94): reljefas → horizontalės, pastatai, sklypai ir gatvės, OSM, SŽNS zonos, tinklai, LiDAR medžiai, triukšmas
-async function planDxf(f, prog) {
+async function planDxf(f, prog, opts = {}) {
   const [bw, bs, be, bn] = turf.bbox(f), [Ea, Na] = toLKS94(bw, bs), [Eb, Nb] = toLKS94(be, bn), size = Math.max(Eb - Ea, Nb - Na);
   const margin = Math.max(30, Math.min(150, size * 0.3)), bf = turf.buffer(f, margin / 1000, { units: 'kilometers', steps: 8 });
   const area = bf.geometry.type === 'Polygon' ? bf : turf.feature(bf.geometry);
@@ -996,7 +997,7 @@ async function planDxf(f, prog) {
   ]);
   for (const a of osm.addr || []) if (turf.booleanPointInPolygon(a.c, area)) points.push({ layer: 'ADRESAI', c: a.c, label: a.n });
   prog.textContent = 'Braižomas planas…';
-  const out = Plan2D.dxf({ poly: f, props: f.properties || {}, name: f.properties?.name || '', area, mesh: res.mesh, ground: res.ground, buildings: b.list, lines: extras?.lines || [], osm, zones, nets, trees, noise, areas, points });
+  const out = Plan2D.dxf({ poly: f, props: f.properties || {}, name: f.properties?.name || '', area, mesh: res.mesh, ground: res.ground, buildings: b.list, lines: extras?.lines || [], osm, zones, nets, trees, noise, areas, points, sections: opts.sections || [] });
   prog.textContent = `Paruoštas 2D planas: pastatų ${fmt(b.list.length)}, apsaugos zonų ${zones.length}${trees.length ? ', medžių ' + fmt(trees.length) : ''}.`;
   return out;
 }
@@ -1007,7 +1008,7 @@ async function exportCurrent(kind, f = cardFeature?.f, prog = $('#prog'), opts =
   // opts.collect – failas negrąžinamas atsisiuntimui, o grąžinamas (paketo ZIP failui)
   let got = null; const download = (name, content, type) => opts.collect ? (got = { name, content, type }) : window.__dl(name, content, type);
   if (kind === 'plan') {
-    try { const base = (f.properties?.name || f.properties?.cadastral_number || 'planas').replace(/[^\p{L}\p{N} _-]/gu, '').trim().replace(/\s+/g, '_') || 'planas'; const c = await planDxf(f, prog); if (opts.collect) return { name: base + '_2D_planas.dxf', content: c, type: 'application/dxf' }; window.__dl(base + '_2D_planas.dxf', c, 'application/dxf'); }
+    try { const base = (f.properties?.name || f.properties?.cadastral_number || 'planas').replace(/[^\p{L}\p{N} _-]/gu, '').trim().replace(/\s+/g, '_') || 'planas'; const c = await planDxf(f, prog, opts); if (opts.collect) return { name: base + '_2D_planas.dxf', content: c, type: 'application/dxf' }; window.__dl(base + '_2D_planas.dxf', c, 'application/dxf'); }
     catch (e) { console.error(e); prog.textContent = 'Nepavyko paruošti 2D plano: ' + (e.message || e); }
     return null;
   }
@@ -1371,6 +1372,7 @@ function bindUI() {
   // (dvigubas spragtelėjimas – priartinimas ar 3D sukimas), kortelė neatidaroma
   let pendingClick = null;
   map.on('click', e => {
+    if (window.ltSecMode) return;   // brėžiami pjūviai prieš paketą (sec-ask.js)
     const real = e.originalEvent && 'clientX' in e.originalEvent;
     if (!real || tool !== 'static' || editing || drawings?.isGeom()) return handleClick(e);
     if (skipClick) { skipClick = false; return; }
