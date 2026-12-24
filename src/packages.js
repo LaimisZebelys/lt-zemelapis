@@ -108,7 +108,16 @@ window.Packages = function (A) {
     @media(max-width:640px){.sun3{grid-template-columns:1fr}}
     .zipfmt{display:inline-block;position:relative;font-size:13px} .zipfmt summary{cursor:pointer;padding:6px 10px;border:1px solid #ccc;border-radius:6px;background:#fff} .zipfmt[open]>label,.zipfmt small{display:block} .zipfmt[open]{background:#fff;border:1px solid #ddd;border-radius:6px;padding:4px 8px 6px} .zipfmt label{margin:3px 0;white-space:nowrap}
     i.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;opacity:.7;vertical-align:-1px}
-    @media(max-width:640px){.page{padding:20px 16px}.grid2,.map{grid-template-columns:1fr}}`;
+    @media(max-width:640px){.page{padding:14px 14px 32px}.grid2,.map{grid-template-columns:1fr}
+      .vis,.grid2,.map,.sun3,.plan-vis{grid-template-columns:minmax(0,1fr)!important} .vis>*,.map>*,.grid2>*{min-width:0}
+      svg{max-width:100%;height:auto} table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
+      header{flex-direction:column;gap:10px} .tools{max-width:none;justify-content:flex-start} #zipProg{text-align:left} h1{font-size:21px}
+      .facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    .backbar{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:10px;margin:-32px -40px 16px;padding:8px 14px;padding-top:calc(8px + env(safe-area-inset-top,0px));background:#1f1e1c;color:#fff}
+    .backbar button{font:600 14px Inter,sans-serif;background:#fff;color:#1f1e1c;border:0;border-radius:8px;padding:7px 12px;cursor:pointer}
+    .backbar span{font-size:12px;opacity:.75;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    @media(max-width:640px){.backbar{margin:-14px -14px 12px}}
+    @media print{.backbar{display:none}}`;
   const row = (k, v) => v == null || v === '' ? '' : `<div class="kv"><span>${k}</span><b>${v}</b></div>`;
   const pct = (a, tot) => tot ? fmt(a / tot * 100, a / tot < 0.1 ? 1 : 0) + ' %' : '–';
   // ---------- grafikai (SVG, spausdinami) ----------
@@ -208,7 +217,8 @@ window.Packages = function (A) {
     const today = new Date().toLocaleDateString('lt-LT');
     const pageBoxes = `@page{@bottom-left{content:"lt-zemelapis.lt · ${esc(TITLES[type])} · Nr. ${no}";font:9px Inter,sans-serif;color:#6b665e}@bottom-right{content:"Puslapis " counter(page) " iš " counter(pages);font:9px Inter,sans-serif;color:#6b665e}}`;
     w.document.write(`<!doctype html><html lang="lt"><head><meta charset="utf-8"><title>${esc(TITLES[type])} – ${esc(name)}</title>
-      <meta name="viewport" content="width=device-width,initial-scale=1"><style>${CSS}${pageBoxes}</style></head><body><div class="page">
+      <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>${CSS}${pageBoxes}</style></head><body><div class="page">
+      <div class="backbar noprint"><button type="button" onclick="window.close();setTimeout(function(){if(!window.closed){history.length>1?history.back():document.querySelector('.backbar span').textContent='Uždaryk šį langą naršyklės mygtuku'}},400)">← Grįžti į žemėlapį</button><span>${esc(TITLES[type])}</span></div>
       <header><div><div class="brand">Lietuvos žemėlapis · ${esc(TITLES[type])}</div><h1>${esc(name)}</h1><p class="sub">Parengta ${today} · Nr. ${no} · lt-zemelapis.lt</p></div>
       <div class="tools"><button class="primary" onclick="print()">Spausdinti / PDF</button><button id="zipBtn" disabled title="Ataskaita, 3D failai, kontūras ir aprašas viename ZIP faile">Ruošiama…</button>${type === 'design' ? `<details class="zipfmt"><summary>Formatai ZIP'e</summary>${ZIPFMT.map(([k, t]) => `<label><input type="checkbox" data-zf="${k}"${zipFmt().includes(k) ? ' checked' : ''}> ${t}</label>`).join('')}<small class="hint">Pasirinkimas atsimenamas. Mažiau formatų – mažesnis failas ir greičiau.</small></details>` : ''}<span id="zipProg" class="hint"></span></div></header>
       <div class="facts" id="facts"></div>
@@ -1190,7 +1200,7 @@ ${meta.detNote ? '  ' + meta.detNote[0].toUpperCase() + meta.detNote.slice(1) + 
     const add = (path, data) => { files[path] = [typeof data === 'string' ? strToU8(data) : data instanceof ArrayBuffer ? new Uint8Array(data) : data, { level: /\.(png|jpe?g|zip)$/.test(path) ? 0 : 6 }]; list.push(path); };
     // ataskaita – šio lango kopija be mygtukų
     const doc = w.document.documentElement.cloneNode(true);
-    doc.querySelectorAll('.tools,.files,script,iframe').forEach(e => e.remove());
+    doc.querySelectorAll('.tools,.files,.backbar,script,iframe').forEach(e => e.remove());
     add('ataskaita.html', '<!doctype html>\n' + doc.outerHTML);
     add('kontūras/kontūras.geojson', JSON.stringify({ type: 'FeatureCollection', features: [{ type: 'Feature', properties: { pavadinimas: meta.name, ataskaita: meta.no, plotas_m2: Math.round(turf.area(poly)) }, geometry: poly.geometry }] }));
     add('kontūras/kontūras.kml', kmlOf(poly, meta.name));

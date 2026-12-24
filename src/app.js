@@ -208,6 +208,7 @@ async function init() {
   try {
     pkgs = Packages({ map, esc, fmt, fmtArea, fmtLen, data, geo, buildings, plans, populationIn, parentOf, demTiles: C.dem.tiles,
       senPop: loadSenPop, popReady: () => loadPopGrid(), highlight: f => setSel(f), exportFile: (k, f, prog, o) => exportCurrent(k, f, prog, o) });
+    window.ltPkgs = pkgs;
   } catch (e) { console.warn('paketai', e); }
   try { AddressSearch({ map, esc, pointRows, button: $('#addrBtn'), showCard: html => { cardFeature = null; setSel(null); showCard(html); } }); } catch (e) { console.warn('adresai', e); }
   try {
