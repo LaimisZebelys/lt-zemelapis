@@ -1,5 +1,6 @@
 {
 const C = window.CONFIG;
+const URL_OPEN = (() => { const q = new URLSearchParams(location.search); const o = { kad: q.get('kad'), g: q.get('g'), nm: q.get('nm'), pkg: q.get('pkg') }; if (o.kad || o.g) { window.__ltNoWelcome = true; return o; } return null; })();   // „Tęsti kompiuteryje“ nuoroda
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -10,6 +11,7 @@ const ls = {
 };
 window.__dl = (n, c, t) => download(n, c, t);
 function download(name, content, type) {
+  if (window.ltHandoff) return ltHandoff.download(name, content, type);   // telefone – „Siųsti sau“ langelis
   const url = URL.createObjectURL(new Blob([content], { type }));
   const a = Object.assign(document.createElement('a'), { href: url, download: name });
   document.body.append(a); a.click(); a.remove();
@@ -1505,6 +1507,26 @@ function bindUI() {
   })();
   // paieškai (adresas, kadastro nr.): nuskrenda, įjungia sklypus ir atidaro to sklypo kortelę kaip paspaudus
   // cad – jei žinomas kadastro numeris, sklypas atrenkamas pagal jį (taškas gali būti šalia ribos)
+  // atidarius „Tęsti kompiuteryje“ nuorodą: tas pats sklypas (pagal kadastro nr.) ar savas plotas ir mygtukas paketui atidaryti
+  if (URL_OPEN) setTimeout(async () => {
+    const PK = { design: 'Projektuotojo paketą', nature: 'Gamtos ir žemės paketą', overview: 'Teritorijos apžvalgą' }, pk = PK[URL_OPEN.pkg] ? URL_OPEN.pkg : 'design';
+    const btn = attr => `<button class="primary" ${attr}="${pk}" style="margin-top:6px">Atidaryti ${PK[pk]}</button>`;
+    try { history.replaceState(null, '', location.pathname + location.hash); } catch {}
+    if (URL_OPEN.kad) {
+      for (let i = 0; i < 50 && !window.ltAddr?.findCad; i++) await new Promise(r => setTimeout(r, 200));
+      const f = await window.ltAddr?.findCad?.(URL_OPEN.kad);
+      if (f?.ll) window.ltOpenParcelAt(f.ll, { cad: f.lab, label: `Atidaryta iš nuorodos – sklypas ${esc(f.lab)}.<br>${btn('data-act-pkg')}` });
+      else showCard(`<p class="eyebrow">Nuoroda</p><h3>Sklypo ${esc(URL_OPEN.kad)} nerasta</h3><p class="muted">${esc(f?.err || '')}</p>`);
+    } else if (URL_OPEN.g) {
+      let geom = null; try { geom = ltHandoff.decGeom(URL_OPEN.g); } catch {}
+      if (!geom) return;
+      const feat = { type: 'Feature', properties: { name: URL_OPEN.nm || 'Savas plotas' }, geometry: geom };
+      if (!map.getSource('url-shape')) { map.addSource('url-shape', { type: 'geojson', data: feat }); map.addLayer({ id: 'url-shape', type: 'line', source: 'url-shape', paint: { 'line-color': '#e8b04b', 'line-width': 3 } }); }
+      map.fitBounds(turf.bbox(feat), { padding: 80, maxZoom: 18 });
+      showCard(`<p class="eyebrow">Atidaryta iš nuorodos</p><h3>${esc(feat.properties.name)}</h3><p class="muted">Plotas ${fmtArea(turf.area(feat))}</p>${btn('data-url-pkg')}`);
+      $('#cardBody').querySelector('[data-url-pkg]')?.addEventListener('click', () => pkgs?.open(pk, feat, { name: feat.properties.name }));
+    }
+  }, 600);
   window.ltOpenParcelAt = (ll, { cad, zoom = 17.5, onFail, label } = {}) => {
     ll = maplibregl.LngLat.convert(ll);
     const c = $('#lyr-parcels'); if (c && !c.checked) { c.checked = true; c.dispatchEvent(new Event('change')); }

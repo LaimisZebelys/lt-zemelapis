@@ -30,6 +30,6 @@
   }
   window.showWelcome = show;
   let seen = false; try { seen = !!localStorage.getItem(KEY); } catch (e) {}
-  const start = () => { if (!seen && !/[?&](nowelcome|[blse]=)/.test(location.search)) show(); };
+  const start = () => { if (!seen && !window.__ltNoWelcome && !/[?&](nowelcome|[blse]=|kad=|g=)/.test(location.search)) show(); };
   if (window.ltMap?.loaded()) start(); else setTimeout(function wait() { window.ltMap?.loaded() ? start() : setTimeout(wait, 300); }, 300);
 })();

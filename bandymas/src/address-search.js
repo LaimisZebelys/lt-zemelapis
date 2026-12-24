@@ -151,5 +151,7 @@ window.AddressSearch = function ({ map, esc, showCard, pointRows, button }) {
   document.addEventListener('keydown', e => { if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) { e.preventDefault(); open(); } });
   // pasirinkto adreso smeigtukas dingsta, kai paspaudžiama kitur žemėlapyje
   map.on('click', e => { if (e.originalEvent?.type) marker?.remove(); });
-  return { open, close, clearMarker: () => marker?.remove() };
+  // kitiems moduliams: kadastro numeris → vieta ({ ll, lab } arba { err })
+  const findCadStr = async str => { const c = parseCad(str); if (!c) return { err: 'Netinkamas kadastro numerio formatas.' }; const lab = `${c.v}/${c.b}:${String(c.n).padStart(4, '0')}`; return { ...(await findCad(c)), lab }; };
+  return { open, close, clearMarker: () => marker?.remove(), findCad: findCadStr };
 };
