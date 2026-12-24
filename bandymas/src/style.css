@@ -611,6 +611,7 @@ body.hist-on #legendDock{display:none}
 }
 /* teminiai sluoksniai ir paslaugos */
 .tem-box{margin-top:8px}
+#envGrp .env-about{margin:2px 0 8px;font-size:12px} #envGrp .env-about summary{cursor:pointer;color:var(--muted);font-weight:400;font-size:12px;padding:4px 2px} #envGrp .env-about summary::before{transform:none;content:"ⓘ"} #envGrp .env-about .hint{margin:4px 0 0}
 .tem-grp .note{margin:4px 0 0}
 details.serv{border-top:1px solid var(--line);padding:6px 0}
 details.serv summary{cursor:pointer;font-weight:600}

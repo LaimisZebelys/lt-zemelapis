@@ -93,7 +93,7 @@
     for (const g of DEFS) {
       const host = g.menu && document.querySelector(g.menu); if (!host) continue;
       let box = host.querySelector(':scope > .tem-box');
-      if (!box) { box = document.createElement('div'); box.className = 'tem-box'; const op = host.querySelector(':scope > .geo-op'); op ? host.insertBefore(box, op) : host.append(box); }
+      if (!box) { box = document.createElement('div'); box.className = 'tem-box'; const op = host.querySelector(':scope > .geo-op'); op ? host.insertBefore(box, op) : host.append(box); const env = host.querySelector(':scope > #envGrp'); if (env) box.after(env); }
       box.insertAdjacentHTML('beforeend', `<details class="geo-grp tem-grp"${g.open ? ' open' : ''}><summary>${esc(g.group)} <span class="geo-n"></span></summary>${g.items.map(l => l.chips ? chipBtns(l) :
         `<label class="row"><input type="checkbox" data-tem="${l.id}"> ${esc(l.label)}${l.hint ? ` <small>${esc(l.hint)}</small>` : ''}</label>`).join('')}<p class="note tem-note" hidden></p></details>`);
     }
