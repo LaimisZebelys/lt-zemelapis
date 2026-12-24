@@ -45,7 +45,7 @@
   function showHint() {
     if (!can() || hint) return;
     hint = document.createElement('div'); hint.id = 'instHint';
-    hint.innerHTML = `<img src="/ikonos/ikona-192.png" alt="" width="36" height="36"><span><b>Žemėlapis kaip programėlė</b><small>Pridėk prie pradžios ekrano – atsidarys vienu paspaudimu</small></span>
+    hint.innerHTML = `<img src="${document.querySelector('link[rel=apple-touch-icon]')?.getAttribute('href') || '/ikonos/ikona-192.png'}" alt="" width="36" height="36"><span><b>Žemėlapis kaip programėlė</b><small>Pridėk prie pradžios ekrano – atsidarys vienu paspaudimu</small></span>
       <button class="inst-go">Įdiegti</button><button class="iconbtn inst-x" aria-label="Nerodyti">×</button>`;
     document.body.append(hint);
     hint.querySelector('.inst-go').onclick = () => { ls.set('ltz-inst-hint', 'done'); run(); };

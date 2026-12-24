@@ -7,15 +7,20 @@ Pastaba: duomenys (data/) bendri – jų pakeitimai matomi iškart abiejose vers
 import os, re, shutil, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); B = os.path.join(ROOT, 'bandymas')
 MARK = '<!-- BANDYMAS -->'
+# atskiros programėlės: vieša ir bandomoji (savas manifestas, ikona su juosta „BANDYMAS“)
+PUB_APP = '<link rel="apple-touch-icon" href="/ikonos/ikona-180.png">\n<link rel="manifest" href="/manifest.webmanifest">\n<meta name="apple-mobile-web-app-title" content="LT žemėlapis">'
+STG_APP = '<link rel="apple-touch-icon" href="/ikonos/bandymas-180.png">\n<link rel="manifest" href="/bandymas/manifest.webmanifest">\n<meta name="apple-mobile-web-app-title" content="LT bandymas">'
 def to_staging(html):
     html = html.replace('<head>', '<head>\n' + MARK + '\n<base href="../">\n<meta name="robots" content="noindex">', 1)
     html = re.sub(r'(src|href)="src/', r'\1="bandymas/src/', html)
     html = html.replace('<body>', '<body>\n<div id="stagingBadge" style="position:fixed;left:8px;bottom:44px;z-index:60;background:#c1121f;color:#fff;font:600 12px sans-serif;padding:4px 9px;border-radius:6px">BANDYMAS – ne vieša versija</div>', 1)
+    html = html.replace(PUB_APP, STG_APP)
     return html.replace('<title>Lietuvos žemėlapis</title>', '<title>BANDYMAS – Lietuvos žemėlapis</title>')
 def to_public(html):
     html = html.replace('\n' + MARK + '\n<base href="../">\n<meta name="robots" content="noindex">', '')
     html = re.sub(r'(src|href)="bandymas/src/', r'\1="src/', html)
     html = re.sub(r'\n<div id="stagingBadge"[^\n]*</div>', '', html)
+    html = html.replace(STG_APP, PUB_APP)
     return html.replace('<title>BANDYMAS – Lietuvos žemėlapis</title>', '<title>Lietuvos žemėlapis</title>')
 cmd = sys.argv[1] if len(sys.argv) > 1 else ''
 if cmd == 'atnaujinti':

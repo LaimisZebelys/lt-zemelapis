@@ -1,0 +1,60 @@
+// Įdiegimas kaip programėlė: Android / kompiuteryje – naršyklės įdiegimo langas, iPhone – trumpa instrukcija.
+// Mygtukas – „Dalintis“ lange; telefone nuo 3-iojo apsilankymo kartą parodomas nedidelis pasiūlymas apačioje.
+(() => {
+  const ls = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+  const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const mobile = matchMedia('(max-width: 760px), (pointer: coarse)').matches;
+  let deferred = window.__bip || null;
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; });
+  addEventListener('appinstalled', () => { deferred = null; ls.set('ltz-installed', '1'); hideHint(); });
+
+  const can = () => !standalone() && ls.get('ltz-installed') !== '1' && (!!deferred || ios);
+
+  function iosHelp() {
+    document.getElementById('instHelp')?.remove();
+    const d = document.createElement('div'); d.id = 'instHelp'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Pridėti prie pradžios ekrano');
+    const shareIco = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>';
+    d.innerHTML = `<button class="iconbtn inst-x" aria-label="Uždaryti">×</button>
+      <h3>Pridėti prie pradžios ekrano</h3>
+      <ol>
+        <li>Paspausk dalinimosi mygtuką ${shareIco} (Safari apačioje arba po „⋯“ šalia adreso).</li>
+        <li>Slink žemyn ir pasirink <b>„Pridėti prie pradžios ekrano“</b> (<i>Add to Home Screen</i>).</li>
+        <li>Paspausk <b>„Pridėti“</b>.</li>
+      </ol>
+      <p class="muted">Žemėlapis atsidarys kaip programėlė – su savo ikona ir be naršyklės juostos.</p>`;
+    document.body.append(d);
+    d.querySelector('.inst-x').onclick = () => d.remove();
+    setTimeout(() => document.addEventListener('pointerdown', function o(e) { if (!d.contains(e.target)) { d.remove(); document.removeEventListener('pointerdown', o, true); } }, true), 0);
+  }
+
+  async function run() {
+    hideHint();
+    if (deferred) {
+      const e = deferred; deferred = null;
+      e.prompt();
+      try { const r = await e.userChoice; if (r.outcome === 'accepted') ls.set('ltz-installed', '1'); } catch {}
+      return;
+    }
+    if (ios) iosHelp();
+  }
+
+  // ---------- vienkartinis pasiūlymas telefone ----------
+  let hint = null;
+  function hideHint() { hint?.remove(); hint = null; }
+  function showHint() {
+    if (!can() || hint) return;
+    hint = document.createElement('div'); hint.id = 'instHint';
+    hint.innerHTML = `<img src="${document.querySelector('link[rel=apple-touch-icon]')?.getAttribute('href') || '/ikonos/ikona-192.png'}" alt="" width="36" height="36"><span><b>Žemėlapis kaip programėlė</b><small>Pridėk prie pradžios ekrano – atsidarys vienu paspaudimu</small></span>
+      <button class="inst-go">Įdiegti</button><button class="iconbtn inst-x" aria-label="Nerodyti">×</button>`;
+    document.body.append(hint);
+    hint.querySelector('.inst-go').onclick = () => { ls.set('ltz-inst-hint', 'done'); run(); };
+    hint.querySelector('.inst-x').onclick = () => { ls.set('ltz-inst-hint', 'done'); hideHint(); };
+  }
+  if (!standalone()) {
+    const n = (+ls.get('ltz-visits') || 0) + 1; ls.set('ltz-visits', String(n));
+    if (mobile && n >= 3 && ls.get('ltz-inst-hint') !== 'done') setTimeout(showHint, 45000);
+  }
+
+  window.ltInstall = { can, run, ios };
+})();
