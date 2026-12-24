@@ -51,11 +51,20 @@ for i,nm in enumerate(names,1):
     out[lab==l]=i
     print(nm, (lab==l).sum()/U/U)
 # likusios dalys ir sienelės – artimiausiai apygardai
-idx=ndi.distance_transform_edt(out==0,return_distances=False,return_indices=True)
+dist,idx=ndi.distance_transform_edt(out==0,return_indices=True)
 full=out[idx[0],idx[1]]
+# už storosios išorinės ribos (Klaipėda, pajūris, Kuršių nerija – žemėlapyje balti, be apygardos) – nepriskiriama
+nolab=(lab>0)&(out==0); nl,nn2=ndi.label(nolab); nsz=ndi.sum(nolab,nl,range(1,nn2+1))
+bigfree=np.isin(nl,1+np.nonzero(nsz>U*U*60)[0])
+# tik vakarų pajūris (rytinė „kilpa“ prie Šalčininkų – tos pačios DK apygardos dalis, piešinio sąsmauka)
+bigfree&=(np.arange(W*U)[None,:]<W*U*0.25); full[bigfree]=0
+full[ndi.binary_dilation(bigfree,iterations=U*3)&(dist>U*2)]=0
+print('nepriskirta px:', bigfree.sum()/U/U)
+Image.fromarray(np.where(bigfree[::U,::U][...,None],[255,0,0],a).astype(np.uint8)).resize((W*2,H*2)).save('/tmp/free.png')
+# už paveikslėlio žemėlapio ribų (permatomas fonas – Kuršių marios, nerija) apygardos nebuvo – paliekama tuščia
 # lyginimas: kiekvienai apygardai – suliejimas, imamas didžiausias
-sm=np.stack([cv2.GaussianBlur((full==i).astype(np.float32),(0,0),U*0.9) for i in range(1,len(names)+1)])
-lbl=sm.argmax(0)+1
+sm=np.stack([cv2.GaussianBlur((full==i).astype(np.float32),(0,0),U*0.9) for i in range(0,len(names)+1)])
+lbl=sm.argmax(0)
 feats=[]; geoms={}
 for i,nm in enumerate(names,1):
     m=(lbl==i).astype(np.uint8)
@@ -69,28 +78,32 @@ for i,nm in enumerate(names,1):
     g=shapely.transform(g, lambda c: (np.c_[c/U, np.ones(len(c))] @ Minv[:2].T))   # px → LKS94
     g=g.simplify(150).intersection(lssrM)
     geoms[nm]=g
+emptyU=Polygon()
 # tarpai tarp poligonų – į artimiausią
-allu=unary_union(list(geoms.values())); gap=lssrM.difference(allu)
+allu=unary_union(list(geoms.values())+[emptyU]); gap=lssrM.difference(allu)
+unassigned=[]
 for p in getattr(gap,'geoms',[gap]):
     if p.is_empty: continue
+    if p.area>20e6: print('be apygardos:', round(p.area/1e6), 'km²', p.centroid); continue
     nm=min(geoms,key=lambda k: geoms[k].distance(p.centroid)); geoms[nm]=unary_union([geoms[nm],p])
 SR={'Žemaičių':'Jūros','Kęstučio':'Jūros','Prisikėlimo':'Jūros','Algimanto':'Kalnų','Vyčio':'Kalnų','Vytauto':'Kalnų','Didžiosios Kovos':'Kalnų','Dariaus ir Girėno':'Kalnų','Tauro':'Nemuno','Dainavos':'Nemuno'}
 for nm,g in geoms.items():
     gw=shapely.transform(g, lambda c: np.c_[itr.transform(c[:,0],c[:,1])])
     gw=shapely.set_precision(shapely.make_valid(gw),1e-5)
+    if gw.geom_type=='GeometryCollection': gw=unary_union([x for x in gw.geoms if x.geom_type in ('Polygon','MultiPolygon')])
     feats.append({'type':'Feature','properties':{'n':nm+' apygarda','sr':SR[nm]+' sritis','lt':5},'geometry':mapping(gw)})
     print(nm, round(g.area/1e6), 'km²', g.geom_type)
 json.dump({'type':'FeatureCollection','features':feats},open('partizanai.geojson','w'),ensure_ascii=False)
 # peržiūra
-vis=(a*0.5).astype(np.uint8)
+vis=(a*0.5).astype(np.uint8); over=np.full_like(vis,255)
 cols=[(230,57,70),(42,157,143),(233,196,106),(244,162,97),(38,70,83),(131,56,236),(58,134,255),(255,0,110),(6,214,160),(17,138,178)]
-over=vis.copy()
+lp=shapely.transform(lssrM, lambda c: (np.c_[c, np.ones(len(c))] @ A.T))
 for i,(nm,g) in enumerate(geoms.items()):
     pg=shapely.transform(g, lambda c: (np.c_[c, np.ones(len(c))] @ A.T))
     for p in getattr(pg,'geoms',[pg]):
-        cv2.fillPoly(over,[np.array(p.exterior.coords).astype(np.int32)],cols[i])
-out=cv2.addWeighted(vis,0.45,over,0.55,0)
-for i,(nm,g) in enumerate(geoms.items()):
-    pg=shapely.transform(g, lambda c: (np.c_[c, np.ones(len(c))] @ A.T))
-    for p in getattr(pg,'geoms',[pg]): cv2.polylines(out,[np.array(p.exterior.coords).astype(np.int32)],True,(255,255,255),1)
-Image.fromarray(out).resize((W*2,H*2),Image.LANCZOS).save('/tmp/part.png')
+        m=np.zeros((H,W),np.uint8); cv2.fillPoly(m,[np.array(p.exterior.coords).astype(np.int32)],1)
+        for h in p.interiors: cv2.fillPoly(m,[np.array(h.coords).astype(np.int32)],0)
+        over[m>0]=cols[i]
+outi=cv2.addWeighted(vis,0.5,over,0.5,0)
+for p in getattr(lp,'geoms',[lp]): cv2.polylines(outi,[np.array(p.exterior.coords).astype(np.int32)],True,(0,0,0),1)
+Image.fromarray(outi).resize((W*2,H*2),Image.LANCZOS).save('/tmp/part.png')
