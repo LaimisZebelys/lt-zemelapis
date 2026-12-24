@@ -413,6 +413,28 @@
       out.sort((x, y) => rank[x.level] - rank[y.level] || (y.share ?? 1) - (x.share ?? 1));
       return { list: out, total, docUrl };
     }
-    return { click, active: () => on.size > 0, showMunicipality, fillMunicipalityCard, focusName: () => focus?.name || null, reportPlans, merc, regulations };
+    // funkcinių zonų / reglamentų kontūrai 2D planui: [{ rings (WGS84), label, level }]
+    async function zoneShapes(poly) {
+      const [w, s, e, n] = turf.bbox(poly);
+      const body = new URLSearchParams({ geometry: JSON.stringify({ xmin: w, ymin: s, xmax: e, ymax: n, spatialReference: { wkid: 4326 } }), geometryType: 'esriGeometryEnvelope', sr: '4326',
+        layers: 'all:' + REG_LAYERS.map(x => x[0]).join(','), tolerance: '0', mapExtent: [w, s, e, n].join(','), imageDisplay: '800,600,96', returnGeometry: 'true', maxAllowableOffset: '0.000005', f: 'json' });
+      const r = await fetch(`${SVC.spr}/identify`, { method: 'POST', body }); if (!r.ok) throw new Error('TPDR ' + r.status);
+      const j = await r.json(); if (j.error) throw new Error(j.error.message || 'TPDR klaida');
+      const out = [], seen = new Set();
+      for (const res of j.results || []) {
+        const L = REG_LAYERS.find(x => x[0] === res.layerId); if (!L || !res.geometry?.rings) continue;
+        const a = pick(res.attributes || {}), key = L[1] + JSON.stringify(res.geometry.rings[0]?.slice(0, 3));
+        if (seen.has(key)) continue; seen.add(key);
+        const bits = [a.nr, a.zone].filter(Boolean).join(' ');
+        const reg = [a.maxH && `H ${a.maxH} m`, a.dens && `tankis ${a.dens}`, a.int && `int. ${a.int}`].filter(Boolean).join(', ');
+        const head = a.zone ? bits : a.nr ? (L[1] === 'dp' ? 'DP zona ' : 'Zona ') + a.nr : L[2];
+        out.push({ rings: res.geometry.rings, level: L[1], label: head + (reg ? ' (' + reg + ')' : '') });
+      }
+      const rank = { dp: 0, vt: 1, sav: 2 }; out.sort((x, y) => rank[x.level] - rank[y.level]);
+      // jei yra detalusis planas – rodomas jis (smulkiausias), kitaip vietovės, kitaip bendrasis planas
+      const best = out.length ? out[0].level : null;
+      return out.filter(z => z.level === best);
+    }
+    return { click, active: () => on.size > 0, showMunicipality, fillMunicipalityCard, focusName: () => focus?.name || null, reportPlans, merc, regulations, zoneShapes };
   };
 })();

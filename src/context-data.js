@@ -32,7 +32,7 @@
       for (const fb of feats) {
         const F = reader(fb.slice().buffer); let tags = [], geom = [], type = 0;
         while (F.p < F.b.length) { const t = F.varint(), f = t >> 3; if (f === 2) tags = packed(F.bytes()); else if (f === 3) type = F.varint(); else if (f === 4) geom = packed(F.bytes()); else F.skip(t & 7); }
-        if (type < 2) continue;
+        if (type < 1) continue;
         const props = {}; for (let i = 0; i < tags.length; i += 2) props[keys[tags[i]]] = vals[tags[i + 1]];
         const parts = []; let x = 0, y = 0, cur = null;
         for (let i = 0; i < geom.length;) {
@@ -85,7 +85,7 @@
     if (!ofmTpl) { const j = await (await fetch('https://tiles.openfreemap.org/planet')).json(); ofmTpl = j.tiles[0]; }
     const z = 14, [w, s, e, n] = bbox, [x0, y0] = tileXY(w, n, z), [x1, y1] = tileXY(e, s, z);
     if ((x1 - x0 + 1) * (y1 - y0 + 1) > 80) throw new Error('per didelis plotas');
-    const els = [], HW = { minor: 'residential', service: 'service', track: 'track', motorway: 'motorway', trunk: 'trunk', primary: 'primary', secondary: 'secondary', tertiary: 'tertiary' };
+    const els = [], addr = [], HW = { minor: 'residential', service: 'service', track: 'track', motorway: 'motorway', trunk: 'trunk', primary: 'primary', secondary: 'secondary', tertiary: 'tertiary' };
     const geo = pts => pts.map(([lon, lat]) => ({ lon, lat }));
     const jobs = [];
     for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) jobs.push((async () => {
@@ -103,9 +103,11 @@
         for (const part of f.parts) els.push({ tags, geometry: geo(part) });
       }
       for (const f of decode(buf, 'waterway', z, x, y)) if (f.type === 2 && f.props.brunnel !== 'tunnel') for (const part of f.parts) els.push({ tags: { waterway: f.props.class || 'stream', name: f.props.name }, geometry: geo(part) });
+      for (const f of decode(buf, 'housenumber', z, x, y)) if (f.type === 1 && f.props.housenumber) for (const pt of f.parts) addr.push({ n: String(f.props.housenumber), c: pt[0] });
       for (const f of decode(buf, 'water', z, x, y)) if (f.type === 3 && f.props.class !== 'ocean') for (const ring of f.parts) els.push({ tags: { natural: 'water' }, geometry: geo(ring) });
     })());
     await Promise.all(jobs);
+    els.addr = addr;   // pastatų numeriai (OpenMapTiles „housenumber“) – atskirai, kad netrukdytų linijų apdorojimui
     return els;
   }
 

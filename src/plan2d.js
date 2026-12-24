@@ -21,6 +21,11 @@
     ['STATYBOS_ZONA', 92, 1, 'Galima statybos zona (orientacinė)'], ['STATYBOS_ZONA_UZPILDAS', 92, 1, 'Statybos zonos užpildas'],
     ['NUOLYDIS_10_20', 40, 0, 'Nuolydis 10–20 %'], ['NUOLYDIS_VIRS_20', 20, 0, 'Nuolydis > 20 %'],
     ['TRIUKSMAS_LDVN', 6, 0, 'Triukšmo zonos Ldvn, dB'],
+    ['PAKRANTES_JUOSTA', 4, 1, 'Vandens telkinio pakrantės apsaugos juosta'], ['VANDENS_APSAUGOS_ZONA', 150, 1, 'Vandens telkinio apsaugos zona'],
+    ['POTVYNIAI_10', 4, 1, 'Potvynis kartą per 10 m.'], ['POTVYNIAI_100', 140, 1, 'Potvynis kartą per 100 m.'], ['POTVYNIAI_1000', 150, 0, 'Potvynis kartą per 1000 m.'],
+    ['SAUGOMOS_TERITORIJOS', 3, 1, 'Saugomos teritorijos'], ['NATURA_2000', 82, 1, 'Natura 2000 teritorijos'],
+    ['PAVELDAS', 1, 1, 'Kultūros paveldo objektai (KVR)'], ['FUNKCINES_ZONOS', 6, 1, 'Planų funkcinės zonos ir reglamentai (TPDR)'],
+    ['ADRESAI', 7, 1, 'Pastatų numeriai'], ['ZONU_UZRASAI_KITI', 6, 1, 'Zonų ir teritorijų pavadinimai'],
     ['REMELIS', 7, 1, ''], ['KOORD_TINKLAS', 8, 1, ''], ['LEGENDA', 7, 1, ''], ['SPAUDAS', 7, 1, ''], ['KAMPU_KOORDINATES', 7, 1, '']
   ];
   const nice = v => { const p = 10 ** Math.floor(Math.log10(v)), m = v / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p; };
@@ -97,7 +102,7 @@
   const midOf = pts => { let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); let acc = 0; for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); if (acc + d >= L / 2) { const u = (L / 2 - acc) / (d || 1), a = pts[i - 1], b = pts[i]; let rot = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI; if (rot > 90) rot -= 180; if (rot < -90) rot += 180; return { p: [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u], rot, L }; } acc += d; } return { p: pts[0], rot: 0, L }; };
 
   function dxf(o) {
-    const { poly, props = {}, name = '', area, mesh, ground, buildings = [], lines = [], osm = [], zones = [], nets = {}, trees = [], noise = [], date = new Date() } = o;
+    const { poly, props = {}, name = '', area, mesh, ground, buildings = [], lines = [], osm = [], zones = [], nets = {}, trees = [], noise = [], areas = [], points = [], date = new Date() } = o;
     const w = W();
     // ---------- brėžinio dydis ir mastelis (A3 gulsčias: 420×297; rėmelis kairėje 20 mm, kitur 5 mm; dešinėje – legendos ir spaudo juosta) ----------
     const eb = turf.bbox(area), cs = [[eb[0], eb[1]], [eb[2], eb[1]], [eb[2], eb[3]], [eb[0], eb[3]]].map(EN);
@@ -156,6 +161,22 @@
       const g = clip(z.zone, cut); if (!g) continue; zonesIn.push(z);
       for (const p of ringsOf(g)) for (const r of p) w.poly(ZL[z.kind] || 'APSAUGOS_ZONA_KELIAI', r.map(EN), true);
       try { const c = EN(turf.pointOnFeature(g).geometry.coordinates); w.text('APSAUGOS_ZONU_UZRASAI', c, th * 0.9, `${z.name || ''} – apsaugos zona ${z.width} m`, { al: 1, va: 2 }); } catch {}
+    }
+    // kiti apribojimai: pakrantės juostos, potvyniai, saugomos teritorijos, planų funkcinės zonos ({ layer, geom, label })
+    const inField = c => c[0] >= m0[0] && c[0] <= m1[0] && c[1] >= m0[1] && c[1] <= m1[1];
+    const labelsAt = [];
+    for (const a of areas) {
+      let g = null; try { g = clip(turf.feature(a.geom), cut); } catch {} if (!g) continue;
+      for (const p of ringsOf(g)) for (const r of p) w.poly(a.layer, r.map(EN), true);
+      if (!a.label) continue;
+      try { const c = EN(turf.pointOnFeature(g).geometry.coordinates); if (labelsAt.some(q => Math.hypot(q[0] - c[0], q[1] - c[1]) < 12 * k)) c[1] -= 4 * k; labelsAt.push(c);
+        w.text(a.textLayer || 'ZONU_UZRASAI_KITI', c, th * 0.85, a.label, { al: 1, va: 2 }); } catch {}
+    }
+    // taškai: paveldo objektai, pastatų numeriai ({ layer, c:[lon,lat], label, mark })
+    for (const p of points) {
+      const c = EN(p.c); if (!inField(c)) continue;
+      if (p.mark) { const r = 1.4 * k; w.poly(p.layer, [[c[0] - r, c[1] - r], [c[0] + r, c[1] - r], [c[0] + r, c[1] + r], [c[0] - r, c[1] + r]], true); }
+      if (p.label) w.text(p.layer, p.mark ? [c[0] + 2 * k, c[1] + 1 * k] : c, th * (p.mark ? 0.8 : 0.75), p.label, p.mark ? {} : { al: 1, va: 2 });
     }
     // inžineriniai tinklai
     for (const f of nets.el || []) for (const c of linesOf(f)) for (const part of clipLine(c, cut)) { const e = part.map(EN); w.poly('TINKLAI_ELEKTRA', e); const m = midOf(e); if (m.L > 40 * k) w.text('TINKLU_UZRASAI', m.p, th * 0.9, `${f.properties?.v || ''} kV${f.properties?.u ? ' (požeminė)' : ''}`, { rot: m.rot, al: 1, va: 2 }); }

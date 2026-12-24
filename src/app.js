@@ -978,8 +978,25 @@ async function planDxf(f, prog) {
     }
   } catch (e) { console.warn('plan medžiai', e); }
   const noise = window.Aplinka?.noiseShapes ? await Aplinka.noiseShapes(area).catch(() => []) : [];
+  // apribojimai ir planai: potvyniai, saugomos teritorijos, Natura 2000, paveldas, pakrantės juostos, planų funkcinės zonos, pastatų numeriai
+  prog.textContent = 'Renkami apribojimai ir planų zonos…';
+  const areas = [], points = [], hit = f2 => { const q = f2.bbox || (f2.bbox = turf.bbox(f2)); return !(q[2] < ab[0] || q[0] > ab[2] || q[3] < ab[1] || q[1] > ab[3]); };
+  const tem = async (file, fn) => { try { const d = await gzj(`data/tem/${file}.json.gz`); for (const x of d.features) if (x.geometry && hit(x)) fn(x); } catch (e) { console.warn('plan', file, e); } };
+  await Promise.all([
+    tem('potvyniai', x => areas.push({ layer: x.properties.r <= 10 ? 'POTVYNIAI_10' : x.properties.r <= 100 ? 'POTVYNIAI_100' : 'POTVYNIAI_1000', geom: x.geometry,
+      label: x.properties.r <= 100 ? `Potvynis kartą per ${x.properties.r} m.` : '' })),
+    tem('saugomos', x => areas.push({ layer: 'SAUGOMOS_TERITORIJOS', geom: x.geometry, label: x.properties.n })),
+    tem('natura', x => areas.push({ layer: 'NATURA_2000', geom: x.geometry, label: 'Natura 2000: ' + x.properties.n })),
+    tem('paveldas', x => points.push({ layer: 'PAVELDAS', c: x.geometry.coordinates, label: `${x.properties.n} (KVR ${x.properties.c})`, mark: true })),
+    // pakrantės apsaugos juostos ir vandens apsaugos zonos (AAA žemėlapis, data/tem/pakrantes-*.json.gz – kai bus paruošti)
+    tem('pakrantes-juostos', x => areas.push({ layer: 'PAKRANTES_JUOSTA', geom: x.geometry, label: x.properties.n ? `Pakrantės apsaugos juosta – ${x.properties.n}` : 'Pakrantės apsaugos juosta' })),
+    tem('pakrantes-zonos', x => areas.push({ layer: 'VANDENS_APSAUGOS_ZONA', geom: x.geometry, label: '' })),
+    (async () => { try { if (plans?.zoneShapes) for (const z of await plans.zoneShapes(area)) for (const rg of z.rings) if (rg.length > 3 && turf.booleanClockwise(rg))
+      areas.push({ layer: 'FUNKCINES_ZONOS', geom: { type: 'Polygon', coordinates: [rg] }, label: z.label }); } catch (e) { console.warn('plan TPDR', e); } })()
+  ]);
+  for (const a of osm.addr || []) if (turf.booleanPointInPolygon(a.c, area)) points.push({ layer: 'ADRESAI', c: a.c, label: a.n });
   prog.textContent = 'Braižomas planas…';
-  const out = Plan2D.dxf({ poly: f, props: f.properties || {}, name: f.properties?.name || '', area, mesh: res.mesh, ground: res.ground, buildings: b.list, lines: extras?.lines || [], osm, zones, nets, trees, noise });
+  const out = Plan2D.dxf({ poly: f, props: f.properties || {}, name: f.properties?.name || '', area, mesh: res.mesh, ground: res.ground, buildings: b.list, lines: extras?.lines || [], osm, zones, nets, trees, noise, areas, points });
   prog.textContent = `Paruoštas 2D planas: pastatų ${fmt(b.list.length)}, apsaugos zonų ${zones.length}${trees.length ? ', medžių ' + fmt(trees.length) : ''}.`;
   return out;
 }
@@ -1437,7 +1454,7 @@ function bindUI() {
       if (a === 'clear') { clear(); return; }
       if (a === 'save' && result) {
         const name = parts.size === 1 ? [...parts.values()][0].name : `Sudėtas plotas (${parts.size} ${parts.size % 10 === 1 && parts.size % 100 !== 11 ? 'teritorija' : (parts.size % 10 === 0 || (parts.size % 100 > 10 && parts.size % 100 < 20)) ? 'teritorijų' : 'teritorijos'})`;
-        const g = result, b = base && parts.has('d:' + base) ? base : null;
+        const g = window.ltPrepGeom ? ltPrepGeom(result) : result, b = base && parts.has('d:' + base) ? base : null;
         clear(); setTool('static');
         if (b) drawings.setGeometry(b, g); else drawings.addGeometry(g, name);
       }

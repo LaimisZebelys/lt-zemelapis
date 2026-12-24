@@ -3,11 +3,11 @@
 (function () {
   const mq = matchMedia('(max-width:600px)');
   const root = document.documentElement;
-  const KEY = { drop: 'ltz-h-drop', leg: 'ltz-h-leg', card: 'ltz-h-card' };
-  const DEF = { drop: 40, leg: 30, card: 45 };   // % ekrano aukščio
+  const KEY = { drop: 'ltz-h-drop', leg: 'ltz-h-leg', card: 'ltz-h-card', draw: 'ltz-h-draw' };
+  const DEF = { drop: 40, leg: 30, card: 45, draw: 50 };   // % ekrano aukščio
   const get = k => { const v = +localStorage.getItem(KEY[k]); return v >= 12 && v <= 100 ? v : DEF[k]; };
   const set = (k, v) => { v = Math.max(12, Math.min(100, v)); root.style.setProperty(`--${k}-h`, v + 'vh'); try { localStorage.setItem(KEY[k], Math.round(v)); } catch {} };
-  set('drop', get('drop')); set('leg', get('leg')); set('card', get('card'));
+  set('drop', get('drop')); set('leg', get('leg')); set('card', get('card')); set('draw', get('draw'));
 
   // rankenėlė kiekvieno meniu apačioje
   const addHandles = () => document.querySelectorAll('.drop').forEach(d => {
@@ -15,7 +15,10 @@
     const h = document.createElement('div'); h.className = 'rs-handle'; h.dataset.rs = 'drop'; h.title = 'Tempk, kad pakeistum aukštį'; h.innerHTML = '<i></i>';
     d.appendChild(h);
   });
-  addHandles(); document.addEventListener('DOMContentLoaded', addHandles); setTimeout(addHandles, 3000);
+  // apatiniai lapai (brėžinių skydelis) – rankenėlė viršuje
+  const addTop = () => { const d = document.getElementById('drawPanel'); if (!d || d.querySelector(':scope > .rs-handle')) return;
+    const h = document.createElement('div'); h.className = 'rs-handle rs-top'; h.dataset.rs = 'draw'; h.title = 'Tempk, kad pakeistum aukštį'; h.innerHTML = '<i></i>'; d.prepend(h); };
+  addHandles(); addTop(); document.addEventListener('DOMContentLoaded', () => { addHandles(); addTop(); }); setTimeout(() => { addHandles(); addTop(); }, 3000);
   // kai kurie meniu sukuriami vėliau – rankenėlė pridedama atidarant
   document.addEventListener('click', e => { if (e.target.closest('.menu-btn')) setTimeout(addHandles, 0); }, true);
 
