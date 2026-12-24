@@ -236,6 +236,8 @@
 
     // ---------- sudėtų teritorijų tarpų / skylių užpildymas ----------
     window.ltPrepGeom = g => prepGeom(g);
+    window.ltFillGaps = (g, d) => fillGaps(g, d);
+    window.ltNoHoles = g => noHoles(g);
     function gapsInfo(g) {
       if (g.type === 'MultiPolygon') return `Plotas iš ${g.coordinates.length} atskirų dalių.`;
       if (g.type === 'Polygon' && g.coordinates.length > 1) return `Plote ${g.coordinates.length - 1} ${g.coordinates.length === 2 ? 'skylė' : 'skylės'}.`;

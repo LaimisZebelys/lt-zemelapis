@@ -1418,9 +1418,14 @@ function bindUI() {
       } catch { delete detCache[t.lvl]; }
       return t;
     }
+    let gapFill = 0, rawResult = null;   // 0 – be užpildymo, skaičius – tarpai iki m, 'holes' – tik skylės
+    const gapsOf = g => !g ? '' : g.type === 'MultiPolygon' ? `Plotas iš ${g.coordinates.length} atskirų dalių.` : g.coordinates.length > 1 ? `Plote ${g.coordinates.length - 1} ${g.coordinates.length === 2 ? 'skylė' : 'skylės'}.` : '';
     function draw0() {
       const fs = [...parts.values()].map(x => ({ type: 'Feature', geometry: x.geometry, properties: { part: 1 } }));
       result = parts.size ? unionOf([...parts.values()].map(x => x.geometry)) : null;
+      rawResult = result;
+      // tarpų / skylių užpildymas dar prieš išsaugant (sudedant iškart)
+      if (result && gapFill) { try { result = gapFill === 'holes' ? ltNoHoles(result) : ltFillGaps(result, gapFill); } catch (e) { console.warn('tarpai', e); } }
       if (result) fs.push({ type: 'Feature', geometry: result, properties: {} });
       const fc = { type: 'FeatureCollection', features: fs };
       if (!map.getSource('mrg')) {
@@ -1436,7 +1441,10 @@ function bindUI() {
       const list = [...parts.entries()].map(([k, x]) => `<li><span>${esc(x.name)}</span><small>${fmtArea(turf.area(x.geometry))}</small><button class="iconbtn" data-mrg-rm="${esc(k)}" aria-label="Atimti">×</button></li>`).join('');
       const n = result?.type === 'MultiPolygon' ? result.coordinates.length : 1;
       $('#drawInfo').innerHTML = `<h4>Sudedamas plotas</h4>${parts.size ? `<ul class="mrg-list">${list}</ul>
-        ${row('Plotas', fmtArea(result ? turf.area(result) : 0))}${n > 1 ? `<p class="hint">Plotą sudaro ${n} atskiros dalys (teritorijos nesiliečia).</p>` : ''}
+        ${row('Plotas', fmtArea(result ? turf.area(result) : 0))}
+        ${(gapsOf(rawResult) || gapFill) ? `<div class="dr-gaps"><p class="hint">${gapFill ? (gapsOf(result) ? 'Užpildyta, bet liko: ' + gapsOf(result).toLowerCase() + ' Pasirink didesnį tarpą.' : 'Tarpai užpildyti – išsaugojus kampus galėsi tempti.') : gapsOf(rawResult) + ' Užpildyk tarpus – tada plotą galėsi keisti tempdamas kampus.'}</p>
+          <span class="dr-row"><select data-mrg-gap title="Kokio pločio tarpus tarp dalių užpildyti">${[2, 5, 10, 20, 50, 100].map(m => `<option value="${m}"${m === (typeof gapFill === 'number' && gapFill ? gapFill : 10) ? ' selected' : ''}>tarpai iki ${m} m</option>`).join('')}</select>
+          <button data-mrg="fill">Užpildyti tarpus</button><button data-mrg="holes">Tik skyles</button>${gapFill ? '<button data-mrg="nofill">Atšaukti</button>' : ''}</span></div>` : ''}
         <div class="btnrow"><button class="primary" data-mrg="save">${base && parts.has('d:' + base) ? 'Atnaujinti brėžinį' : 'Išsaugoti kaip brėžinį'}</button><button data-mrg="clear">Išvalyti</button></div>`
         : '<p class="hint">Dar nieko nepridėta.</p>'}`;
     }
@@ -1447,11 +1455,14 @@ function bindUI() {
       if (t.drawing && !base) base = t.drawing;
       draw0();
     }
-    function clear() { parts.clear(); base = null; result = null; if (map.getSource('mrg')) map.getSource('mrg').setData({ type: 'FeatureCollection', features: [] }); if (tool === 'merge') info(); }
+    function clear() { parts.clear(); base = null; result = null; rawResult = null; gapFill = 0; if (map.getSource('mrg')) map.getSource('mrg').setData({ type: 'FeatureCollection', features: [] }); if (tool === 'merge') info(); }
     $('#drawInfo').addEventListener('click', e => {
       const rm = e.target.closest('[data-mrg-rm]')?.dataset.mrgRm; if (rm) { parts.delete(rm); draw0(); return; }
       const a = e.target.closest('[data-mrg]')?.dataset.mrg; if (!a) return;
       if (a === 'clear') { clear(); return; }
+      if (a === 'fill') { gapFill = +($('#drawInfo [data-mrg-gap]')?.value || 10); draw0(); return; }
+      if (a === 'holes') { gapFill = 'holes'; draw0(); return; }
+      if (a === 'nofill') { gapFill = 0; draw0(); return; }
       if (a === 'save' && result) {
         const name = parts.size === 1 ? [...parts.values()][0].name : `Sudėtas plotas (${parts.size} ${parts.size % 10 === 1 && parts.size % 100 !== 11 ? 'teritorija' : (parts.size % 10 === 0 || (parts.size % 100 > 10 && parts.size % 100 < 20)) ? 'teritorijų' : 'teritorijos'})`;
         const g = window.ltPrepGeom ? ltPrepGeom(result) : result, b = base && parts.has('d:' + base) ? base : null;
