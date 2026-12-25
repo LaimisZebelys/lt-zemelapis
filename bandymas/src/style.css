@@ -943,3 +943,4 @@ details.src-more[open]>summary{margin-bottom:4px}
 .gov ul.members{list-style:none;padding:0;margin:4px 0 8px 15px;columns:2;column-gap:14px;font-size:12px;line-height:1.35;color:var(--ink,#222)}
 .gov ul.members li{break-inside:avoid;padding:2px 0}
 .gov ul.members li small{display:block;font-size:10.5px;color:var(--muted);line-height:1.2}
+.gov-sub{margin:4px 0 10px}.gov-sub>details.party{margin-left:8px}

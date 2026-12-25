@@ -829,7 +829,7 @@ function demoMoreBind() {
     b.innerHTML = (d.dataset.note ? `<p class="hint">${esc(d.dataset.note)}</p>` : '') +
       row('Amžiaus mediana', cmp(st.med, lt.med, 1, ' m.')) + row('Vaikai 0–14 m.', cmp(st.kids, lt.kids, 1, ' %')) + row('65 m. ir vyresni', cmp(st.old, lt.old, 1, ' %')) +
       row('Moterų 100 vyrų', cmp(st.women / st.men * 100, lt.women / lt.men * 100, 0)) + row(`Pokytis nuo ${st.y0} m.`, `${st.T >= st.T0 ? '+' : ''}${fmt((st.T / st.T0 - 1) * 100, 1)} %`) +
-      `<div class="demo-pyr">${AgePyramid.svg(k, { w: 300, rowH: 10 })}</div><p class="src">${esc(st.y)} m. pradžia. ${esc(AgePyramid.src())}.</p>`;
+      `<div class="demo-pyr">${AgePyramid.svg(k, { w: 300, rowH: 10, lines: false })}</div><p class="src">${esc(st.y)} m. pradžia. ${esc(AgePyramid.src())}.</p>`;
   };
   if (d.open) fill();
   d.addEventListener('toggle', () => { try { localStorage.setItem('ltz-demo-open', d.open ? '1' : '0'); } catch { } if (d.open) fill(); });

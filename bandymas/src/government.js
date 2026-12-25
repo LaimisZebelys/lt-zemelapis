@@ -96,9 +96,10 @@ window.Government = (() => {
   function seimasHtml() {
     const s = tarybos?.seimas; if (!s) return '';
     const col = colors(s.parties.map(p => p.name));
-    return factionsHtml() + `<section class="gov"><p class="el-h">Seimas pagal rinkimus <small>· ${s.seats} ${seatsWord(s.seats)}, 2024–2028</small></p>
-      ${seatsBar(s.parties, col)}${partyList(s.parties, col, p => p.members.map(m => m.name + (m.district === 'Daugiamandatė' ? '' : ` (${m.district.replace(/^\d+\.\s*/, '')})`)))}
-      <p class="hint">Išrinkti 2024 m. spalio rinkimuose (VRK), pagal iškėlusią partiją. Skliaustuose – vienmandatė apygarda.</p></section>`;
+    // dabartinė padėtis – frakcijos; 2024 m. rinkimų rezultatas – tik suskleistas narių sąrašas (kad neatrodytų kaip ta pati informacija du kartus)
+    return factionsHtml() + `<details class="party gov-sub"><summary><span>Seimo nariai pagal 2024 m. rinkimus</span><b>${s.seats}</b></summary>
+      ${partyList(s.parties, col, p => p.members.map(m => m.name + (m.district === 'Daugiamandatė' ? '' : ` (${m.district.replace(/^\d+\.\s*/, '')})`)))}
+      <p class="hint">Pagal partiją, kuri iškėlė 2024 m. spalio rinkimuose (VRK); dabartinės frakcijos – aukščiau. Po vardu – vienmandatė apygarda.</p></details>`;
   }
 
   const COFOG_GOV = ['Socialinė apsauga', 'Sveikatos apsauga', 'Švietimas', 'Ekonomika', 'Bendros valstybės paslaugos', 'Gynyba', 'Viešoji tvarka ir visuomenės apsauga',

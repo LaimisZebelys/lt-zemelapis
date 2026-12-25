@@ -35,10 +35,22 @@ window.AgePyramid = (() => {
       s += `<rect x="${mid + lab / 2}" y="${yy}" width="${sc(f[i])}" height="${h}" fill="#d0604f" opacity=".85"><title>${D.g[i]} m. moterys: ${nf(r.f[i])} (${nf(f[i], 1)} %)</title></rect>`;
       if (i % 2 === 0 || rowH >= 12) s += `<text x="${mid}" y="${yy + h - 1}" text-anchor="middle" fill="currentColor" opacity=".75">${D.g[i]}</text>`;
     }
-    const path = (a, side) => a.map((v, i) => { const x = side < 0 ? mid - lab / 2 - sc(v) : mid + lab / 2 + sc(v); return `${i ? 'L' : 'M'}${x.toFixed(1)},${(y(i) + rowH - 2).toFixed(1)}L${x.toFixed(1)},${y(i).toFixed(1)}`; }).join('');
-    s += `<path d="${path(m0, -1)}" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".7"/><path d="${path(f0, 1)}" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".7"/>`;
-    if (cmp) s += `<path d="${path(lm, -1)}" fill="none" stroke="#f2b705" stroke-width="1.2" stroke-dasharray="2 2"/><path d="${path(lf, 1)}" fill="none" stroke="#f2b705" stroke-width="1.2" stroke-dasharray="2 2"/>`;
-    s += `<text x="${mid}" y="${H - 4}" text-anchor="middle" fill="currentColor" opacity=".7">${D.y} m. pradžia · linija – ${D.y0} m.${cmp ? ' · geltonas punktyras – Lietuva' : ''}</text></svg>`;
+    // kontūras – tikri laipteliai: kiekvienos amžiaus grupės riba eina horizontaliai tarp eilučių
+    const path = (a, side) => {
+      const X = v => (side < 0 ? mid - lab / 2 - sc(v) : mid + lab / 2 + sc(v)).toFixed(1);
+      const edge = i => (y(i) + rowH - 1).toFixed(1);  // apatinė i-tosios eilutės riba (tarpo vidurys)
+      let d = `M${X(a[0])},${edge(0)}`;
+      for (let i = 0; i < a.length; i++) { const top = (y(i) - 1).toFixed(1); d += `V${top}`; if (i + 1 < a.length) d += `H${X(a[i + 1])}`; }
+      return d;
+    };
+    const lines = o.lines !== false;
+    if (lines) s += `<path d="${path(m0, -1)}" fill="none" stroke="currentColor" stroke-width="1.3" opacity=".85"/><path d="${path(f0, 1)}" fill="none" stroke="currentColor" stroke-width="1.3" opacity=".85"/>`;
+    if (lines && cmp) s += `<path d="${path(lm, -1)}" fill="none" stroke="#f2b705" stroke-width="1.3" stroke-dasharray="3 2"/><path d="${path(lf, 1)}" fill="none" stroke="#f2b705" stroke-width="1.3" stroke-dasharray="3 2"/>`;
+    // legenda su ženklais
+    if (lines) s += `<g font-size="9" fill="currentColor"><line x1="${mid - 110}" y1="${H - 6}" x2="${mid - 92}" y2="${H - 6}" stroke="currentColor" stroke-width="1.3"/><text x="${mid - 88}" y="${H - 3}" opacity=".8">${D.y0} m.</text>` +
+      (cmp ? `<line x1="${mid - 20}" y1="${H - 6}" x2="${mid - 2}" y2="${H - 6}" stroke="#f2b705" stroke-width="1.3" stroke-dasharray="3 2"/><text x="${mid + 2}" y="${H - 3}" opacity=".8">visa Lietuva</text>` : '') + `</g>`;
+    else s += `<text x="${mid}" y="${H - 4}" text-anchor="middle" fill="currentColor" opacity=".7">${D.y} m. pradžia, dalis nuo visų gyventojų</text>`;
+    s += '</svg>';
     return s;
   }
   return { load, has, svg, stats, src: () => D?.src || '' };
