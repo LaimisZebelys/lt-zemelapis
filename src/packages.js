@@ -56,6 +56,7 @@ window.Packages = function (A) {
     .plan-vis{grid-template-columns:1.4fr 1fr} .zlist{list-style:none;margin:4px 0;padding:0;display:grid;gap:8px;font-size:13px} .zlist .sw{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:6px;vertical-align:-1px} .regs-all{margin:10px 0} .regs-all summary{cursor:pointer;font-weight:600;color:#5f5a52} .plan-legend{list-style:none;margin:0;padding:0;font-size:11.5px;display:grid;gap:3px} .plan-legend li{display:flex;gap:6px;align-items:center} .vis .plan-legend img{width:16px;height:16px;flex:none;border-radius:2px;max-height:none;aspect-ratio:auto;object-fit:contain;box-shadow:none;border:0}
     .sec{margin:10px 0 4px;break-inside:avoid} .sec-h{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12px;margin-bottom:2px} .sec-h span{color:#5f5a52}
     .sheets{margin:10px 0 14px;padding:10px 12px;border:1px solid #ddd6c8;border-radius:10px;background:#faf8f3} .sheets small{display:block;margin:2px 0 6px} .sh-row{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:4px 0 8px;font-size:14px} .sh-row select{font:inherit;padding:3px 6px;border-radius:6px;border:1px solid #c9c4ba} .sheets .primary2{font:inherit;padding:7px 12px;border-radius:8px;border:0;background:#2f3a8f;color:#fff;cursor:pointer}
+    .credit{display:block;font-size:10.5px;color:#777;margin:2px 0 0}
     .ctxrow{margin:6px 0} .ctxrow select{font:inherit;padding:3px 6px;border-radius:6px;border:1px solid #c9c4ba;margin-left:6px}
     .howto{margin:-10px 0 22px;border:1px solid #e3e0da;border-radius:8px;padding:8px 12px;background:#fbfaf8} .howto summary{cursor:pointer;font-weight:600} .howto table{margin-top:6px} .howto th{width:150px;vertical-align:top} .howto th small{font-weight:400;color:#7a756c} .howto td{font-size:12.5px}
     .facts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:-6px 0 22px} .facts:empty{display:none}
@@ -191,6 +192,7 @@ window.Packages = function (A) {
       <defs><clipPath id="${id}"><rect x="0" y="0" width="${W}" height="${H}"/></clipPath></defs>
       <g clip-path="url(#${id})">${images.map(img).join('')}${items.map(el).join('')}${poly ? `<path d="${geomPath(poly)}" fill="none" stroke="#c92a2a" stroke-width="2"/>` : ''}${labels.map(lbl).join('')}</g>
       ${title ? `<text x="8" y="14" font-size="10.5" font-weight="600" fill="#333">${esc(title)}</text>` : ''}${lg}
+      ${images.length ? `<text x="${W - 4}" y="${H - 22}" font-size="6.5" text-anchor="end" fill="#fff" stroke="#000" stroke-width="1.6" stroke-opacity=".45" paint-order="stroke">${ESRI_IMG}</text>` : ''}
       <g transform="translate(${W - 8 - nice * sc},${H - 12})"><rect width="${(nice * sc).toFixed(1)}" height="4" fill="#333"/><text y="-3" font-size="9">${nice >= 1000 ? nice / 1000 + ' km' : nice + ' m'}</text></g>
       <g transform="translate(${W - 16},${title ? 30 : 20})"><path d="M0,-12 L5,2 L0,-1 L-5,2Z" fill="#333"/><text x="-3" y="12" font-size="9">Š</text></g></svg>`;
   }
@@ -248,8 +250,11 @@ window.Packages = function (A) {
       <div class="tools"><button class="primary" onclick="print()">Spausdinti / PDF</button><button id="zipBtn" disabled title="Ataskaita, 3D failai, kontūras ir aprašas viename ZIP faile">Ruošiama…</button>${type === 'design' ? `<details class="zipfmt"><summary>Formatai ZIP'e</summary>${ZIPFMT.map(([k, t]) => `<label><input type="checkbox" data-zf="${k}"${zipFmt().includes(k) ? ' checked' : ''}> ${t}</label>`).join('')}<small class="hint">Pasirinkimas atsimenamas. Mažiau formatų – mažesnis failas ir greičiau.</small></details>` : ''}<span id="zipProg" class="hint"></span></div></header>
       <div class="facts" id="facts"></div>
       <main id="m"></main>
-      ${type === 'design' ? '<p class="note noprint" style="margin-top:20px">Beta versija. Netrukus – išsamesnė versija su tiksliu LiDAR reljefu (0,5 m), pastatų stogais, medžiais ir planų reglamentais.</p>' : ''}
-      <footer>Ataskaita sudaryta automatiškai iš atvirų valstybės duomenų (Registrų centras, NŽT, Lietuvos geologijos tarnyba, AAA, VSTT, KPD, VDA, VRK – CC BY 4.0) ir OpenStreetMap (ODbL).
+      ${type === 'design' ? `<p class="note noprint" style="margin-top:20px">Beta versija – kol kas nemokamai. Ruošiama išsamesnė versija su tiksliu LiDAR reljefu visoje Lietuvoje, PDF ataskaita ir paketais paštu. <a href="${new URL('paketas/', location.origin + (location.pathname.startsWith('/bandymas') ? '/bandymas/' : '/')).href}" target="_blank" rel="noopener">Užsirašyk į laukiančiųjų sąrašą →</a></p>` : ''}
+      <footer><b>Šaltiniai.</b> © Registrų centras (sklypai, ribos, adresai; CC BY 4.0); NŽT – GRPK pastatai ir tinklai${window.ltLidarYear ? ', LiDAR (© Nacionalinė žemės tarnyba, CC BY 4.0)' : ''}; EK JRC DBSM R2025 pastatų aukščiai (CC BY 4.0);
+      Teritorijų planavimo dokumentų registras (planai, reglamentai); VSTT (saugomos teritorijos, Natura 2000); Kultūros vertybių registras (paveldas); AAA (potvyniai, oro tarša, vandenys); NVSC (triukšmo žemėlapiai);
+      Lietuvos geologijos tarnyba (geologija); Valstybės duomenų agentūra (statistika; CC BY 4.0); © OpenStreetMap bendraautoriai (ODbL), OpenFreeMap / © OpenMapTiles; aukščiai – Mapzen / AWS Terrain Tiles;
+      ortofoto schemose – Powered by Esri: Esri, Vantor, Earthstar Geographics ir GIS naudotojų bendruomenė. Visi šaltiniai – lt-zemelapis.lt → Apie → Šaltiniai ir licencijos.<br>
       Duomenys informaciniai: jie nepakeičia geodezinių matavimų, inžinerinių tyrinėjimų ir oficialių registrų išrašų. Ataskaitos Nr. ${no}.</footer></div></body></html>`);
     w.document.close();
     return w;
@@ -296,6 +301,13 @@ window.Packages = function (A) {
   // Žemėlapio vaizdai ataskaitai piešiami ATSKIRAME, paslėptame žemėlapyje pačiame ataskaitos lange:
   // pagrindinis žemėlapis nejuda ir sluoksniai jame nesijunginėja, o vaizdai ruošiami net žiūrint žemėlapį.
   function snapshot(w, poly, layerKeys) { return queueSnap(() => snapshotPopup(w, poly, layerKeys).catch(() => snapshotMain(poly, layerKeys))); }
+  // dabartinio pagrindo šaltinis (žemėlapio vaizdams ataskaitoje; Esri – „Powered by Esri“)
+  function baseCredit() {
+    const l = map.getStyle().layers.find(x => /^base-/.test(x.id) && (x.layout?.visibility ?? 'visible') !== 'none');
+    const a = l && window.CONFIG?.basemaps?.[l.id.replace(/^base-/, '')]?.attribution;
+    return a ? a.replace(/<[^>]+>/g, '') : '';
+  }
+  const ESRI_IMG = 'Powered by Esri · Esri, Vantor, Earthstar Geographics';
   function snapStyle() {
     const st = map.getStyle(), vis = l => (l.layout?.visibility ?? 'visible') !== 'none';
     const layers = st.layers.filter(l => l.type === 'background' || (/^base-/.test(l.id) && vis(l))
@@ -707,7 +719,7 @@ window.Packages = function (A) {
       const cid = 'sc' + lab.length + Math.round(r.mean * 10);
       return `<svg viewBox="0 0 ${W} ${Hh}" xmlns="http://www.w3.org/2000/svg" font-family="Inter,sans-serif" style="width:100%;background:#fafaf7;border:1px solid #ddd;border-radius:6px"><defs><clipPath id="${cid}"><rect y="20" width="${W}" height="${Hh - 20}"/></clipPath></defs>
         <g clip-path="url(#${cid})">${im}${bp}<g opacity=".78">${pts.map((p, i) => `<rect x="${fx(p.xy[0]).toFixed(1)}" y="${(fy(p.xy[1]) - cs).toFixed(1)}" width="${(cs + 0.3).toFixed(1)}" height="${(cs + 0.3).toFixed(1)}" fill="${col(r.dayLen ? r.hours[i] / r.dayLen : 0)}"/>`).join('')}</g>${outl}</g>
-        <text x="6" y="13" font-size="10.5" font-weight="600">${esc(lab)}</text><text x="${W - 6}" y="13" font-size="10" text-anchor="end">vid. ${fmt(r.mean, 1)} iš ${fmt(r.dayLen, 1)} val.</text></svg>`; };
+        <text x="6" y="13" font-size="10.5" font-weight="600">${esc(lab)}</text><text x="${W - 6}" y="13" font-size="10" text-anchor="end">vid. ${fmt(r.mean, 1)} iš ${fmt(r.dayLen, 1)} val.</text>${ortho ? `<text x="${W - 4}" y="${Hh - 4}" font-size="6" text-anchor="end" fill="#fff" stroke="#000" stroke-width="1.4" stroke-opacity=".45" paint-order="stroke">${ESRI_IMG}</text>` : ''}</svg>`; };
     const heats = `<div class="sun3">${res.map((r, i) => heat(r, ['Kovo 21 d.', 'Birželio 21 d.', 'Gruodžio 21 d.'][i])).join('')}</div>
       <div class="sunlg"><span>visą dieną šešėlyje</span><i style="background:linear-gradient(90deg,${[0, .25, .5, .75, 1].map(col).join(',')})"></i><span>visą dieną saulė</span> <small>· pilka – pastatai</small></div>`;
     // saulės kelias: aukštis pagal azimutą trimis dienomis
@@ -987,7 +999,7 @@ window.Packages = function (A) {
       ${row('Savivaldybė', esc(place.sav?.properties.name || '–'))}${row('Seniūnija', esc(place.sen?.properties.name || '–'))}
       <div id="kvRow"></div>${row('Centras LKS94', `X ${fmt(N, 1)}, Y ${fmt(E, 1)}`)}${row('Centras WGS84', `${c[1].toFixed(6)}, ${c[0].toFixed(6)}`)}
       </div></div><h3>Kontūro taškai</h3>${cornerTable(poly)}</section>`);
-    snapshot(w, poly).then(url => { const el = w.document.getElementById('snap'); if (el) el.innerHTML = url ? `<img src="${url}" alt="Vieta žemėlapyje">` : '<p class="hint">Žemėlapio vaizdo gauti nepavyko.</p>'; });
+    snapshot(w, poly).then(url => { const el = w.document.getElementById('snap'); if (el) el.innerHTML = url ? `<img src="${url}" alt="Vieta žemėlapyje"><small class="credit">${esc(baseCredit())}</small>` : '<p class="hint">Žemėlapio vaizdo gauti nepavyko.</p>'; });
     gz('data/tem/kadastro-vietoves.json.gz').then(d => {
       const kv = d.features.find(f => turf.booleanPointInPolygon(c, f)); const el = w.document.getElementById('kvRow');
       if (el && kv) el.outerHTML = row('Kadastro vietovė', esc(kv.properties.kodas));
@@ -1074,7 +1086,7 @@ window.Packages = function (A) {
   async function nature(w, poly, meta) {
     const area = turf.area(poly), big = area > 5e7;
     w.document.getElementById('m').insertAdjacentHTML('beforeend', `<section><h2>Plotas</h2><div class="map"><div id="snap"><p class="load">Ruošiamas žemėlapio vaizdas…</p></div><div>${row('Plotas', fmtArea(area))}${big ? '<p class="hint">Didelis plotas – sudėtis skaičiuojama iš ~1200 tolygiai išdėstytų taškų.</p>' : ''}</div></div></section>`);
-    snapshot(w, poly).then(url => { const el = w.document.getElementById('snap'); if (el) el.innerHTML = url ? `<img src="${url}" alt="Vieta žemėlapyje">` : ''; });
+    snapshot(w, poly).then(url => { const el = w.document.getElementById('snap'); if (el) el.innerHTML = url ? `<img src="${url}" alt="Vieta žemėlapyje"><small class="credit">${esc(baseCredit())}</small>` : ''; });
     await Promise.all([
       section(w, 'Žemės danga', geoSec(poly, big ? ['corine'] : ['corine', 'agri', 'eco'])),
       section(w, 'Gruntai ir reljefo kilmė', geoSec(poly, ['litho', 'geom', 'bio'])),
@@ -1102,7 +1114,7 @@ window.Packages = function (A) {
       ${dens ? row('Gyventojų tankis', fmt(dens, 1) + ` gyv./km² <small>(Lietuvoje ${fmt(ltD, 1)})</small>`) : ''}
       ${meta.parent ? row('Priklauso', esc(meta.parent)) : ''}
       </div></div></section>`);
-    snapshot(w, f).then(url => { const el = w.document.getElementById('snap'); if (el) el.innerHTML = url ? `<img src="${url}" alt="Vieta žemėlapyje">` : ''; });
+    snapshot(w, f).then(url => { const el = w.document.getElementById('snap'); if (el) el.innerHTML = url ? `<img src="${url}" alt="Vieta žemėlapyje"><small class="credit">${esc(baseCredit())}</small>` : ''; });
     const jobs = [];
     if (lvl !== 'seniunijos') jobs.push(section(w, 'Statistika ir vieta tarp kitų', async () => {
       if (!window.StatCatalog?.presetValue) return '';
@@ -1290,9 +1302,17 @@ ${meta.detNote ? '  ' + meta.detNote[0].toUpperCase() + meta.detNote.slice(1) + 
   inžinerinių tyrinėjimų ir oficialių registrų išrašų.
 
 ŠALTINIAI IR LICENCIJOS
-  Registrų centras, Nacionalinė žemės tarnyba, Lietuvos geologijos tarnyba, Aplinkos apsaugos agentūra,
-  Valstybinė saugomų teritorijų tarnyba, Kultūros paveldo departamentas, Valstybės duomenų agentūra,
-  Vyriausioji rinkimų komisija – CC BY 4.0. OpenStreetMap bendruomenė – ODbL. CORINE – EEA.
+  © Registrų centras – sklypai, ribos, adresai (CC BY 4.0).
+  Nacionalinė žemės tarnyba – GRPK pastatai ir tinklai; LiDAR – © Nacionalinė žemės tarnyba (CC BY 4.0).
+  EK Jungtinis tyrimų centras – DBSM R2025 pastatų aukščiai (CC BY 4.0).
+  Teritorijų planavimo dokumentų registras (planuojustatau.lt) – planai ir reglamentai (vieši duomenys).
+  Valstybinė saugomų teritorijų tarnyba; Kultūros vertybių registras (KPD); Aplinkos apsaugos agentūra;
+  Nacionalinis visuomenės sveikatos centras (triukšmas); Lietuvos geologijos tarnyba – pagal teikėjų sąlygas.
+  Valstybės duomenų agentūra – statistika (CC BY 4.0).
+  © OpenStreetMap bendraautoriai (ODbL); plytelės – OpenFreeMap, © OpenMapTiles.
+  Aukščiai visai Lietuvai – Mapzen / AWS Terrain Tiles. CORINE – Copernicus, EEA.
+  Ortofoto ataskaitos schemose – Powered by Esri: Esri, Vantor, Earthstar Geographics ir GIS naudotojų bendruomenė.
+  Pilnas sąrašas – https://lt-zemelapis.lt → Apie → Šaltiniai ir licencijos.
 `;
   }
   async function bundle(w, type, poly, meta) {

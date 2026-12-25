@@ -161,7 +161,8 @@ window.History = (map) => {
     if (data) return;
     [data, pois] = await Promise.all([fetch('data/istorija-v2.json?v=' + (window.APP_V || ''), { cache: 'no-cache' }).then(r => r.json()), fetch('data/istorija-vietos.json?v=' + (window.APP_V || ''), { cache: 'no-cache' }).then(r => r.json()).catch(() => [])]);
     const fc = { type: 'FeatureCollection', features: [] };
-    map.addSource('hist', { type: 'geojson', data: fc });
+    const HA = 'Istorinės sienos: Atlas Fontium (IH PAN), A. Ourednik „historical-basemaps“ (GPL-3.0), CShapes 2.0 (ETH Zürich), Natural Earth; rekonstrukcija – lt-zemelapis.lt';
+    map.addSource('hist', { type: 'geojson', data: fc, attribution: HA });
     map.addSource('hist-nb', { type: 'geojson', data: fc });
     map.addSource('hist-occ', { type: 'geojson', data: fc });
     map.addLayer({ id: 'hist-nb-fill', type: 'fill', source: 'hist-nb', filter: ['!', ['has', 'edge']], paint: { 'fill-color': '#8a8f99', 'fill-opacity': 0.07 } });
@@ -172,7 +173,7 @@ window.History = (map) => {
       'fill-opacity': ['match', ['get', 'lt'], 2, 0.16, 3, 0.12, 4, 0.3, 5, 0.22, 0.24] } });
     map.addLayer({ id: 'hist-line', type: 'line', source: 'hist', paint: { 'line-color': ['match', ['get', 'lt'], 2, '#8e3431', 3, '#a8650c', 5, '#1b5e20', 4, ['match', ['get', 'pw'], 'ru', '#8e0000', 'pr', '#263238', 'au', '#b07800', '#555'], '#b8860b'],
       'line-width': ['match', ['get', 'lt'], 2, 2, 3, 1.6, 4, 1.6, 5, 2.2, 2.6], 'line-dasharray': ['match', ['get', 'lt'], 3, ['literal', [4, 2]], 5, ['literal', [2, 1.5]], ['literal', [1, 0]]] } });
-    map.addSource('hist-units', { type: 'geojson', data: fc });
+    map.addSource('hist-units', { type: 'geojson', data: fc, attribution: HA });
     map.addLayer({ id: 'hist-units-case', type: 'line', source: 'hist-units', paint: { 'line-color': '#fffbe8', 'line-width': 4, 'line-opacity': 0.75 } });
     map.addLayer({ id: 'hist-units-line', type: 'line', source: 'hist-units', paint: { 'line-color': '#6b3f00', 'line-width': 1.8, 'line-dasharray': [3, 2] } });
     map.addLayer({ id: 'hist-occ-fill', type: 'fill', source: 'hist-occ', paint: { 'fill-color': '#c1121f', 'fill-opacity': 0.08 } });

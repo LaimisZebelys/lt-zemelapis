@@ -1,10 +1,12 @@
 // Meniu „Apie“: apie projektą, kas naujo, šaltiniai ir licencijos, atsakomybė, privatumas, pranešti apie klaidą, paremti.
 (() => {
   const REPO = 'https://github.com/LaimisZebelys/lt-zemelapis';
+  const SITE_ROOT = location.pathname.startsWith('/bandymas') ? '/bandymas/' : '/';
   // el. paštas „Pranešti apie klaidą“ laiškui; sudedamas iš dalių, kad robotai nesurinktų jo iš puslapio kodo
   const CONTACT_EMAIL = ['lt.zemelapis', 'gmail.com'].join('@');
   const DONATE_URL = '';      // aukų nuoroda (Contribee, Buy Me a Coffee ir pan.) – kai bus sukurta paskyra
   const NEWS = [
+    ['2026-12-25', 'Projektuotojo paketo puslapis su laukiančiųjų sąrašu (lt-zemelapis.lt/paketas/). Patikslinti šaltiniai: žemėlapio apačioje rodomas kiekvieno įjungto sluoksnio šaltinis, „Apie → Šaltiniai“ – su nuorodomis, ataskaitose ir ZIP – pilnas sąrašas.'],
     ['2026-12-25', 'Atskiri skyrių adresai: /istorija/, /rinkimai/, /3d/, /sklypai/, /gamta/, /statistika/ – atidarius iškart įjungiama ta sritis, su trumpu aprašu. Jais patogu dalintis, juos randa ir paieškos sistemos.'],
     ['2026-12-25', 'Pataisyta: „Yra nauja versija → Atnaujinti“ dabar tikrai parsiunčia naują versiją (anksčiau serverio talpykla kartais grąžindavo senąją ir juosta iššokdavo vėl).'],
     ['2026-12-25', 'Telefone: paruošti failai (ZIP, DXF, IFC, PDF lapai) nebedingsta „Atsisiuntimuose“ – iššoka langelis „Siųsti sau“ (paštas, Drive, iCloud, Messenger…). Paketo lange – mygtukas „Tęsti kompiuteryje“: nusiunti sau nuorodą, kuri kompiuteryje atidaro tą patį sklypą ar plotą su mygtuku paketui atidaryti.'],
@@ -72,27 +74,36 @@
     ['2026-12-17', 'Geologija, dirvožemiai, žemės danga, inžineriniai tinklai; brėžiniai kaip sluoksniai (KMZ, KML)'],
     ['2026-12-17', 'Visi VRK rinkimai nuo 2016 m.; 1 219 statistikos rodiklių; merai kortelėse'],
     ['2026-12-16', 'Pirmoji versija: pagrindai, reljefas, administracinės ribos, braižymas ir matavimai']];
+  // [kas, šaltinis, licencija, nuoroda]
   const SRC = [
-    ['Administracinės ribos, gyvenamosios vietovės, gatvės, žemės sklypai, kadastro vietovės', 'Registrų centras (per govlt/national-boundaries)', 'CC BY 4.0'],
-    ['Adresai (paieška)', 'Registrų centro adresų registras per INSPIRE geoportalą', 'CC BY 4.0'],
-    ['Statistika, savivaldybių biudžetai, viešieji finansai, gyventojai', 'Valstybės duomenų agentūra, Lietuvos duomenų portalas', 'CC BY 4.0'],
-    ['Rinkimai, tarybos, Seimas', 'Vyriausioji rinkimų komisija (vrk.lt)', 'vieši duomenys'],
-    ['Pastatų kontūrai, inžineriniai tinklai, geologija, dirvožemiai, žemės danga', 'INSPIRE geoportalas (NŽT, Lietuvos geologijos tarnyba, AAA, ŽŪDC ir kt.)', 'pagal teikėjų sąlygas'],
-    ['Pastatų aukščiai', 'EK JRC Digital Building Stock Model (DBSM R2025); OpenStreetMap', 'CC BY 4.0; ODbL'],
-    ['Žemės našumas', 'NŽT / ŽŪDC (geoportal.lt)', 'pagal teikėjo sąlygas'],
-    ['Teritorijų planavimo dokumentai', 'Teritorijų planavimo dokumentų registras (planuojustatau.lt)', 'vieši duomenys'],
-    ['Smulkieji tinklai', '© OpenStreetMap bendraautoriai', 'ODbL'],
-    ['Pagrindo žemėlapiai', 'Esri, Maxar, Earthstar Geographics, HERE, Garmin; © OpenStreetMap', 'pagal teikėjų sąlygas'],
-    ['Aukščiai (reljefas)', 'Mapzen / AWS Terrain Tiles', 'pagal šaltinių sąlygas'],
-    ['Istorinės sienos', 'Atlas Fontium (IH PAN): ATR vaivadijos ~1619 ir ~1772 m. (S. Litak, KUL), gubernijos ~1900 m., Lenkijos Karalystė 1816 m.; A. Ourednik „historical-basemaps“; CShapes 2.0 (ETH Zürich); Natural Earth; projekto rekonstrukcija', 'pagal Atlas Fontium sąlygas; GPL-3.0; GPL; viešas domenas'],
-    ['Saugomos teritorijos, Natura 2000, gamtos paveldas', 'Valstybinė saugomų teritorijų tarnyba (per INSPIRE geoportalą)', 'pagal teikėjo sąlygas'],
-    ['Kultūros paveldas', 'Kultūros paveldo departamentas, Kultūros vertybių registras', 'pagal teikėjo sąlygas'],
-    ['Potvyniai, maudyklos', 'Aplinkos apsaugos agentūra; Higienos institutas', 'pagal teikėjų sąlygas'],
-    ['Švietimo, sveikatos, saugumo įstaigos, priedangos, sirenos', 'ŠMIR, Higienos institutas, PAGD, VRM (per INSPIRE geoportalą)', 'pagal teikėjų sąlygas'],
-    ['Eismo įvykiai', 'Policijos departamentas (per INSPIRE geoportalą)', 'pagal teikėjo sąlygas'],
-    ['Gyventojai 1 km gardelėje', 'Valstybės duomenų agentūra, 2021 m. surašymas', 'CC BY 4.0'],
-    ['Horizontalės', 'apskaičiuotos naršyklėje iš aukščių duomenų (maplibre-contour, BSD-3)', ''],
-    ['Herbai, valdovų portretai', 'Wikidata, Wikimedia Commons, Vikipedija', 'pagal kiekvieno failo licenciją']];
+    ['Administracinės ribos, gyvenamosios vietovės, gatvės, žemės sklypai, kadastro vietovės, kadastro numerių paieška', '© Registrų centras (per govlt/national-boundaries)', 'CC BY 4.0', 'https://github.com/govlt/national-boundaries'],
+    ['Adresai (paieška)', '© Registrų centras, Adresų registras (per INSPIRE geoportalą)', 'CC BY 4.0', 'https://www.geoportal.lt'],
+    ['Statistika, savivaldybių biudžetai, viešieji finansai, gyventojai, gyventojai 1 km gardelėje (2021 m. surašymas)', 'Valstybės duomenų agentūra, Lietuvos duomenų portalas', 'CC BY 4.0', 'https://data.gov.lt'],
+    ['Rinkimai, tarybos, Seimas', 'Vyriausioji rinkimų komisija', 'vieši duomenys', 'https://www.vrk.lt'],
+    ['Partijų reitingai', 'viešai paskelbtos apklausos (Spinter tyrimai, Vilmorus, Baltijos tyrimai ir kt.) – kiekvienos šaltinis nurodytas lentelėje', 'citata su šaltiniu', ''],
+    ['Pastatų kontūrai, inžineriniai tinklai ir jų apsaugos zonos', 'NŽT, Georeferencinio pagrindo kadastras (GRPK); AAA (per INSPIRE geoportalą)', 'CC BY 4.0', 'https://www.geoportal.lt'],
+    ['Pastatų aukščiai', 'EK Jungtinis tyrimų centras, Digital Building Stock Model (DBSM R2025); OpenStreetMap', 'CC BY 4.0; ODbL', 'https://data.jrc.ec.europa.eu'],
+    ['Tikslus reljefas, pastatai ir medžiai (LiDAR bandymas)', '© Nacionalinė žemės tarnyba prie Aplinkos ministerijos, Lidar_DR_LT', 'CC BY 4.0', 'https://www.geoportal.lt'],
+    ['Geologija, požeminis vanduo, karjerai', 'Lietuvos geologijos tarnyba (per INSPIRE geoportalą)', 'pagal teikėjo sąlygas', 'https://www.lgt.lt'],
+    ['Dirvožemiai, žemės našumas, žemės ūkio naudmenos, erozija, durpžemiai', 'NŽT, ŽŪDC (per geoportal.lt)', 'pagal teikėjų sąlygas', 'https://www.geoportal.lt'],
+    ['CORINE žemės danga', 'Copernicus Land Monitoring Service, Europos aplinkos agentūra', 'nemokama, su šaltinio nuoroda', 'https://land.copernicus.eu'],
+    ['Teritorijų planavimo dokumentai, funkcinės zonos ir reglamentai', 'Teritorijų planavimo dokumentų registras (TPDR)', 'vieši duomenys', 'https://www.planuojustatau.lt'],
+    ['Saugomos teritorijos, Natura 2000, gamtos paveldas', 'Valstybinė saugomų teritorijų tarnyba, Saugomų teritorijų kadastras (per INSPIRE geoportalą)', 'pagal teikėjo sąlygas', 'https://vstt.lrv.lt'],
+    ['Kultūros paveldas, UNESCO vietovės', 'Kultūros paveldo departamentas, Kultūros vertybių registras', 'pagal teikėjo sąlygas', 'https://kvr.kpd.lt'],
+    ['Potvynių grėsmė, oro taršos sklaida, vandens telkiniai', 'Aplinkos apsaugos agentūra', 'pagal teikėjo sąlygas', 'https://aaa.lrv.lt'],
+    ['Strateginiai triukšmo žemėlapiai', 'Nacionalinis visuomenės sveikatos centras (per INSPIRE geoportalą)', 'pagal teikėjo sąlygas', 'https://nvsc.lrv.lt'],
+    ['Maudyklos', 'Higienos institutas', 'pagal teikėjo sąlygas', 'https://www.hi.lt'],
+    ['Švietimo, sveikatos, saugumo įstaigos, priedangos, sirenos', 'ŠMIR, Higienos institutas, PAGD, VRM (per INSPIRE geoportalą)', 'pagal teikėjų sąlygas', 'https://www.geoportal.lt'],
+    ['Eismo įvykiai', 'Policijos departamentas (per INSPIRE geoportalą)', 'pagal teikėjo sąlygas', 'https://www.geoportal.lt'],
+    ['Smulkieji tinklai, keliai ir takai, pastatų numeriai 2D plane', '© OpenStreetMap bendraautoriai; plytelės – OpenFreeMap, © OpenMapTiles', 'ODbL', 'https://www.openstreetmap.org/copyright'],
+    ['Pagrindo žemėlapiai ir ortofoto (taip pat ataskaitų schemose)', 'Powered by Esri – Esri, Vantor, Earthstar Geographics, HERE, Garmin ir GIS naudotojų bendruomenė; © OpenStreetMap bendraautoriai', 'pagal Esri naudojimo sąlygas; ODbL', 'https://www.esri.com/en-us/legal/terms/full-master-agreement'],
+    ['Aukščiai (reljefas visai Lietuvai)', 'Mapzen / AWS Terrain Tiles (SRTM, EU-DEM ir kt. – žr. šaltinių sąrašą)', 'pagal šaltinių sąlygas', 'https://github.com/tilezen/joerd/blob/master/docs/attribution.md'],
+    ['Istorinės sienos', 'Atlas Fontium (IH PAN): ATR vaivadijos ~1619 ir ~1772 m. (S. Litak, KUL), gubernijos ~1900 m., Lenkijos Karalystė 1816 m.; A. Ourednik „historical-basemaps“; CShapes 2.0 (ETH Zürich); Natural Earth; projekto rekonstrukcija', 'pagal Atlas Fontium sąlygas; GPL-3.0; viešas domenas', 'https://atlasfontium.pl'],
+    ['Partizanų apygardos (1946–1953)', 'ribos atsektos iš istorinio partizanų apygardų žemėlapio; apytikslė rekonstrukcija', '', ''],
+    ['Projektavimo sąlygos (sniegas, vėjas, įšalas, poveikio klasės)', 'LST EN 1991-1-3, LST EN 1991-1-4 nacionaliniai priedai, LST EN 206 – preliminarus priskyrimas pagal vietą', '', ''],
+    ['Horizontalės', 'apskaičiuotos naršyklėje iš aukščių duomenų', '', ''],
+    ['Herbai, valdovų portretai, aprašymų nuorodos', 'Wikidata, Wikimedia Commons, Vikipedija', 'pagal kiekvieno failo licenciją (dažniausiai CC BY-SA)', 'https://commons.wikimedia.org'],
+    ['Programos bibliotekos', 'MapLibre GL JS (BSD-3), PMTiles (BSD-3), Turf.js (MIT), Terra Draw (MIT), maplibre-contour (BSD-3), fflate (MIT); šriftai Noto Sans, Inter, Spectral (SIL OFL)', 'atvirasis kodas', 'https://maplibre.org']];
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   // „Pranešti apie klaidą“: forma puslapyje; siųsti galima per Gmail, kitą pašto programą arba nukopijuoti.
   // (vien mailto: nuoroda kompiuteryje be pašto programos atidaro tuščią kortelę)
@@ -122,6 +133,7 @@
   p.innerHTML = `
     <h2>Apie žemėlapį <span class="beta">Beta</span></h2>
     <p>Viena vieta visai viešai informacijai apie Lietuvą: ribos ir sklypai, gamta, tinklai, planai, statistika, valdžia ir rinkimai, istorija. Kuria KTU statybos inžinerijos studentas, nemokamai.</p>
+    <p class="about-links">Skyriai: ${[['istorija', 'Istorija'], ['rinkimai', 'Rinkimai'], ['3d', '3D'], ['sklypai', 'Sklypai'], ['gamta', 'Gamta'], ['statistika', 'Statistika']].map(([u, t]) => `<a href="${SITE_ROOT}${u}/">${t}</a>`).join(' · ')}<br>Projektuotojams: <a href="${SITE_ROOT}paketas/"><b>Projektuotojo paketas ir laukiančiųjų sąrašas →</b></a></p>
     <div class="about-btns">
       <button type="button" id="aboutReport">Pranešti apie klaidą</button>
       <button type="button" id="aboutWelcome">Nuo ko pradėti?</button>
@@ -129,7 +141,7 @@
     </div>
     <div id="reportBox" class="report-box" hidden></div>
     <details class="about-sec" open><summary>Kas naujo</summary><ul class="road-list">${NEWS.map(([d, t]) => `<li><small>${d}</small> ${esc(t)}</li>`).join('')}</ul></details>
-    <details class="about-sec"><summary>Šaltiniai ir licencijos</summary><ul class="road-list">${SRC.map(([w, s, l]) => `<li><b>${esc(w)}</b> – ${esc(s)}${l ? ` <small>(${esc(l)})</small>` : ""}</li>`).join('')}</ul>
+    <details class="about-sec"><summary>Šaltiniai ir licencijos</summary><ul class="road-list">${SRC.map(([w, s, l, u]) => `<li><b>${esc(w)}</b> – ${u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(s)}</a>` : esc(s)}${l ? ` <small>(${esc(l)})</small>` : ""}</li>`).join('')}</ul>
       <p class="hint">Programos kodas ir paruošti duomenys – <a href="${REPO}" target="_blank" rel="noopener">GitHub</a>.</p></details>
     <details class="about-sec"><summary>Atsakomybė</summary>
       <ul class="road-list">

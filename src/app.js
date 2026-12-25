@@ -148,7 +148,7 @@ async function init() {
   computeProps();
 
   for (const lvl of ORDER) {
-    map.addSource(lvl, { type: 'geojson', data: data[lvl] });
+    map.addSource(lvl, { type: 'geojson', data: data[lvl], attribution: '© Registrų centras (CC BY 4.0)' });
     map.addLayer({ id: lvl + '-fill', type: 'fill', source: lvl, layout: { visibility: 'none' },
       paint: { 'fill-color': 'rgba(0,0,0,0)', 'fill-opacity': ['case', ['boolean', ['feature-state', 'hover'], false], 0.9, 0.72] } });
   }
@@ -163,7 +163,7 @@ async function init() {
   }
   // valstybės siena (sujungtos apskritys, scripts/ – žr. README)
   const border = window.LT_DATA?.valstybe || await (await fetch('data/valstybe.json')).json();
-  map.addSource('valstybe', { type: 'geojson', data: border });
+  map.addSource('valstybe', { type: 'geojson', data: border, attribution: '© Registrų centras (CC BY 4.0)' });
   map.addLayer({ id: 'valstybe-line', type: 'line', source: 'valstybe', layout: { 'line-join': 'round' },
     paint: { 'line-color': '#c1121f', 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 2.6, 12, 5], 'line-opacity': 0.95 } });
   // priartinus (nuo 9 mastelio) – detalios RC ribos vietoj supaprastintų, kad visi sluoksniai eitų ta pačia linija
@@ -175,7 +175,7 @@ async function init() {
       paint: { 'line-color': L.line, 'line-width': ['interpolate', ['linear'], ['zoom'], 6, L.width, 12, L.width * 2], 'line-opacity': 0.85 } });
     map.setLayerZoomRange(lvl + '-line', 0, 9);
   }
-  map.addSource('valstybe-det', { type: 'geojson', data: new URL('data/rc/valstybe-detali.json', document.baseURI).href });
+  map.addSource('valstybe-det', { type: 'geojson', data: new URL('data/rc/valstybe-detali.json', document.baseURI).href, attribution: '© Registrų centras (CC BY 4.0)' });
   map.addLayer({ id: 'valstybe-dline', type: 'line', source: 'valstybe-det', minzoom: 9, layout: { 'line-join': 'round' },
     paint: { 'line-color': '#c1121f', 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 2.6, 12, 5], 'line-opacity': 0.95 } });
   map.setLayerZoomRange('valstybe-line', 0, 9);

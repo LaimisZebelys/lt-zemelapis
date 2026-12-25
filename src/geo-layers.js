@@ -144,6 +144,11 @@
   // koduojami tik būtini simboliai (encodeURIComponent ištęstų užklausą ~1,5 karto)
   const qenc = v => v.replace(/[%<>"# &+\n]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0'));
   const ALL = GROUPS.flatMap(g => g.layers);
+  // šaltinis žemėlapio apačioje: geologija – LGT, dirvožemiai ir naudmenos – NŽT, CORINE – Copernicus (EEA)
+  const geoAttr = l => l.name === 'LC.LandCoverSurfaces.CORINE' ? 'Žemės danga: Copernicus CORINE Land Cover (EEA)'
+    : /^(ge|ge_hg|mr)$/.test(l.ws) ? 'Geologija: Lietuvos geologijos tarnyba (INSPIRE geoportalas)'
+    : l.name === 'nasumas' ? 'Žemės našumas: NŽT (geoportal.lt)'
+    : l.ws === 'so' ? 'Dirvožemiai: NŽT (INSPIRE geoportalas)' : 'INSPIRE geoportalas (NŽT, AAA)';
   ALL.forEach(l => l.id = 'geo-' + l.name.replace(/[^A-Za-z0-9]+/g, '-').toLowerCase());
   const R = 20037508.342789244;
   const merc = (lng, lat) => [lng * R / 180, Math.log(Math.tan((90 + lat) * Math.PI / 360)) * R / Math.PI];
@@ -209,7 +214,7 @@
       if (!on.has(l)) return;
       const fc = { type: 'FeatureCollection', features: n.feats };
       if (map.getSource(src)) map.getSource(src).setData(fc);
-      else { map.addSource(src, { type: 'geojson', data: fc }); map.addLayer({ id: src + '-f', type: 'fill', source: src, minzoom: forceNative ? 0 : NATIVE_Z, paint: { 'fill-color': ['get', 'col'], 'fill-opacity': opOf(l), 'fill-antialias': false } }, natBefore()); }
+      else { map.addSource(src, { type: 'geojson', data: fc, attribution: geoAttr(l) }); map.addLayer({ id: src + '-f', type: 'fill', source: src, minzoom: forceNative ? 0 : NATIVE_Z, paint: { 'fill-color': ['get', 'col'], 'fill-opacity': opOf(l), 'fill-antialias': false } }, natBefore()); }
     }
     // rastro langelis (kodų PNG) → spalvotas paveikslėlis pagal legendą
     async function cellUrl(l, k, cols) {
@@ -234,7 +239,7 @@
               const k = ix + '_' + iy; if (!m.cells.includes(k)) continue;
               const url = await cellUrl(l, k, cols); if (!url) continue;
               const x0 = m.x0 + ix * m.dx, y0 = m.y0 + iy * m.dy, id = `sg-${l.id}-${k}`;
-              M.addSource(id, { type: 'image', url, coordinates: [[x0, y0 + m.dy], [x0 + m.dx, y0 + m.dy], [x0 + m.dx, y0], [x0, y0]] });
+              M.addSource(id, { type: 'image', url, attribution: geoAttr(l), coordinates: [[x0, y0 + m.dy], [x0 + m.dx, y0 + m.dy], [x0 + m.dx, y0], [x0, y0]] });
               M.addLayer({ id, type: 'raster', source: id, paint: { 'raster-opacity': op, 'raster-resampling': 'linear', 'raster-fade-duration': 0 } }, before);
               added.push(id);
             }
@@ -266,7 +271,7 @@
           const k = ix + '_' + iy; if (!m.cells.includes(k) || n.keys.has(k)) continue; n.keys.add(k);
           const url = await cellUrl(l, k, cols); if (!url || !on.has(l)) continue;
           const x0 = m.x0 + ix * m.dx, y0 = m.y0 + iy * m.dy, id = `gr-${l.id}-${k}`;
-          map.addSource(id, { type: 'image', url, coordinates: [[x0, y0 + m.dy], [x0 + m.dx, y0 + m.dy], [x0 + m.dx, y0], [x0, y0]] });
+          map.addSource(id, { type: 'image', url, attribution: geoAttr(l), coordinates: [[x0, y0 + m.dy], [x0 + m.dx, y0 + m.dy], [x0 + m.dx, y0], [x0, y0]] });
           map.addLayer({ id, type: 'raster', source: id, minzoom: forceNative ? 0 : Math.max(NATIVE_Z, l.minzoom || 0), paint: { 'raster-opacity': opOf(l), 'raster-resampling': 'nearest', 'raster-fade-duration': 0 } }, natBefore());
           n.layers.push(id);
         }
