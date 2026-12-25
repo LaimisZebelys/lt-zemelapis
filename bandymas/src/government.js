@@ -70,12 +70,35 @@ window.Government = (() => {
       <p class="hint">Šaltinis: Valstybės duomenų agentūra, savivaldybių biudžetų vykdymas (CC BY 4.0).</p></section>`;
   }
 
+  // Seimo frakcijos dabar (narių skaičiai apytiksliai, pagal lrvalstybe.lt ir Seimo frakcijų sąrašus, 2026-12)
+  const FRAK = { asOf: '2026 m. gruodžio', groups: [
+    { name: 'Lietuvos socialdemokratų partijos frakcija', seats: 52, gov: true },
+    { name: 'Demokratų frakcija „Vardan Lietuvos“', seats: 14, gov: true },
+    { name: 'Lietuvos valstiečių, žaliųjų ir krikščioniškų šeimų sąjungos frakcija', seats: 9, gov: true },
+    { name: 'Tėvynės sąjungos-Lietuvos krikščionių demokratų frakcija', seats: 28 },
+    { name: 'Partijos „Nemuno aušra“ frakcija', seats: 17 },
+    { name: 'Liberalų sąjūdžio frakcija', seats: 11 },
+    { name: 'Mišri Seimo narių grupė', seats: 10 }],
+    gov: 'Vyriausybė – Ministras Pirmininkas Mindaugas Sinkevičius (prisiekė 2026-07-14). Seimo Pirmininkas – Juozas Olekas.' };
+  function factionsHtml() {
+    const g = FRAK.groups, col = colors(g.map(x => x.name.replace('Lietuvos socialdemokratų', 'socialdemokrat')));
+    const c = {}; g.forEach(x => c[x.name] = col[x.name.replace('Lietuvos socialdemokratų', 'socialdemokrat')]);
+    c['Mišri Seimo narių grupė'] = '#8a8f98';
+    const govS = g.filter(x => x.gov).reduce((a, x) => a + x.seats, 0), all = g.reduce((a, x) => a + x.seats, 0);
+    const row = x => `<div class="row"><span><i class="swatch" style="background:${c[x.name]}"></i> ${esc(x.name)}</span><b>${x.seats}</b></div>`;
+    return `<section class="gov"><p class="el-h">Valdančioji dauguma ir frakcijos <small>· ${FRAK.asOf} mėn.</small></p>
+      ${seatsBar([...g.filter(x => x.gov), ...g.filter(x => !x.gov)], c)}
+      <p class="hint" style="margin:6px 0 2px"><b>Dauguma – ${govS} iš ${all}</b> (socialdemokratai, „Vardan Lietuvos“, valstiečiai)</p>${g.filter(x => x.gov).map(row).join('')}
+      <p class="hint" style="margin:6px 0 2px"><b>Opozicija ir kiti – ${all - govS}</b></p>${g.filter(x => !x.gov).map(row).join('')}
+      <p class="hint">${FRAK.gov} Frakcijų dydžiai apytiksliai, keičiasi Seimo nariams pereinant; tikslūs – lrs.lt. Šaltiniai: lrvalstybe.lt, LRT.</p></section>`;
+  }
+
   function seimasHtml() {
     const s = tarybos?.seimas; if (!s) return '';
     const col = colors(s.parties.map(p => p.name));
-    return `<section class="gov"><p class="el-h">Seimas <small>· ${s.seats} ${seatsWord(s.seats)}, 2024–2028</small></p>
+    return factionsHtml() + `<section class="gov"><p class="el-h">Seimas pagal rinkimus <small>· ${s.seats} ${seatsWord(s.seats)}, 2024–2028</small></p>
       ${seatsBar(s.parties, col)}${partyList(s.parties, col, p => p.members.map(m => m.name + (m.district === 'Daugiamandatė' ? '' : ` (${m.district.replace(/^\d+\.\s*/, '')})`)))}
-      <p class="hint">Išrinkti 2024 m. spalio rinkimuose (VRK), pagal iškėlusią partiją. Frakcijų ir valdančiosios daugumos pokyčiai po rinkimų neatspindėti. Skliaustuose – vienmandatė apygarda.</p></section>`;
+      <p class="hint">Išrinkti 2024 m. spalio rinkimuose (VRK), pagal iškėlusią partiją. Skliaustuose – vienmandatė apygarda.</p></section>`;
   }
 
   const COFOG_GOV = ['Socialinė apsauga', 'Sveikatos apsauga', 'Švietimas', 'Ekonomika', 'Bendros valstybės paslaugos', 'Gynyba', 'Viešoji tvarka ir visuomenės apsauga',
@@ -97,12 +120,48 @@ window.Government = (() => {
       <details class="party" open><summary><span>Kam išleidžiama (${y} m.)</span></summary>${bars(items, tot / 1000, 'mlrd. €', 1)}</details>
       <details class="party"><summary><span>Iš kur pajamos</span></summary>${bars(rev, f['Pajamos iš viso'] / 1000, 'mlrd. €', 1)}</details>
       <p class="hint">Visa valdžia: valstybės biudžetas, savivaldybės, „Sodra“ ir ligonių kasos kartu (be dvigubo skaičiavimo). Vien centrinės valdžios išlaidos ${y} m. – ${nf(g.cofog.central?.[y]?.['Iš viso'] / 1000, 1)} mlrd. €.
-      Šaltinis: Valstybės duomenų agentūra (CC BY 4.0).</p></section>`;
+      Šaltinis: Valstybės duomenų agentūra (CC BY 4.0).</p></section>` + stateBudgetAreasHtml();
+  }
+
+  // Valstybės biudžeto asignavimai pagal veiklos sritis (Finansų ministerija, 2026-10-16; tūkst. €: 2024 faktas, 2025 faktas, 2026 planas, 2027 projektas)
+  const VVS = [['Socialinė apsauga ir užimtumas', 5814092, 6651971, 7267582, 7690324], ['Valstybės saugumas ir gynyba', 2521297, 3505045, 4909422, 4951667],
+    ['Švietimas, mokslas ir sportas', 2910797, 3323809, 3811136, 4002485], ['Viešieji finansai ir statistika', 1631117, 1840674, 2519524, 2788857],
+    ['Sveikata', 1301141, 1558269, 1734416, 1983094], ['Transportas ir ryšiai', 1398715, 1244209, 1372043, 1231947],
+    ['Žemės ūkis, kaimo plėtra, žuvininkystė', 1169034, 1298241, 1126552, 1130288], ['Viešasis saugumas (policija, ugniagesiai, pasieniečiai)', 832344, 821660, 882076, 921847],
+    ['Aplinka, miškai, klimatas, žemėtvarka', 389424, 427167, 645939, 694530], ['Energetika', 363444, 491966, 913444, 554213],
+    ['Ekonomika ir valstybės informaciniai ištekliai', 614788, 730277, 1015104, 510554], ['Kultūra ir visuomenės informavimas', 428453, 463100, 480810, 490155],
+    ['Teisingumas', 361126, 363520, 378485, 394503], ['Valstybės valdymas, regioninė politika', 247369, 238809, 313247, 369408], ['Užsienio politika', 130713, 136897, 145661, 164461]];
+  function stateBudgetAreasHtml() {
+    const tot = VVS.reduce((a, r) => a + r[4], 0), tot26 = VVS.reduce((a, r) => a + r[3], 0);
+    const items = VVS.map(r => [r[0], r[4] / 1e6]).sort((a, b) => b[1] - a[1]);
+    const ch = VVS.map(r => `<div class="row"><span>${esc(r[0])}</span><b>${(r[4] - r[3]) >= 0 ? '+' : '–'}${nf(Math.abs(r[4] - r[3]) / 1000, 0)} mln. €</b></div>`).join('');
+    return `<section class="gov"><p class="el-h">Valstybės biudžetas 2027 m. pagal sritis</p>
+      <div class="fsum"><div><span>Asignavimai 2027 m.</span><b>${nf(tot / 1e6, 1)} mlrd. €</b></div><div><span>2026 m. planas</span><b>${nf(tot26 / 1e6, 1)} mlrd. €</b></div></div>
+      <details class="party" open><summary><span>Kam skiriama (ministerijų sritys)</span></summary>${bars(items, tot / 1e6, 'mlrd. €', 2)}</details>
+      <details class="party"><summary><span>Pokytis, palyginti su 2026 m.</span></summary>${ch}</details>
+      <p class="hint">Seimui pateiktas 2027–2029 m. biudžeto projektas (Finansų ministerija, 2026-10); Seimas biudžetą priėmė 2026-12-22, galutinės sumos gali šiek tiek skirtis. Tik valstybės biudžetas – be „Sodros“, ligonių kasų ir savivaldybių.</p></section>`;
   }
 
   let hsav = null;
   const loadHist = () => hsav ? Promise.resolve(hsav) : fetch('data/istorija-sav.json?v=' + (window.APP_V || '')).then(r => r.json()).then(j => (hsav = j)).catch(() => null);
   const TERMS = [[1990, 1995, 'Aukščiausiosios Tarybos laikotarpis – savivaldybės dar senosios (rajonai ir miestai)'], [1995, 1997], [1997, 2000], [2000, 2003], [2003, 2007], [2007, 2011], [2011, 2015], [2015, 2019], [2019, 2023], [2023, 2027]];
+  // 2009–2015 m. rinkimai (data/istorija-sav.json 'old', scripts/rinkimai-2009-2015.py)
+  const OLD_T = { tarybos: 'Savivaldybės tarybos rinkimai', prez: 'Prezidento rinkimai', ep: 'Europos Parlamento rinkimai', merai: 'Merų rinkimai' };
+  function oldTitle(k) {
+    const y = (k.match(/(19|20)\d\d/) || [''])[0], low = k.toLowerCase();
+    const kind = Object.keys(OLD_T).find(x => low.includes(x)) || '';
+    const round = /(-|_)(2|ii)\b|2tur|turas2|r2/i.test(k) ? ', II turas' : /(-|_)(1|i)\b|1tur|turas1|r1/i.test(k) ? ', I turas' : '';
+    return [y, (OLD_T[kind] || k) + round];
+  }
+  function oldElectionsHtml(name, t) {
+    const o = hsav?.old?.[name]; if (!o || !t) return '';
+    const ks = Object.keys(o).filter(k => { const y = +oldTitle(k)[0]; return y >= t[0] && y < t[1]; }).sort();
+    return ks.map(k => { const [y, tt] = oldTitle(k), e = o[k], top = e.r.slice(0, 6);
+      const hasSeats = top.some(r => r.length > 2);
+      return `<details class="party"><summary><span>${y} m. ${esc(tt)}</span>${e.t ? `<b>${nf(e.t, 1)} %</b>` : ''}</summary>
+        ${top.map(r => `<div class="row"><span>${esc(r[0])}</span><b>${nf(r[1], 1)} %${hasSeats && r[2] != null ? ` · ${r[2]} ${seatsWord(r[2])}` : ''}</b></div>`).join('')}
+        ${e.t ? '<p class="hint">Dešinėje viršuje – rinkėjų aktyvumas.</p>' : ''}</details>`; }).join('');
+  }
   function histSavHtml(name, y) {
     const pop = hsav?.pop?.[name] || {}, m = hsav?.mayors?.[name] || {};
     const t = TERMS.find(([a, b]) => y >= a && y < b);
@@ -113,11 +172,12 @@ window.Government = (() => {
     let mayor = '', council = '';
     if (t && t[0] >= 2023) { mayor = m.now ? `${esc(m.now.name)} <small>(${esc(m.now.party || '')})</small>` : ''; council = councilHtml(name, 'councils'); }
     else if (t && t[0] === 2019) { mayor = m['2019'] ? `${esc(m['2019'].name)} <small>(${esc(m['2019'].party || '')})</small>` : ''; council = councilHtml(name, 'councils2019'); }
-    else if (t && t[0] === 2015) mayor = '<small>pirmieji tiesioginiai merų rinkimai (2015) – duomenys ruošiami</small>';
+    else if (t && t[0] === 2015) mayor = m['2015'] ? `${esc(m['2015'].name)} <small>(${esc(m['2015'].party || '')}; pirmieji tiesioginiai merų rinkimai)</small>` : '<small>pirmieji tiesioginiai merų rinkimai (2015) – duomenys ruošiami</small>';
     else if (t) mayor = '<small>merą rinko taryba – duomenys ruošiami</small>';
     if (mayor) rows.push(`<div class="row"><span>Meras${t ? ` (${t[0]}–${t[1]} m. kadencija)` : ''}</span><b>${mayor}</b></div>`);
-    return `<section class="gov hist-sav"><p class="el-h">Istorinis vaizdas · ${y} m.</p>${rows.join('')}${council}
-      <p class="hint">Gyventojai – VDA, dabartinėmis savivaldybių ribomis (nuo 1996 m.). Merai ir tarybos – VRK rinkimų rezultatai (nuo 2019 m.).</p></section>`;
+    const oldE = oldElectionsHtml(name, t);
+    return `<section class="gov hist-sav"><p class="el-h">Istorinis vaizdas · ${y} m.</p>${rows.join('')}${council}${oldE}
+      <p class="hint">Gyventojai – VDA, dabartinėmis savivaldybių ribomis (nuo 1996 m.). Merai ir tarybos – VRK rinkimų rezultatai (nuo 2019 m.${oldE ? '; 2009–2015 m. – VRK archyvas' : ''}).</p></section>`;
   }
   return { load, loadHist, histSavHtml, councilHtml, budgetHtml, seimasHtml, stateFinanceHtml };
 })();
