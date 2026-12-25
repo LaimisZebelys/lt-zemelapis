@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Spectral:wght@600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="bandymas/src/style.css?v=202612250910">
+<link rel="stylesheet" href="bandymas/src/style.css?v=202612251000">
 <script>addEventListener('beforeinstallprompt', e => { e.preventDefault(); window.__bip = e; });</script>
 </head>
 <body>
@@ -211,6 +211,7 @@
   <button id="shareBtn" aria-pressed="false" title="Dalintis nuoroda"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/></svg><span>Dalintis</span></button>
   <button id="drawBtn" aria-pressed="false" title="Braižyti, matuoti ir eksportuoti"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><rect x="10.5" y="10.5" width="10" height="10" rx="1"/></svg><span>Braižyti</span></button>
 </header>
+<nav id="secLinks" class="sec-links" aria-label="Žemėlapio skyriai"><a href="bandymas/istorija/">Lietuvos istorija žemėlapyje</a><a href="bandymas/rinkimai/">Rinkimų rezultatai žemėlapyje</a><a href="bandymas/3d/">3D Lietuvos žemėlapis</a><a href="bandymas/sklypai/">Sklypai ir kadastras</a><a href="bandymas/gamta/">Gamta ir aplinka</a><a href="bandymas/statistika/">Statistika žemėlapyje</a></nav>
 
 <main id="mapwrap">
   <div id="map"></div>
@@ -331,50 +332,51 @@
 <script src="vendor/turf.min.js" defer></script>
 <script src="vendor/terra-draw.umd.js" defer></script>
 <script src="vendor/terra-draw-maplibre-gl-adapter.umd.js" defer></script>
-<script>window.APP_V = "202612250910";</script>
-<script src="bandymas/src/config.js?v=202612250910" defer></script>
-<script src="bandymas/src/lazy.js?v=202612250910" defer></script>
+<script>window.APP_V = "202612251000";</script>
+<script src="bandymas/src/config.js?v=202612251000" defer></script>
+<script src="bandymas/src/lazy.js?v=202612251000" defer></script>
 <script src="data/apskritys.js" defer></script>
 <script src="data/savivaldybes.js" defer></script>
 <script src="data/seniunijos.js" defer></script>
 <script src="data/valstybe.js" defer></script>
 <script src="data/valdzia.js" defer></script>
-<script src="bandymas/src/lks94.js?v=202612250910" defer></script>
-<script src="bandymas/src/terrain-export.js?v=202612250910" defer></script>
-<script src="bandymas/src/buildings.js?v=202612250910" defer></script>
-<script src="bandymas/src/context-data.js?v=202612250910" defer></script>
-<script src="bandymas/src/lidar.js?v=202612250910" defer></script>
-<script src="bandymas/src/szns.js?v=202612250910" defer></script>
-<script src="bandymas/src/aplinka.js?v=202612250910" defer></script>
-<script src="bandymas/src/osm-roads.js?v=202612250910" defer></script>
-<script src="bandymas/src/color-scale.js?v=202612250910" defer></script>
-<script src="bandymas/src/stat-presets.js?v=202612250910" defer></script>
-<script src="bandymas/src/stat-catalog.js?v=202612250910" defer></script>
-<script src="bandymas/src/elections.js?v=202612250910" defer></script>
-<script src="bandymas/src/networks.js?v=202612250910" defer></script>
-<script src="bandymas/src/osm-networks.js?v=202612250910" defer></script>
-<script src="bandymas/src/mobile.js?v=202612250910" defer></script>
-<script src="bandymas/src/legend-dock.js?v=202612250910" defer></script>
-<script src="bandymas/src/geo-lt.js?v=202612250910" defer></script>
-<script src="bandymas/src/overlay-warp.js?v=202612250910" defer></script>
-<script src="bandymas/src/geo-layers.js?v=202612250910" defer></script>
-<script src="bandymas/src/plans.js?v=202612250910" defer></script>
-<script src="bandymas/src/kml.js?v=202612250910" defer></script>
-<script src="bandymas/src/drawings.js?v=202612250910" defer></script>
-<script src="bandymas/src/government.js?v=202612250910" defer></script>
-<script src="bandymas/src/install.js?v=202612250910" defer></script>
-<script src="bandymas/src/about.js?v=202612250910" defer></script>
-<script src="bandymas/src/roadmap.js?v=202612250910" defer></script>
+<script src="bandymas/src/lks94.js?v=202612251000" defer></script>
+<script src="bandymas/src/terrain-export.js?v=202612251000" defer></script>
+<script src="bandymas/src/buildings.js?v=202612251000" defer></script>
+<script src="bandymas/src/context-data.js?v=202612251000" defer></script>
+<script src="bandymas/src/lidar.js?v=202612251000" defer></script>
+<script src="bandymas/src/szns.js?v=202612251000" defer></script>
+<script src="bandymas/src/aplinka.js?v=202612251000" defer></script>
+<script src="bandymas/src/osm-roads.js?v=202612251000" defer></script>
+<script src="bandymas/src/color-scale.js?v=202612251000" defer></script>
+<script src="bandymas/src/stat-presets.js?v=202612251000" defer></script>
+<script src="bandymas/src/stat-catalog.js?v=202612251000" defer></script>
+<script src="bandymas/src/elections.js?v=202612251000" defer></script>
+<script src="bandymas/src/networks.js?v=202612251000" defer></script>
+<script src="bandymas/src/osm-networks.js?v=202612251000" defer></script>
+<script src="bandymas/src/mobile.js?v=202612251000" defer></script>
+<script src="bandymas/src/legend-dock.js?v=202612251000" defer></script>
+<script src="bandymas/src/geo-lt.js?v=202612251000" defer></script>
+<script src="bandymas/src/overlay-warp.js?v=202612251000" defer></script>
+<script src="bandymas/src/geo-layers.js?v=202612251000" defer></script>
+<script src="bandymas/src/plans.js?v=202612251000" defer></script>
+<script src="bandymas/src/kml.js?v=202612251000" defer></script>
+<script src="bandymas/src/drawings.js?v=202612251000" defer></script>
+<script src="bandymas/src/government.js?v=202612251000" defer></script>
+<script src="bandymas/src/install.js?v=202612251000" defer></script>
+<script src="bandymas/src/about.js?v=202612251000" defer></script>
+<script src="bandymas/src/roadmap.js?v=202612251000" defer></script>
 <script src="vendor/maplibre-contour.min.js" defer></script>
-<script src="bandymas/src/sec-ask.js?v=202612250910" defer></script>
-<script src="bandymas/src/packages.js?v=202612250910" defer></script>
-<script src="bandymas/src/address-search.js?v=202612250910" defer></script>
-<script src="bandymas/src/themes.js?v=202612250910" defer></script>
-<script src="bandymas/src/history.js?v=202612250910" defer></script>
-<script src="bandymas/src/handoff.js?v=202612250910" defer></script>
-<script src="bandymas/src/app.js?v=202612250910" defer></script>
-<script src="bandymas/src/share.js?v=202612250910" defer></script>
-<script src="bandymas/src/update-check.js?v=202612250910" defer></script>
-<script src="bandymas/src/welcome.js?v=202612250910" defer></script>
+<script src="bandymas/src/sec-ask.js?v=202612251000" defer></script>
+<script src="bandymas/src/packages.js?v=202612251000" defer></script>
+<script src="bandymas/src/address-search.js?v=202612251000" defer></script>
+<script src="bandymas/src/themes.js?v=202612251000" defer></script>
+<script src="bandymas/src/history.js?v=202612251000" defer></script>
+<script src="bandymas/src/handoff.js?v=202612251000" defer></script>
+<script src="bandymas/src/app.js?v=202612251000" defer></script>
+<script src="bandymas/src/share.js?v=202612251000" defer></script>
+<script src="bandymas/src/update-check.js?v=202612251000" defer></script>
+<script src="bandymas/src/sections.js?v=202612251000" defer></script>
+<script src="bandymas/src/welcome.js?v=202612251000" defer></script>
 </body>
 </html>
