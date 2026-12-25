@@ -238,11 +238,34 @@
     window.ltPrepGeom = g => prepGeom(g);
     window.ltFillGaps = (g, d) => fillGaps(g, d);
     window.ltNoHoles = g => noHoles(g);
+    // uždarymas (morfologinis): išplėsti r, panaikinti skyles, sutraukti r – užsipildo siauri įėjimai ir už jų esantys „kiemai“
+    function closeShape(g, r) {
+      try {
+        let b = turf.buffer(turf.feature(g), r, { units: 'meters', steps: 8 }); if (!b) return null;
+        b = turf.feature(noHoles(b.geometry));
+        let e = turf.buffer(b, -r, { units: 'meters', steps: 8 }); if (!e) return null;
+        // tik dideli priedai (įlankos), ne smulkūs įgaubtų kampų užapvalinimai
+        const dif = turf.difference(turf.featureCollection([e, turf.feature(g)])); if (!dif) return g;
+        const keep = (dif.geometry.type === 'Polygon' ? [dif.geometry.coordinates] : dif.geometry.coordinates).map(c => turf.polygon(c)).filter(p => turf.area(p) > Math.max(20, 2 * r * r));
+        if (!keep.length) return g;
+        const u = turf.union(turf.featureCollection([turf.feature(g), ...keep]));
+        return u ? noHoles(u.geometry) : null;
+      } catch { return null; }
+    }
+    const gapCache = new WeakMap();
     function gapsInfo(g) {
       if (g.type === 'MultiPolygon') return `Plotas iš ${g.coordinates.length} atskirų dalių.`;
       if (g.type === 'Polygon' && g.coordinates.length > 1) return `Plote ${g.coordinates.length - 1} ${g.coordinates.length === 2 ? 'skylė' : 'skylės'}.`;
+      if (g.type === 'Polygon') {
+        if (gapCache.has(g)) return gapCache.get(g);
+        let t = '';
+        const c = closeShape(g, 5);
+        if (c) { const a0 = turf.area(turf.feature(g)), a1 = turf.area(turf.feature(c)); if (a1 - a0 > Math.max(15, a0 * 0.01)) t = 'Plote yra įlankų – nepažymėtų sklypų, į kuriuos veda siauras tarpas.'; }
+        gapCache.set(g, t); return t;
+      }
       return '';
     }
+    window.ltGapsInfo = g => gapsInfo(g);
     const noHoles = g => g.type === 'Polygon' ? { type: 'Polygon', coordinates: [g.coordinates[0]] }
       : { type: 'MultiPolygon', coordinates: g.coordinates.map(p => [p[0]]) };
     // tarpai tarp dalių: kiekvienai artimai porai – „tiltas“ (abiejų dalių juostų iki d m viena nuo kitos iškiloji danga),
@@ -262,6 +285,8 @@
       }
       if (bridges.length) u = turf.union(turf.featureCollection([...parts, ...bridges]));
       u = turf.feature(noHoles(u.geometry));
+      // įlankos ir siauri tarpai vienos dalies viduje (pvz. kiemas, į kurį veda siauras privažiavimas)
+      { const c = closeShape(u.geometry, d / 2); if (c) u = turf.feature(c); }
       u = turf.simplify(u, { tolerance: 0.1 / 111320, highQuality: true });
       u = turf.cleanCoords(u);
       if (u.geometry.type === 'MultiPolygon' && u.geometry.coordinates.length === 1) u.geometry = { type: 'Polygon', coordinates: u.geometry.coordinates[0] };
