@@ -10,12 +10,12 @@ tag = os.path.basename(fn).split('-',1)[-1].replace('_2025.pdf','')
 d = pymupdf.open(fn)
 num = lambda s: float(s.replace(',','.'))
 GR = {'GYVENAMŲJŲ':'v','KOMERCINĖS':'k','MĖGĖJŲ SODŲ':'s','PRAMONĖS':'p','ŽEMĖS ŪKIO':'u'}
-ZR = r'\d{2}\.\d{1,3}(?:\.\d{1,2})?'
+ZR = r'\d{1,2}\.\d{1,3}(?:\.\d{1,2})?'
 def bars(p):
     W=p.get_text('words'); labs=[w for w in W if re.fullmatch(ZR,w[4])]
     if not labs: return {}
     ly=min(w[1] for w in labs)
-    R=[x['rect'] for x in p.get_drawings() if x.get('fill') and 1<x["rect"].width<250 and x['rect'].height>0.3 and ly-260<x['rect'].y1<ly+2]
+    R=[x['rect'] for x in p.get_drawings() if x.get('fill') and 1<x["rect"].width<420 and x['rect'].height>0.3 and ly-260<x['rect'].y1<ly+2]
     top=min(r.y0 for r in R)
     ax=sorted((num(w[4]),(w[1]+w[3])/2) for w in W if w[0]<95 and re.fullmatch(r'\d+,\d+',w[4]) and top-25<(w[1]+w[3])/2<ly)
     (v0,y0),(v1,y1)=ax[0],ax[-1]; yb=statistics.median(r.y1 for r in R); y1=yb-(y0-y1); y0=yb
@@ -72,8 +72,8 @@ def ocr_img(im):
             if not(18<ww<95 and 8<hh<30): continue
             crop=255-blk[max(0,y0-3):y0+hh+3,max(0,x0-3):x0+ww+3]
             crop=cv2.copyMakeBorder(cv2.resize(crop,None,fx=SC,fy=SC,interpolation=cv2.INTER_CUBIC),20,20,20,20,cv2.BORDER_CONSTANT,value=255)
-            cv2.imwrite('crops/c.png',crop)
-            t=subprocess.run(['tesseract','crops/c.png','-','--psm','7','-c','tessedit_char_whitelist=0123456789.'],capture_output=True,text=True).stdout.strip()
+            cv2.imwrite(f'crops/{tag}.png',crop)
+            t=subprocess.run(['tesseract',f'crops/{tag}.png','-','--psm','7','-c','tessedit_char_whitelist=0123456789.'],capture_output=True,text=True).stdout.strip()
             if t in zones: L.append([t,x0+ww/2,y0+hh/2])
     cl=[]
     for t,x_,y_ in L:
@@ -177,7 +177,7 @@ if [i for i in P if i not in asg]:
     for j in range(mp+1,min(mp+6,len(d))):
         imgs=[x for x in d[j].get_images(full=True) if x[2]>1000 and x[3]>1000]
         if not imgs: continue
-        pix=pymupdf.Pixmap(d,imgs[0][0]); pix.save('tmp_map.png'); im2=cv2.imread('tmp_map.png')
+        pix=pymupdf.Pixmap(d,imgs[0][0]); pix.save(f'{tag}_tmp.png'); im2=cv2.imread(f'{tag}_tmp.png')
         print('page',j+1,'refine +',refine(ocr_img(im2)))
         if not [i for i in P if i not in asg]: break
 
