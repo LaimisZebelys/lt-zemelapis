@@ -6,8 +6,12 @@
   const KEY = { drop: 'ltz-h-drop', leg: 'ltz-h-leg', card: 'ltz-h-card', draw: 'ltz-h-draw' };
   const DEF = { drop: 40, leg: 30, card: 45, draw: 50 };   // % ekrano aukščio
   const get = k => { const v = +localStorage.getItem(KEY[k]); return v >= 12 && v <= 100 ? v : DEF[k]; };
-  const set = (k, v) => { v = Math.max(12, Math.min(100, v)); root.style.setProperty(`--${k}-h`, v + 'vh'); try { localStorage.setItem(KEY[k], Math.round(v)); } catch {} };
-  set('drop', get('drop')); set('leg', get('leg')); set('card', get('card')); set('draw', get('draw'));
+  // didžiausias aukštis: lapas negali užlįsti po viršutine juosta (kitaip rankenėlė ir mygtukai tampa nepasiekiami)
+  const maxV = k => { const bar = document.getElementById('topbar')?.getBoundingClientRect().bottom || 56, H = innerHeight || 1;
+    return Math.max(30, Math.min(100, (H - bar - (k === 'drop' ? 24 : 12)) / H * 100)); };
+  const set = (k, v) => { v = Math.max(12, Math.min(maxV(k), v)); root.style.setProperty(`--${k}-h`, v + 'vh'); try { localStorage.setItem(KEY[k], Math.round(v)); } catch {} };
+  const all = () => { set('drop', get('drop')); set('leg', get('leg')); set('card', get('card')); set('draw', get('draw')); };
+  all(); addEventListener('load', all); addEventListener('resize', () => { clearTimeout(all.t); all.t = setTimeout(all, 200); });
 
   // rankenėlė kiekvieno meniu apačioje
   const addHandles = () => document.querySelectorAll('.drop').forEach(d => {
@@ -29,7 +33,7 @@
     if (!h || e.target.closest('button')) return;
     const k = h.dataset.rs || 'leg', vh = innerHeight / 100;
     const now = Date.now();
-    if (now - lastTap < 320) { set(k, get(k) > 80 ? DEF[k] : 100); lastTap = 0; e.preventDefault(); return; }  // dukart – visas ekranas / įprastas
+    if (now - lastTap < 320) { set(k, get(k) > maxV(k) - 5 ? DEF[k] : maxV(k)); lastTap = 0; e.preventDefault(); return; }  // dukart – visas ekranas / įprastas
     lastTap = now;
     drag = { k, y: e.clientY, h0: get(k) * vh, vh, moved: false, el: h, raf: 0, v: null };
     h.classList.add('on'); e.preventDefault();
