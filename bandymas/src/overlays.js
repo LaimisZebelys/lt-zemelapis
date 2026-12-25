@@ -47,7 +47,6 @@
       { id: 'ksau', t: 'Saulės spindėjimo trukmė', wms: ATLAS, layers: 'Atlasas_Tema-3_25_3' },
       { id: 'ksp', t: 'Saulės spinduliuotė', wms: ATLAS, layers: 'Atlasas_Tema-3_24_1' },
       { id: 'kv', t: 'Vėjo režimas', wms: ATLAS, layers: 'Atlasas_Tema-3_25_8' },
-      { id: 'kis', t: 'Dirvožemio įšalas', wms: ATLAS, layers: 'Atlasas_Tema-3_28_3' },
       { id: 'kps', t: 'Pavasario šalnos', wms: ATLAS, layers: 'Atlasas_Tema-3_28_1' },
       { id: 'kveg', t: 'Aktyviųjų (> 10 °C) temperatūrų sumos', wms: ATLAS, layers: 'Atlasas_Tema-3_25_7' },
       { id: 'kraj', t: 'Klimatinis rajonavimas', wms: ATLAS, layers: 'Atlasas_Tema-3_27_6' }

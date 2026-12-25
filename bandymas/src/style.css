@@ -824,8 +824,8 @@ canvas.merging{cursor:copy}
   .drop details>summary,.drop .grp>summary{padding:4px 0!important;font-size:12.5px}
   .drop .sec,.drop section{margin:2px 0}
   /* rankenėlės – didelis plotas pirštui (≈ 44 px), griebtukas ryškus; tempiant paryškinamas */
-  .rs-handle{position:sticky;bottom:0;margin:6px -10px 0;height:30px;display:flex;align-items:center;justify-content:center;background:var(--bg);touch-action:none;cursor:ns-resize;border-top:1px solid var(--line);z-index:2;-webkit-user-select:none;user-select:none}
-  .rs-handle::after{content:'';position:absolute;left:0;right:0;top:-14px;height:14px}
+  .rs-handle{position:sticky;bottom:0;margin:6px -10px 0;height:38px;display:flex;align-items:center;justify-content:center;background:var(--bg);touch-action:none;cursor:ns-resize;border-top:1px solid var(--line);z-index:2;-webkit-user-select:none;user-select:none}
+  .rs-handle::after{content:'';position:absolute;left:0;right:0;top:-18px;height:18px}
   .rs-handle i{width:56px;height:5px;border-radius:5px;background:#8d8a84;transition:background .15s,width .15s}
   .rs-handle.on i,#legendDock header.on::before{background:var(--accent);width:72px;margin-left:-36px}
   .rs-handle.on i{margin-left:0}

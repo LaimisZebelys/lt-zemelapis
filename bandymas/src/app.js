@@ -231,8 +231,8 @@ async function init() {
   try { overlays = Overlays({ map, esc, beforeLayer: 'sel-line', showCard: html => { cardFeature = null; setSel(null); showCard(html); } }); } catch (e) { console.warn('overlays', e); }
   // meniu tvarka: svarbiausi ir įdomiausi skyriai viršuje, retesni – sugrupuoti į kaskadinius poskyrius
   try {
-    menuOrder('#geoPanel', ['Saugomos teritorijos', 'Upės, ežerai ir pakrantės', 'Miškai ir medžioklė', 'Orai, oro kokybė ir poilsis gamtoje', 'Vanduo ir pavojai',
-      'Triukšmas ir oro tarša', 'Žemės danga ir naudojimas', 'Dirvožemiai', 'Klimatas', 'Geologija', 'Požeminis vanduo', 'Naudingosios iškasenos'],
+    menuOrder('#geoPanel', ['Žemės danga ir naudojimas', 'Saugomos teritorijos', 'Dirvožemiai', 'Geologija', 'Požeminis vanduo', 'Naudingosios iškasenos',
+      'Triukšmas ir oro tarša', 'Upės, ežerai ir pakrantės', 'Miškai ir medžioklė', 'Orai, oro kokybė ir poilsis gamtoje', 'Vanduo ir pavojai', 'Klimatas'],
       { title: 'Žemės gelmės', items: ['Geologija', 'Požeminis vanduo', 'Naudingosios iškasenos'] });
     menuOrder('#netPanel', ['Melioracija', 'Smulkesni tinklai']);
     menuOrder('#histDrop', ['Kultūra ir atmintis', 'Kultūros paveldas (dabar saugomas)', 'Seni žemėlapiai ir nuotraukos']);
