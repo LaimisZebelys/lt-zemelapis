@@ -877,12 +877,8 @@ function savAt(ll) {
   try { const pt = turf.point([ll.lng, ll.lat]); const f = data.savivaldybes?.features.find(m => turf.booleanPointInPolygon(pt, m)); return f?.properties?.name || ''; } catch { return ''; }
 }
 function priceLinks(p, ll) {
-  const sav = savAt(ll), place = sav.replace(/ (miesto|rajono)? ?savivaldybė$/, '').replace(/ savivaldybė$/, '');
-  const q = encodeURIComponent(`sklypas ${place}`.trim());
-  return `<div class="price-links"><span class="act-l">Kainos ir skelbimai</span>
+  return `<div class="price-links"><span class="act-l">Vertė</span>
     <a href="https://www.registrucentras.lt/p/nt-masinis-vertinimas" target="_blank" rel="noopener" data-copy="${esc(p.unique_number || '')}" title="Registrų centro vidutinės rinkos vertės paieška – įklijuokite unikalų numerį">Vidutinė rinkos vertė (Registrų centras)</a>
-    <a href="https://www.aruodas.lt/sklypai/" target="_blank" rel="noopener">Sklypų skelbimai – aruodas.lt</a>
-    <a href="https://www.skelbiu.lt/skelbimai/?keywords=${q}" target="_blank" rel="noopener">Skelbimai – skelbiu.lt${sav ? ' (' + esc(sav) + ')' : ''}</a>
     <small class="hint">${p.unique_number ? 'Paspaudus Registrų centro nuorodą, unikalus Nr. nukopijuojamas – įklijuokite jį paieškoje.' : ''}</small></div>`;
 }
 document.addEventListener('click', e => { const a = e.target.closest('.price-links a[data-copy]'); if (a && a.dataset.copy) navigator.clipboard?.writeText(a.dataset.copy).catch(() => {}); });
