@@ -756,9 +756,14 @@ const wdFirst = (claims, prop) => {
   const cs = (claims[prop] || []).filter(c => c.rank !== 'deprecated');
   return (cs.find(c => c.rank === 'preferred') || cs[0])?.mainsnak?.datavalue?.value;
 };
+// herbai: iš anksto surinkti Wikimedia miniatiūrų keliai (data/herbai.json) – be Wikidata užklausų (telefone jos dažnai nepavykdavo)
+let HERB = null;
+const herbMap = () => HERB || (HERB = fetch('data/herbai.json?v=' + (window.APP_V || '')).then(r => r.json()).catch(() => ({})));
 function coatOfArms(qid) {
   if (!qid) return Promise.resolve(null);
   if (!coaCache.has(qid)) coaCache.set(qid, (async () => {
+    const hm = await herbMap();
+    if (hm[qid]) return 'https://upload.wikimedia.org/wikipedia/commons/thumb/' + hm[qid];
     const cl = await wdClaims(qid);
     let file = wdFirst(cl, 'P94');
     const center = wdFirst(cl, 'P36')?.id;
@@ -913,6 +918,8 @@ function adminCard(lvl, f, lngLat) {
     const img = $('#cardBody .coa');
     if (!url || !img || cardFeature?.f !== f) return;
     img.onload = () => { img.hidden = false; };
+    // jei miniatiūros nėra (pvz. originalas mažesnis) – originalas per Special:FilePath
+    img.onerror = () => { const m = url.match(/\/thumb\/\w\/\w\w\/([^/]+)\//); if (m && !img.dataset.fb) { img.dataset.fb = 1; img.src = 'https://commons.wikimedia.org/wiki/Special:FilePath/' + m[1] + '?width=120'; } };
     img.src = url;
   });
 }

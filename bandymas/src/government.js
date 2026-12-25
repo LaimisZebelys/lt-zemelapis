@@ -28,7 +28,7 @@ window.Government = (() => {
 
   function partyList(groups, col, members) {
     return groups.map(g => `<details class="party"><summary><i style="background:${col[g.name]}"></i><span>${esc(shortName(g.name))}</span><b>${g.seats}</b></summary>
-      <p class="members">${members(g).map(esc).join(', ')}</p></details>`).join('');
+      <ul class="members">${members(g).map(m => { const k = String(m).match(/^(.*?) \((.+)\)$/); return `<li>${k ? `${esc(k[1])}<small>${esc(k[2])}</small>` : esc(m)}</li>`; }).join('')}</ul></details>`).join('');
   }
 
   function councilHtml(name, key = 'councils') {
