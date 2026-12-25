@@ -108,7 +108,8 @@ async function init() {
   // pagrindai
   for (const [id, b] of Object.entries(C.basemaps)) {
     map.addSource('base-' + id, { type: 'raster', tiles: b.tiles, tileSize: 256, maxzoom: b.maxzoom, attribution: b.attribution });
-    map.addLayer({ id: 'base-' + id, type: 'raster', source: 'base-' + id, layout: { visibility: id === (C.defaultBase || 'sat') ? 'visible' : 'none' } });
+    const d0 = C.defaultBase || 'sat';
+    map.addLayer({ id: 'base-' + id, type: 'raster', source: 'base-' + id, ...(b.minzoom ? { minzoom: b.minzoom } : {}), layout: { visibility: id === d0 || C.basemaps[d0]?.under === id ? 'visible' : 'none' } });
   }
   // reljefas
   const dem = { type: 'raster-dem', tiles: C.dem.tiles, tileSize: 256, maxzoom: C.dem.maxzoom, encoding: C.dem.encoding, attribution: C.dem.attribution };
@@ -228,6 +229,16 @@ async function init() {
   try { themes = Themes({ map, esc, pointRows, beforeLayer: 'dr-hit', showCard: html => { cardFeature = null; setSel(null); showCard(html); } }); } catch (e) { console.warn('temos', e); }
   try { aplinka = Aplinka({ map, root: $('#geoPanel'), esc, fmt, beforeLayer: 'sel-line', showCard: html => { cardFeature = null; setSel(null); showCard(html); } }); } catch (e) { console.warn('aplinka', e); }
   try { overlays = Overlays({ map, esc, beforeLayer: 'sel-line', showCard: html => { cardFeature = null; setSel(null); showCard(html); } }); } catch (e) { console.warn('overlays', e); }
+  // meniu tvarka: svarbiausi ir įdomiausi skyriai viršuje, retesni – sugrupuoti į kaskadinius poskyrius
+  try {
+    menuOrder('#geoPanel', ['Žemės danga ir naudojimas', 'Saugomos teritorijos', 'Dirvožemiai', 'Geologija', 'Požeminis vanduo', 'Naudingosios iškasenos',
+      'Triukšmas ir oro tarša', 'Upės, ežerai ir pakrantės', 'Miškai ir medžioklė', 'Orai, oro kokybė ir poilsis gamtoje', 'Vanduo ir pavojai', 'Klimatas'],
+      { title: 'Žemės gelmės', items: ['Geologija', 'Požeminis vanduo', 'Naudingosios iškasenos'] });
+    menuOrder('#netPanel', ['Melioracija', 'Smulkesni tinklai']);
+    menuOrder('#histDrop', ['Kultūra ir atmintis', 'Kultūros paveldas (dabar saugomas)', 'Seni žemėlapiai ir nuotraukos']);
+    const lg = document.getElementById('lidarGrp');
+    if (lg) { const upd = () => { const n = lg.querySelectorAll('input:checked').length; lg.querySelector('.geo-n').textContent = n ? `(${n})` : ''; if (n) lg.open = true; }; lg.addEventListener('change', upd); setTimeout(upd, 1500); }
+  } catch (e) { console.warn('meniu tvarka', e); }
   bindUI();
   const b0 = C.defaultBase || 'sat';
   $$('#baseSeg button').forEach(x => x.classList.toggle('on', x.dataset.base === b0));
@@ -745,9 +756,14 @@ const wdFirst = (claims, prop) => {
   const cs = (claims[prop] || []).filter(c => c.rank !== 'deprecated');
   return (cs.find(c => c.rank === 'preferred') || cs[0])?.mainsnak?.datavalue?.value;
 };
+// herbai: iš anksto surinkti Wikimedia miniatiūrų keliai (data/herbai.json) – be Wikidata užklausų (telefone jos dažnai nepavykdavo)
+let HERB = null;
+const herbMap = () => HERB || (HERB = fetch('data/herbai.json?v=' + (window.APP_V || '')).then(r => r.json()).catch(() => ({})));
 function coatOfArms(qid) {
   if (!qid) return Promise.resolve(null);
   if (!coaCache.has(qid)) coaCache.set(qid, (async () => {
+    const hm = await herbMap();
+    if (hm[qid]) return 'https://upload.wikimedia.org/wikipedia/commons/thumb/' + hm[qid];
     const cl = await wdClaims(qid);
     let file = wdFirst(cl, 'P94');
     const center = wdFirst(cl, 'P36')?.id;
@@ -778,9 +794,10 @@ function stateCard(lngLat) {
   setSel(null); cardFeature = null;
   const pop = (data.savivaldybes?.features || []).reduce((s, f) => s + (f.properties.gyventojai || 0), 0);
   showCard(`<p class="eyebrow">Valstybė</p><h3>Lietuvos Respublika</h3>
-    ${pop ? row('Gyventojai (2024)', fmt(pop)) : ''}
+    ${pop ? row('Gyventojai (2024)', fmt(pop)) : ''}${demoMoreHtml('LT')}
     <div id="govState"><p class="hint">Įkeliama…</p></div>
     <details class="more"><summary>Paspaustas taškas</summary>${pointRows(lngLat)}</details>`);
+  demoMoreBind();
   Government.load().then(() => { const b = $('#govState'); if (b) b.innerHTML = Government.seimasHtml() + Government.stateFinanceHtml(); });
 }
 
@@ -794,6 +811,51 @@ async function detailedGeom(lvl, name) {
     return (await detGeomCache[lvl]).get(name) || null;
   } catch { delete detGeomCache[lvl]; return null; }
 }
+// demografija kortelėje: „Daugiau demografijos“ – amžiaus piramidė ir rodikliai (src/pyramid.js); atverta būsena išlieka
+function demoMoreHtml(key, note = '') {
+  if (!window.AgePyramid || !key) return '';
+  let open = false; try { open = localStorage.getItem('ltz-demo-open') === '1'; } catch { }
+  return `<details class="demo-more" data-k="${esc(key)}" data-note="${esc(note)}"${open ? ' open' : ''}><summary>Daugiau demografijos</summary><div class="demo-body"><p class="hint">Įkeliama…</p></div></details>`;
+}
+function demoMoreBind() {
+  const d = document.querySelector('#card details.demo-more'); if (!d) return;
+  const fill = async () => {
+    const b = d.querySelector('.demo-body'); if (b.dataset.done) return;
+    await AgePyramid.load(); const k = d.dataset.k;
+    if (!AgePyramid.has(k)) { b.innerHTML = '<p class="hint">Amžiaus duomenų šiai teritorijai nėra.</p>'; return; }
+    const st = AgePyramid.stats(k), lt = AgePyramid.stats('LT'), isLT = k === 'LT';
+    const cmp = (v, l, dg = 1, u = '') => `${fmt(v, dg)}${u}` + (isLT ? '' : ` <small>(LT ${fmt(l, dg)}${u})</small>`);
+    b.dataset.done = '1';
+    b.innerHTML = (d.dataset.note ? `<p class="hint">${esc(d.dataset.note)}</p>` : '') +
+      row('Amžiaus mediana', cmp(st.med, lt.med, 1, ' m.')) + row('Vaikai 0–14 m.', cmp(st.kids, lt.kids, 1, ' %')) + row('65 m. ir vyresni', cmp(st.old, lt.old, 1, ' %')) +
+      row('Moterų 100 vyrų', cmp(st.women / st.men * 100, lt.women / lt.men * 100, 0)) + row(`Pokytis nuo ${st.y0} m.`, `${st.T >= st.T0 ? '+' : ''}${fmt((st.T / st.T0 - 1) * 100, 1)} %`) +
+      `<div class="demo-pyr">${AgePyramid.svg(k, { w: 300, rowH: 10, lines: false })}</div><p class="src">${esc(st.y)} m. pradžia. ${esc(AgePyramid.src())}.</p>`;
+  };
+  if (d.open) fill();
+  d.addEventListener('toggle', () => { try { localStorage.setItem('ltz-demo-open', d.open ? '1' : '0'); } catch { } if (d.open) fill(); });
+}
+
+// skydelio grupių (details.geo-grp) tvarka pagal pavadinimus; nest – kelias grupes sudeda į vieną kaskadinį poskyrį
+function menuOrder(sel, order, nest) {
+  const root = document.querySelector(sel); if (!root) return;
+  const title = d => d.querySelector(':scope > summary')?.childNodes[0]?.textContent.trim() || '';
+  const groups = [...root.querySelectorAll('details.geo-grp')].filter(d => !d.parentElement.closest('details.geo-grp'));
+  if (groups.length < 2) return;
+  const parent = groups[0].parentElement, own = groups.filter(d => d.parentElement === parent);
+  const anchor = own[own.length - 1].nextSibling, same = groups;  // kitų modulių grupės (pvz. .tem-box) perkeliamos į tą patį lygį
+  const rank = d => { const k = order.findIndex(o => title(d).startsWith(o)); return k < 0 ? 999 : k; };
+  same.sort((a, b) => rank(a) - rank(b));
+  let nestEl = null;
+  for (const d of same) {
+    if (nest && nest.items.some(o => title(d).startsWith(o))) {
+      if (!nestEl) { nestEl = document.createElement('details'); nestEl.className = 'geo-grp geo-nest'; nestEl.innerHTML = `<summary>${esc(nest.title)} <span class="geo-n"></span></summary>`; parent.insertBefore(nestEl, anchor); }
+      nestEl.append(d); continue;
+    }
+    parent.insertBefore(d, anchor);
+  }
+  if (nestEl) { const upd = () => { const n = nestEl.querySelectorAll('input:checked').length; nestEl.querySelector(':scope > summary .geo-n').textContent = n ? `(${n})` : ''; }; nestEl.addEventListener('change', upd); upd(); }
+}
+
 function adminCard(lvl, f, lngLat) {
   cardFeature = { lvl, f };
   setSel(f);
@@ -819,7 +881,7 @@ function adminCard(lvl, f, lngLat) {
     <p class="eyebrow">${esc(p.gap ? "Savivaldybės dalis be seniūnijų" : LEVELS[lvl].label)}${parent ? ' · ' + esc(parent) : ''}</p>
     <div class="card-head"><h3>${esc(p.name)}</h3><img class="coa" alt="${esc(p.name)} herbas" hidden></div>
     ${leaderRows(lvl, p)}
-    ${row('Plotas', fmt(p.plotas_km2, 2) + ' km²')}${pop}${statRow}
+    ${row('Plotas', fmt(p.plotas_km2, 2) + ' km²')}${pop}${demoMoreHtml(lvl === 'seniunijos' ? parentOf(f, 'savivaldybes')?.properties._k : p._k, lvl === 'seniunijos' ? `Seniūnijoms amžiaus duomenų nėra – rodoma ${parentOf(f, 'savivaldybes')?.properties.name || 'savivaldybės'} visuma.` : '')}${statRow}
     ${lvl === 'savivaldybes' ? '<div id="govBox"></div>' : ''}
     <details class="more" id="moreInfo"><summary>Daugiau informacijos</summary>${pointRows(lngLat)}${p.wikidata ? row('Wikidata', `<a href="https://www.wikidata.org/wiki/${esc(p.wikidata)}" target="_blank" rel="noopener">${esc(p.wikidata)}</a>`) : ''}
       ${bpMuni ? `<p class="el-h">Bendrasis planas${lvl === 'seniunijos' ? ` <small>(${esc(bpMuni.properties.name)})</small>` : ''}</p><div id="bpDocs"></div>` : ''}</details>
@@ -840,6 +902,7 @@ function adminCard(lvl, f, lngLat) {
     </div>
     ${pkgs ? pkgs.buttons('admin', 'data-act-pkg') : ''}
     <p class="prog" id="prog"></p>`);
+  demoMoreBind();
   if (lvl === 'savivaldybes' && window.Government) Government.load().then(() => {
     const box = $('#govBox'); if (!box || cardFeature?.f !== f) return;
     const hy = window.hist?.active() && window.hist.year?.();
@@ -855,6 +918,8 @@ function adminCard(lvl, f, lngLat) {
     const img = $('#cardBody .coa');
     if (!url || !img || cardFeature?.f !== f) return;
     img.onload = () => { img.hidden = false; };
+    // jei miniatiūros nėra (pvz. originalas mažesnis) – originalas per Special:FilePath
+    img.onerror = () => { const m = url.match(/\/thumb\/\w\/\w\w\/([^/]+)\//); if (m && !img.dataset.fb) { img.dataset.fb = 1; img.src = 'https://commons.wikimedia.org/wiki/Special:FilePath/' + m[1] + '?width=120'; } };
     img.src = url;
   });
 }
@@ -1286,7 +1351,7 @@ function bindUI() {
   $('#baseSeg').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     $$('#baseSeg button').forEach(x => x.classList.toggle('on', x === b));
-    for (const id of Object.keys(C.basemaps)) setVis('base-' + id, id === b.dataset.base);
+    for (const id of Object.keys(C.basemaps)) setVis('base-' + id, id === b.dataset.base || C.basemaps[b.dataset.base]?.under === id);
     setVis('topo-relief', b.dataset.base === 'topo'); setVis('topo-hill', b.dataset.base === 'topo');
     themeLines(b.dataset.base); contourTheme(b.dataset.base); rcExtraTheme(b.dataset.base);
     if (window.hist?.active()) window.hist.redraw();

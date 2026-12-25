@@ -11,7 +11,7 @@ window.ROADMAP = [
     ['NT sandorių kainų tendencijos', 'pagal vietoves']] },
   { name: 'Gamta ir aplinka', menu: 'Gamta', items: [
     
-    ['Maudyklų vandens tyrimų rezultatai', ''],
+    ['Maudyklų vandens tyrimų rezultatai', ''], ['Leidimai kirsti mišką (biržės)', 'kai Valstybinė miškų tarnyba juos atvers'],
     ['AAA stočių matavimai realiuoju laiku', 'kai AAA atvers duomenis']] },
   { name: 'Tinklai ir transportas', menu: 'Tinklai', items: [
     ['Keliai su kategorijomis ir apsaugos zonomis', ''], ['Viešasis transportas', 'maršrutai ir stotelės'], ['Geležinkeliai ir Rail Baltica', ''],

@@ -14,7 +14,8 @@ window.CONFIG = {
     sat:   { tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?blankTile=false'] /* be „Map data not yet available“: trūkstamos plytelės – 404, tada rodoma padidinta stambesnė */, maxzoom: 19,
              attribution: 'Powered by Esri · Vaizdai: Esri, Vantor, Earthstar Geographics ir GIS naudotojų bendruomenė' },
     // Lietuvos ortofoto (NŽT ORT10LT, CC BY 4.0) – raiška ~0,25 m, naujausios aerofotonuotraukos; geoportal.lt ArcGIS „export“ (plytelės LKS94, todėl prašoma kiekvienai plytelei)
-    ltort: { tiles: ['https://www.geoportal.lt/arcgis/rest/services/NZT/ORT10LT_2024_2026/MapServer/export?bbox={bbox-epsg-3857}&bboxSR=3857&imageSR=3857&size=256,256&format=jpg&f=image'], maxzoom: 19,
+    // toli atitolinus (iki z10) ir už Lietuvos ribų – po juo Esri palydovinis vaizdas (ORT10LT smulkiuose masteliuose blokuotas, užsienis – baltas)
+    ltort: { tiles: ['https://www.geoportal.lt/arcgis/rest/services/NZT/ORT10LT_2024_2026/MapServer/export?bbox={bbox-epsg-3857}&bboxSR=3857&imageSR=3857&size=256,256&format=png32&transparent=true&f=image'], maxzoom: 19, minzoom: 10, under: 'sat',
              attribution: 'Ortofoto: ORT10LT © <a href="https://www.geoportal.lt" target="_blank">Nacionalinė žemės tarnyba</a> (CC BY 4.0)' },
     osm:   { tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], maxzoom: 19,
              attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap bendraautoriai</a>' }

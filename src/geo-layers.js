@@ -153,7 +153,7 @@
   const R = 20037508.342789244;
   const merc = (lng, lat) => [lng * R / 180, Math.log(Math.tan((90 + lat) * Math.PI / 360)) * R / Math.PI];
   const unmerc = (x, y) => [x / R * 180, Math.atan(Math.exp(y / R * Math.PI)) * 360 / Math.PI - 90];
-  const legendUrl = l => `${BASE}${l.ws}/ows?service=WMS&version=1.3.0&request=GetLegendGraphic&format=image/png&width=16&height=16&layer=${l.name}&LEGEND_OPTIONS=fontAntiAliasing:true;fontSize:11;fontColor:0xECEBE8;bgColor:0x2B2A28&transparent=false`;
+  const legendUrl = l => `${BASE}${l.ws}/ows?service=WMS&version=1.3.0&request=GetLegendGraphic&format=image/png&width=16&height=16&layer=${l.name}&LEGEND_OPTIONS=fontAntiAliasing:true;fontSize:11;fontColor:0xECEBE8;bgColor:0x2B2A28;dpi:192&transparent=false`;
   const T = window.GEO_LT || {};
   const fieldOf = f => f === 'age' ? 'oldernamedage_title' : f;
   const tr1 = (field, x) => T[fieldOf(field)]?.[x] ?? T.any?.[x] ?? x;
@@ -326,7 +326,7 @@
       for (const l of on) {
         const st = STYLES[l.name] || STYLES[l.name === 'nasumas' ? 'nasumas' : ''];
         const html = st ? `<ul class="geo-sw">${st.rules.map(([t, c]) => `<li><i style="background:${c}"></i>${t}</li>`).join('')}</ul>`
-          : l.arc ? '' : `<img src="${legendUrl(l)}" alt="Legenda: ${l.label}" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('small'),{textContent:'Legenda nepasiekiama'}))">`;
+          : l.arc ? '' : `<img src="${legendUrl(l)}" alt="Legenda: ${l.label}" loading="lazy" onload="if(this.naturalWidth>20)this.style.width=(this.naturalWidth/2)+'px'" onerror="this.replaceWith(Object.assign(document.createElement('small'),{textContent:'Legenda nepasiekiama'}))">`;
         LegendDock.set('geo:' + l.id, { title: l.label, html, about: l.about, match: `^g[lr]-${l.id}(-|$)`, opacity: { get: () => opOf(l), set: v => setOp(l, v) } });
         shownLeg.add('geo:' + l.id);
       }

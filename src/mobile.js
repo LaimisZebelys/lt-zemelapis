@@ -14,10 +14,13 @@
   all(); addEventListener('load', all); addEventListener('resize', () => { clearTimeout(all.t); all.t = setTimeout(all, 200); });
 
   // rankenėlė kiekvieno meniu apačioje
+  // meniu turinys dažnai papildomas vėliau (kiti moduliai prideda grupes) – rankenėlė visada perkeliama į patį galą
+  const keepLast = d => { const h = d.querySelector(':scope > .rs-handle'); if (h && d.lastElementChild !== h) d.appendChild(h); };
   const addHandles = () => document.querySelectorAll('.drop').forEach(d => {
-    if (d.querySelector(':scope > .rs-handle')) return;
+    if (d.querySelector(':scope > .rs-handle')) { keepLast(d); return; }
     const h = document.createElement('div'); h.className = 'rs-handle'; h.dataset.rs = 'drop'; h.title = 'Tempk, kad pakeistum aukštį'; h.innerHTML = '<i></i>';
     d.appendChild(h);
+    new MutationObserver(() => keepLast(d)).observe(d, { childList: true });
   });
   // apatiniai lapai (brėžinių skydelis) – rankenėlė viršuje
   const addTop = () => { const d = document.getElementById('drawPanel'); if (!d || d.querySelector(':scope > .rs-handle')) return;
