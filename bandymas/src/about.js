@@ -6,7 +6,7 @@
   const CONTACT_EMAIL = ['lt.zemelapis', 'gmail.com'].join('@');
   const DONATE_URL = '';      // aukų nuoroda (Contribee, Buy Me a Coffee ir pan.) – kai bus sukurta paskyra
   const NEWS = [
-    ['2026-12-25', 'Nauja: žemės vertė pagal verčių zonas (Ribos → Nekilnojamojo turto kadastras). Visos 1 558 Registrų centro masinio vertinimo zonos su vidutine aro kaina; paspaudus zoną – gyvenamosios, komercinės, pramonės, sodų ir žemės ūkio žemės vertės. Vilniuje – zonų numeriai ir orientacinė aro kaina pagal Registrų centro modelį.'],
+    ['2026-12-25', 'Nauja: žemės vertė pagal verčių zonas (Ribos → Nekilnojamojo turto kadastras). Visos 1 558 Registrų centro masinio vertinimo zonos su vidutine aro kaina; paspaudus zoną – gyvenamosios, komercinės, pramonės, sodų ir žemės ūkio žemės vertės. Vilniuje ir 10 rajonų (Skuodo, Šilutės, Širvintų, Švenčionių, Tauragės, Telšių, Trakų, Ukmergės, Utenos, Varėnos) – zonų numeriai ir orientacinė aro kaina pagal Registrų centro modelį.'],
     ['2026-12-25', 'Sklypo kortelėje – nuoroda į Registrų centro vidutinės rinkos vertės paiešką (sklypo unikalus Nr. nukopijuojamas automatiškai).'],
     ['2026-12-25', 'Telefone: legendos, kortelės ir meniu nebegalima ištempti po viršutine juosta – rankenėlė ir mygtukai visada lieka matomi (jei buvo ištempta per daug, aukštis pataisomas savaime).'],
     ['2026-12-25', 'Partizanų apygardos (1946–1953) perbraižytos pagal Lietuvos gyventojų genocido ir rezistencijos tyrimo centro žemėlapį: patikslintos ribos, Klaipėdos kraštas ir pajūris – Žemaičių ir Kęstučio apygardose.'],
