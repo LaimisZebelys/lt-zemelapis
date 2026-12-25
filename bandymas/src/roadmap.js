@@ -10,9 +10,9 @@ window.ROADMAP = [
     ['Kadastro vietovių pavadinimai', 'iš RC klasifikatoriaus'],
     ['NT sandorių kainų tendencijos', 'pagal vietoves']] },
   { name: 'Gamta ir aplinka', menu: 'Gamta', items: [
-    ['Upės, ežerai ir jų apsaugos zonos', ''],
-    ['Miškų kirtimai', 'VMT leidimai'], ['Oro kokybė realiu laiku', 'AAA stotys'], ['Triukšmo žemėlapiai', ''], ['Maudyklų vandens tyrimų rezultatai', ''],
-    ['Klimatas', 'temperatūra, krituliai, sniegas, saulė'], ['Pažintiniai takai, kempingai, medžioklės plotai', '']] },
+    
+    ['Maudyklų vandens tyrimų rezultatai', ''],
+    ['AAA stočių matavimai realiuoju laiku', 'kai AAA atvers duomenis']] },
   { name: 'Tinklai ir transportas', menu: 'Tinklai', items: [
     ['Keliai su kategorijomis ir apsaugos zonomis', ''], ['Viešasis transportas', 'maršrutai ir stotelės'], ['Geležinkeliai ir Rail Baltica', ''],
     ['Dviračių takai', ''], ['Eismo intensyvumas', ''], ['Laisvos elektros prijungimo galios', 'ESO – saulės ir vėjo parkams'], ['Saulės ir vėjo elektrinės', '']] },
