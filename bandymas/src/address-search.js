@@ -9,17 +9,17 @@ window.AddressSearch = function ({ map, esc, showCard, pointRows, button }) {
   const hit = (t, ws) => { const st = stem(t); return ws.some(w => w.startsWith(t) || (st !== t && w.startsWith(st))); };
   const box = document.createElement('div');
   box.id = 'addrBox'; box.hidden = true;
-  box.innerHTML = `<div class="ad-tabs" role="tablist"><button data-m="addr" class="on" role="tab">Adresas</button><button data-m="cad" role="tab">Kadastro nr.</button></div><div class="ad-row"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+  box.innerHTML = `<div class="srch-tabs" role="tablist"><button data-m="addr" class="on" role="tab">Adresas</button><button data-m="cad" role="tab">Kadastro nr.</button></div><div class="srch-row"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
     <input type="search" id="addrQ" placeholder="Adresas, gatvė ar gyvenvietė, pvz. Laisvės al. 50 Kaunas" autocomplete="off" spellcheck="false" aria-label="Adreso paieška">
     <button class="iconbtn" id="addrX" aria-label="Uždaryti paiešką">×</button></div>
-    <ul id="addrRes" role="listbox"></ul><p class="ad-note" id="addrNote"></p>`;
+    <ul id="addrRes" role="listbox"></ul><p class="srch-note" id="addrNote"></p>`;
   document.body.appendChild(box);
   const q = box.querySelector('#addrQ'), ul = box.querySelector('#addrRes'), note = box.querySelector('#addrNote');
   // paieškos būdas: adresas arba kadastro numeris (įvedus numerį – persijungia savaime)
   const PH = { addr: 'Adresas, gatvė ar gyvenvietė, pvz. Laisvės al. 50 Kaunas', cad: 'Kadastro numeris, pvz. 1901/0123:456' };
   let mode = 'addr';
-  const setMode = m => { mode = m; box.querySelectorAll('.ad-tabs button').forEach(b => b.classList.toggle('on', b.dataset.m === m)); q.placeholder = PH[m]; q.inputMode = m === 'cad' ? 'numeric' : 'text'; };
-  box.querySelectorAll('.ad-tabs button').forEach(b => b.onclick = () => { setMode(b.dataset.m); cur = []; ul.innerHTML = ''; note.textContent = ''; q.focus(); if (q.value.trim()) q.dispatchEvent(new Event('input')); });
+  const setMode = m => { mode = m; box.querySelectorAll('.srch-tabs button').forEach(b => b.classList.toggle('on', b.dataset.m === m)); q.placeholder = PH[m]; q.inputMode = m === 'cad' ? 'numeric' : 'text'; };
+  box.querySelectorAll('.srch-tabs button').forEach(b => b.onclick = () => { setMode(b.dataset.m); cur = []; ul.innerHTML = ''; note.textContent = ''; q.focus(); if (q.value.trim()) q.dispatchEvent(new Event('input')); });
   // 4400/0123:456, 4400-0123-456, 4400 0123 456, 440001230456
   const parseCad = s => { const t = s.trim(); let m = t.match(/^(\d{4})\s*[\/\-\s]\s*(\d{1,4})\s*[:\-\s\/]\s*(\d{1,4})$/) || t.match(/^(\d{4})(\d{4})(\d{4})$/);
     return m ? { v: m[1], b: m[2].padStart(4, '0'), n: +m[3] } : null; };
@@ -127,8 +127,8 @@ window.AddressSearch = function ({ map, esc, showCard, pointRows, button }) {
     place(hit[1] / 1e5, hit[2] / 1e5, nm, e.sub, hit[3], 17.5, null, near);
   }
   function list(e, rows) {
-    ul.innerHTML = `<li class="ad-head">${esc(e.name)} – ${rows.length} adr.</li>` + rows.slice(0, 400).map((a, i) => `<li class="ad-nr" data-k="${i}">${esc(a[0])}</li>`).join('');
-    ul.onclick = ev => { const li = ev.target.closest('li.ad-nr'); if (!li) return; const a = rows[+li.dataset.k]; place(a[1] / 1e5, a[2] / 1e5, e.name + ' ' + a[0], e.sub, a[3], 17.5); };
+    ul.innerHTML = `<li class="srch-head">${esc(e.name)} – ${rows.length} adr.</li>` + rows.slice(0, 400).map((a, i) => `<li class="srch-nr" data-k="${i}">${esc(a[0])}</li>`).join('');
+    ul.onclick = ev => { const li = ev.target.closest('li.srch-nr'); if (!li) return; const a = rows[+li.dataset.k]; place(a[1] / 1e5, a[2] / 1e5, e.name + ' ' + a[0], e.sub, a[3], 17.5); };
     cur = [];
   }
   function place(x, y, title, sub, post, z, extra, warn) {
