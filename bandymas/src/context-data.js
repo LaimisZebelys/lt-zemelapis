@@ -113,7 +113,7 @@
 
   // ---------- geometrija ----------
   // linija → juosta (trikampiai), kiekvienas taškas ant reljefo; tankinama kas ~4 m
-  function ribbon(ptsLL, width, toLocal, ground, lift) {
+  function ribbon(ptsLL, width, toLocal, ground, lift, bridge = false) {
     const P = []; // [x,y]
     for (let i = 0; i < ptsLL.length; i++) {
       const a = toLocal(...ptsLL[i]); if (!P.length) { P.push(a); continue; }
@@ -122,11 +122,18 @@
     }
     if (P.length < 2) return [];
     const hw = width / 2, L = [], R = [];
+    // tiltas: denis tiesiai nuo vieno kranto aukščio iki kito (ne pagal slėnio dugną), bet ne žemiau už žemę
+    let Z = null;
+    if (bridge) {
+      const S = [0]; for (let i = 1; i < P.length; i++) S.push(S[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+      const z0 = ground(...P[0]), z1 = ground(...P[P.length - 1]), T = S[S.length - 1] || 1;
+      if (Number.isFinite(z0) && Number.isFinite(z1)) Z = P.map((p, i) => Math.max(z0 + (z1 - z0) * S[i] / T, ground(...p)) + lift);
+    }
     for (let i = 0; i < P.length; i++) {
       const p = P[Math.max(0, i - 1)], q = P[Math.min(P.length - 1, i + 1)];
       let dx = q[0] - p[0], dy = q[1] - p[1]; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
       const nx = -dy * hw, ny = dx * hw;
-      const z = ground(P[i][0], P[i][1]) + lift;
+      const z = Z ? Z[i] : ground(P[i][0], P[i][1]) + lift;
       L.push([P[i][0] + nx, P[i][1] + ny, z]); R.push([P[i][0] - nx, P[i][1] - ny, z]);
     }
     const tris = [];
@@ -200,13 +207,13 @@
             const nm = [t.name, ROAD_LT[t.highway] || t.highway].filter(Boolean).join(' – ');
             const major = !/^(footway|path|cycleway|steps|bridleway|pedestrian|track)$/.test(t.highway);
             for (const part of clipL(g)) {
-              const tris = ribbon(part, w, toLocal, groundL, t.bridge ? 0.6 : 0.15); if (!tris.length) continue;
+              const tris = ribbon(part, w, toLocal, groundL, t.bridge ? 0.6 : 0.15, !!t.bridge && t.bridge !== 'no'); if (!tris.length) continue;
               res.surfaces.push({ layer: major ? 'KELIAI' : 'TAKAI', name: nm, type: 'road', color: major ? [0.36, 0.36, 0.38] : [0.72, 0.66, 0.55], tris, props: { Tipas: ROAD_LT[t.highway] || t.highway, Plotis: w, Danga: t.surface || '' } });
               res.lines.push({ layer: major ? 'KELIU_ASYS' : 'TAKU_ASYS', name: nm, pts: drape(part, toLocal, groundL, 0.1), color: [0.2, 0.2, 0.2] }); nr++;
               if (major) for (const e of [tris.L, tris.R]) res.lines.push({ layer: 'KELIU_KRASTAI', name: nm, pts: e, color: [0.3, 0.3, 0.3] });
             }
           } else if (t.railway) {
-            for (const part of clipL(g)) { res.surfaces.push({ layer: 'GELEZINKELIAI', name: t.name || 'Geležinkelis', type: 'rail', color: [0.45, 0.35, 0.3], tris: ribbon(part, 3.5, toLocal, groundL, 0.1), props: { Tipas: t.railway } }); }
+            for (const part of clipL(g)) { res.surfaces.push({ layer: 'GELEZINKELIAI', name: t.name || 'Geležinkelis', type: 'rail', color: [0.45, 0.35, 0.3], tris: ribbon(part, 3.5, toLocal, groundL, t.bridge ? 0.6 : 0.1, !!t.bridge && t.bridge !== 'no'), props: { Tipas: t.railway } }); }
           } else if (t.waterway && !/riverbank/.test(t.waterway)) {
             const w = t.width ? +t.width : t.waterway === 'river' ? 12 : t.waterway === 'canal' ? 6 : 2;
             for (const part of clipL(g)) { const tris = ribbon(part, w, toLocal, groundL, 0.08); res.surfaces.push({ layer: 'VANDUO', name: t.name || 'Vandens tėkmė', type: 'water', color: [0.36, 0.6, 0.85], tris, props: { Tipas: t.waterway } }); if (tris.L) for (const e of [tris.L, tris.R]) res.lines.push({ layer: 'VANDENS_KRANTAI', name: t.name || 'Vandens tėkmė', pts: e, color: [0.2, 0.45, 0.8] }); nw++; }

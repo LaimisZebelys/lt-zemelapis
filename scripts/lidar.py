@@ -494,6 +494,52 @@ def cmd_apdoroti(a):
             f'medžių {inf["medziai"]}, {inf["sek"]} s')
 
 
+
+def bridge_slices(o, dsm_ds, dtm_ds, dsm, dtm, step=5.0):
+    """Tilto poligonas → skersinės juostos [(žiedas LKS94, denio aukštis virš žemės juostos centre)]."""
+    from shapely.geometry import Polygon, box
+    from shapely.affinity import rotate
+    g = Polygon(o['g']).buffer(0)
+    if g.is_empty: return [(o['g'][:-1], o['h'])]
+    mrr = list(g.minimum_rotated_rectangle.exterior.coords)
+    e = [(mrr[i], mrr[i + 1]) for i in range(4)]
+    (a, b) = max(e[:2], key=lambda s: math.dist(*s))
+    ang = math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
+    c = g.centroid
+    gr = rotate(g, -ang, origin=c)
+    x0, y0, x1, y1 = gr.bounds
+    n = max(1, int(math.ceil((x1 - x0) / step)))
+    def sample(ds, arr, x, y):
+        r, cc = ds.index(x, y)
+        if 0 <= r < arr.shape[0] and 0 <= cc < arr.shape[1]:
+            v = float(arr[r, cc]); return v if np.isfinite(v) and v > -1000 else None
+        return None
+    out = []; prev = None
+    for k in range(n):
+        sl = box(x0 + k * (x1 - x0) / n, y0 - 1, x0 + (k + 1) * (x1 - x0) / n, y1 + 1)
+        p = rotate(gr.intersection(sl), ang, origin=c)
+        if p.is_empty or p.area < 2: continue
+        if p.geom_type != 'Polygon': p = max(getattr(p, 'geoms', [p]), key=lambda q: q.area)
+        if p.geom_type != 'Polygon': continue
+        # denio aukštis: juostos DSM taškų mediana
+        minx, miny, maxx, maxy = p.bounds
+        zs = []
+        xx = np.arange(minx + 0.25, maxx, 0.5); yy = np.arange(miny + 0.25, maxy, 0.5)
+        from shapely import contains_xy
+        X, Y = np.meshgrid(xx, yy)
+        m = contains_xy(p, X.ravel(), Y.ravel())
+        for x, y in zip(X.ravel()[m], Y.ravel()[m]):
+            v = sample(dsm_ds, dsm, x, y)
+            if v is not None: zs.append(v)
+        pc = p.centroid; gz = sample(dtm_ds, dtm, pc.x, pc.y)
+        if not zs or gz is None:
+            h = prev if prev is not None else o['h']
+        else:
+            h = max(0.3, float(np.median(zs)) - gz)
+        prev = h
+        out.append(([(round(px, 2), round(py, 2)) for px, py in list(p.exterior.coords)[:-1]], round(h, 1)))
+    return out or [(o['g'][:-1], o['h'])]
+
 # ───────────────────────── žemėlapio produktai ─────────────────────────
 def merc_bounds(z, x, y):
     n = 2 ** z; R = 6378137.0; s = 2 * math.pi * R / n; o = math.pi * R
@@ -599,6 +645,49 @@ def cmd_medziai(a):
     build_trees(dirs, Transformer.from_crs(CRS, 'EPSG:4326', always_xy=True))
 
 
+def build_objects(dirs, tf):
+    # kiti objektai, kuriuos automatinė klasifikacija buvo priskyrusi augmenijai ar pastatams be kontūro
+    of = []
+    for d in dirs:
+        fn = os.path.join(d, 'objektai.json')
+        if not os.path.exists(fn): continue
+        rs = None
+        for o in json.load(open(fn)):
+            if o['t'] == 'tiltas':
+                # tiltas – skaidomas skersai į ~5 m juostas, kiekvienai – savas denio aukštis (iš DSM) virš žemės juostos centre (DTM),
+                # todėl denis eina nuo vieno kranto aukščio iki kito, o ne viena plokštuma (žemėlapis su reljefu kelia kiekvieną juostą pagal jos centrą)
+                if rs is None:
+                    import rasterio
+                    rs = (rasterio.open(os.path.join(d, 'dsm.tif')), rasterio.open(os.path.join(d, 'dtm.tif')))
+                    rs = rs + (rs[0].read(1), rs[1].read(1))
+                parts = bridge_slices(o, *rs)
+                for ring, h in parts:
+                    ring = [[round(a, 7), round(b, 7)] for a, b in (tf.transform(px, py) for px, py in ring)]; ring.append(ring[0])
+                    of.append({'type': 'Feature', 'geometry': {'type': 'Polygon', 'coordinates': [ring]}, 'properties': {'t': 'tiltas', 'h': h, 'hb': round(max(0.0, h - 1.2), 1), 'a': o.get('a')}})
+                continue
+            if o['t'] == 'stulpas':
+                r = 0.25; ring = [(o['x'] - r, o['y'] - r), (o['x'] + r, o['y'] - r), (o['x'] + r, o['y'] + r), (o['x'] - r, o['y'] + r)]
+                hb = 0
+            else:
+                ring = [tuple(p) for p in o['g'][:-1]]
+                hb = round(max(0.0, o['h'] - 1.2), 1) if o['t'] == 'tiltas' else 0
+            ring = [[round(a, 7), round(b, 7)] for a, b in (tf.transform(px, py) for px, py in ring)]; ring.append(ring[0])
+            of.append({'type': 'Feature', 'geometry': {'type': 'Polygon', 'coordinates': [ring]}, 'properties': {'t': o['t'], 'h': o['h'], 'hb': hb, 'a': o.get('a')}})
+    gj2 = P('isvestis', 'objektai.geojson')
+    json.dump({'type': 'FeatureCollection', 'features': of}, open(gj2, 'w'))
+    if of and subprocess.run(['which', 'tippecanoe'], capture_output=True).returncode == 0:
+        subprocess.run(['tippecanoe', '-o', P('isvestis', 'objektai.pmtiles'), '--force', '-l', 'o', '-Z13', '-z16', '--no-feature-limit', '--no-tiny-polygon-reduction',
+                        '--no-tile-size-limit', '--quiet', '--attribution', attr(), gj2], check=True)
+    import collections
+    log(f'kiti objektai: {dict(collections.Counter(f["properties"]["t"] for f in of))} → objektai.pmtiles')
+
+
+def cmd_objektai(a):
+    from pyproj import Transformer
+    dirs = sorted(d for d in glob.glob(P('lapai', '*')) if os.path.exists(os.path.join(d, 'baigta.json')))
+    build_objects(dirs, Transformer.from_crs(CRS, 'EPSG:4326', always_xy=True))
+
+
 def cmd_zemelapis(a):
     from pyproj import Transformer
     dirs = sorted(d for d in glob.glob(P('lapai', '*')) if os.path.exists(os.path.join(d, 'baigta.json')))
@@ -641,27 +730,7 @@ def cmd_zemelapis(a):
     json.dump({'type': 'Feature', 'properties': {'saltinis': attr(), 'lapai': len(dirs)}, 'geometry': mapping(stf(tf2, cov.simplify(1)))}, open(P('isvestis', 'apreptis.geojson'), 'w'))
     tf = Transformer.from_crs(CRS, 'EPSG:4326', always_xy=True)
     build_trees(dirs, tf)
-    # kiti objektai, kuriuos automatinė klasifikacija buvo priskyrusi augmenijai ar pastatams be kontūro
-    of = []
-    for d in dirs:
-        fn = os.path.join(d, 'objektai.json')
-        if not os.path.exists(fn): continue
-        for o in json.load(open(fn)):
-            if o['t'] == 'stulpas':
-                r = 0.25; ring = [(o['x'] - r, o['y'] - r), (o['x'] + r, o['y'] - r), (o['x'] + r, o['y'] + r), (o['x'] - r, o['y'] + r)]
-                hb = 0
-            else:
-                ring = [tuple(p) for p in o['g'][:-1]]
-                hb = round(max(0.0, o['h'] - 1.2), 1) if o['t'] == 'tiltas' else 0
-            ring = [[round(a, 7), round(b, 7)] for a, b in (tf.transform(px, py) for px, py in ring)]; ring.append(ring[0])
-            of.append({'type': 'Feature', 'geometry': {'type': 'Polygon', 'coordinates': [ring]}, 'properties': {'t': o['t'], 'h': o['h'], 'hb': hb, 'a': o.get('a')}})
-    gj2 = P('isvestis', 'objektai.geojson')
-    json.dump({'type': 'FeatureCollection', 'features': of}, open(gj2, 'w'))
-    if of and subprocess.run(['which', 'tippecanoe'], capture_output=True).returncode == 0:
-        subprocess.run(['tippecanoe', '-o', P('isvestis', 'objektai.pmtiles'), '--force', '-l', 'o', '-Z13', '-z16', '--no-feature-limit', '--no-tiny-polygon-reduction',
-                        '--no-tile-size-limit', '--quiet', '--attribution', attr(), gj2], check=True)
-    import collections
-    log(f'kiti objektai: {dict(collections.Counter(f["properties"]["t"] for f in of))} → objektai.pmtiles')
+    build_objects(dirs, tf)
 
 
 # ───────────────────────── sintetinis testas ─────────────────────────
@@ -746,6 +815,7 @@ def main():
     s = sp.add_parser('info'); s.add_argument('failas', nargs='?')
     s = sp.add_parser('apdoroti'); s.add_argument('--is-naujo', action='store_true')
     s = sp.add_parser('zemelapis'); s.add_argument('--zmax', type=int, default=17)
+    sp.add_parser('objektai')
     s = sp.add_parser('testas'); s.add_argument('--tankis', type=float, default=8.0)
     a = ap.parse_args()
     globals()['cmd_' + a.cmd](a)

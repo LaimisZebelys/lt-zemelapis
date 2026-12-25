@@ -6,6 +6,7 @@
   const CONTACT_EMAIL = ['lt.zemelapis', 'gmail.com'].join('@');
   const DONATE_URL = '';      // aukų nuoroda (Contribee, Buy Me a Coffee ir pan.) – kai bus sukurta paskyra
   const NEWS = [
+    ['2026-12-26', 'Tiltai: LiDAR tiltai Kaune dabar suskaidyti į ~5 m juostas su tikru denio aukščiu – denis eina nuo vieno kranto iki kito, o ne viena plokštuma ore. 3D modelio eksporte tiltų keliai ir geležinkeliai nebeseka slėnio dugno, o tiesiasi tarp krantų.'],
     ['2026-12-25', 'Sudėtų sklypų „Užpildyti tarpus“ dabar užpildo ir įlankas – nepažymėtus sklypus ar kiemus, į kuriuos veda siauras tarpas (pvz. privažiavimas). Paieška vėl veikia naršyklėse su reklamų blokatoriumi.'],
     ['2026-12-25', 'Nauja: žemės vertė pagal verčių zonas (Ribos → Nekilnojamojo turto kadastras). Visos 1 558 Registrų centro masinio vertinimo zonos su vidutine aro kaina; paspaudus zoną – gyvenamosios, komercinės, pramonės, sodų ir žemės ūkio žemės vertės. Visose 60 savivaldybių – zonų numeriai ir orientacinė aro kaina pagal Registrų centro modelį.'],
     ['2026-12-25', 'Sklypo kortelėje – nuoroda į Registrų centro vidutinės rinkos vertės paiešką (sklypo unikalus Nr. nukopijuojamas automatiškai).'],
