@@ -21,6 +21,9 @@
   const EV = { sus: ['Transporto priemonių susidūrimas', '#e53935'], gyv: ['Susidūrimas su gyvūnu', '#8d6e63'], stov: ['Atsitrenkimas į stovinčią transporto priemonę', '#fb8c00'],
     kl: ['Atsitrenkimas į kliūtį', '#6d4c41'], pes: ['Pėsčiojo partrenkimas', '#8e24aa'], dvi: ['Dviratininko partrenkimas', '#00897b'], moto: ['Su motociklu ar mopedu', '#3949ab'],
     apv: ['Apvirtimas', '#fdd835'], trau: ['Su traukiniu', '#000'], kt: ['Kiti įvykiai', '#9e9e9e'] };
+  const VZL = {"u": ["zonoje tokių sklypų nėra", "201–2 500", "2 501–2 800", "2 801–3 000", "3 001–3 300", "3 301–3 600", "3 601–3 900", "3 901–4 500", "4 501–5 000", "5 001–6 000", "6 001–6 500", "6 501–8 000", "8 001–10 000", "10 001–15 000", "15 001–30 000", "30 001–100 000", "100 001–2 000 000"], "v": ["zonoje tokių sklypų nėra", "16–50", "51–65", "66–75", "76–90", "91–110", "111–130", "131–160", "161–300", "301–500", "501–700", "701–900", "901–1 400", "1 401–3 000", "3 001–6 000", "6 001–10 000", "10 001–52 000"], "k": ["zonoje tokių sklypų nėra", "37–50", "51–65", "66–75", "76–85", "86–100", "101–125", "126–160", "161–200", "201–300", "301–450", "451–650", "651–1 000", "1 001–1 500", "1 501–3 000", "3 001–6 000", "6 001–60 000"], "s": ["zonoje tokių sklypų nėra", "46–70", "71–110", "111–150", "151–190", "191–250", "251–330", "331–440", "441–570", "571–800", "801–1 100", "1 101–1 500", "1 501–3 000", "3 001–14 000"], "p": ["zonoje tokių sklypų nėra", "17–20", "21–27", "28–32", "33–40", "41–47", "48–55", "56–70", "71–90", "91–120", "121–180", "181–270", "271–390", "391–600", "601–1 200", "1 201–2 500", "2 501–40 000"]};
+  const VZC = ['#ffffcc', '#fff3b0', '#ffe795', '#fed976', '#fec45f', '#feb24c', '#fd9f44', '#fd8d3c', '#fc6c32', '#fc4e2a', '#ef3b2c', '#e31a1c', '#cc0c22', '#b10026', '#8c0028', '#67001f'];
+  const VZ = [[0, 'rgba(0,0,0,0)'], ...VZC.map((c, i) => [i + 1, c])];
   const POP = [[0, '#fff5eb'], [5, '#fee6ce'], [20, '#fdd0a2'], [50, '#fdae6b'], [100, '#fd8d3c'], [300, '#f16913'], [1000, '#d94801'], [3000, '#a63603'], [8000, '#7f2704']];
 
   // file – data/tem/<file>.json.gz; keys – rodomos rūšys (k), jei vienas failas dalijamas į kelis sluoksnius
@@ -71,6 +74,9 @@
     ] },
     // be meniu eilutės – įjungiama iš Statistika → Gyventojai → „Tankis detaliau“
     { menu: '#ribosPanel', group: 'Nekilnojamojo turto kadastras', open: true, items: [
+      { id: 'vz', file: 'verciu-zonos', label: 'Žemės vertė pagal verčių zonas', hint: '1 558 zonos · vidutinė aro kaina', type: 'fill', steps: VZ, opacity: 0.55,
+        classes: Object.fromEntries(VZL.v.slice(1).map((t, i) => [i + 1, [t + ' €/a', VZC[i]]])),
+        about: 'Registrų centro masinio žemės vertinimo (vertinimo data 2025-08-01, galioja nuo 2026 m.) verčių zonos. Spalva – gyvenamųjų teritorijų žemės vidutinė 1 aro vertė zonoje; paspaudus zoną matyti ir kitų žemės grupių (žemės ūkio, komercinės, sodų, pramonės) vertės. Ribos perkeltos iš valstybės ataskaitos žemėlapio (M 1:770 000), todėl tikslumas ~100–300 m. Tikslią konkretaus sklypo vertę rodo Registrų centro paieška pagal unikalų numerį.' },
       { id: 'kv', file: 'kadastro-vietoves', label: 'Kadastro vietovės', hint: '1 423 · pagal sklypų numerius', type: 'fill', classes: { v: ['Kadastro vietovė', '#7b2cbf'] }, color: '#7b2cbf', opacity: 0.05,
         about: 'Kadastro vietovė – teritorija, pagal kurią numeruojami žemės sklypai: pirmi 4 sklypo kadastro numerio skaitmenys yra vietovės kodas (pvz. 4400-1234-5678 → 4400). Ribos atkurtos iš visų sklypų (~30 m tikslumu), tarpai tarp sklypų priskirti artimiausiai vietovei.' }
     ] },
@@ -116,7 +122,7 @@
     const TEM_ATTR = { saugomos: 'Saugomos teritorijos: VSTT (Saugomų teritorijų kadastras)', natura: 'Natura 2000: VSTT', 'gamtos-paveldas': 'Gamtos paveldas: VSTT',
       unesco: 'UNESCO pasaulio paveldas: Kultūros paveldo departamentas', potvyniai: 'Potvynių grėsmė: Aplinkos apsaugos agentūra', maudyklos: 'Maudyklos: Higienos institutas',
       istaigos: 'Įstaigos: ŠMIR, Higienos institutas, PAGD, VRM (INSPIRE geoportalas)', eismas: 'Eismo įvykiai: Policijos departamentas', paveldas: 'Kultūros paveldas: Kultūros vertybių registras (KPD)',
-      'kadastro-vietoves': '© Registrų centras (CC BY 4.0)', 'gyventojai-1km': 'Gyventojai: Valstybės duomenų agentūra, 2021 m. surašymas (CC BY 4.0)' };
+      'kadastro-vietoves': '© Registrų centras (CC BY 4.0)', 'verciu-zonos': 'Žemės verčių zonos: Registrų centras, masinis žemės vertinimas 2025-08-01 (patvirtino NŽT)', 'gyventojai-1km': 'Gyventojai: Valstybės duomenų agentūra, 2021 m. surašymas (CC BY 4.0)' };
     async function set(l, show, input) {
       const grp = input?.closest('.tem-grp'); const note = grp?.querySelector('.tem-note');
       if (show) {
@@ -184,6 +190,7 @@
       unesco: p => `<h3>${esc(p.n)}</h3>${ex(p.d)}`,
       bath: p => `<h3>${esc(p.n)} – maudykla</h3><p class="hint">Vandens kokybė tikrinama maudymosi sezonu (birželio–rugpjūčio mėn.).</p>`,
       acc: p => `<h3>${esc(EV[p.k]?.[0] || 'Eismo įvykis')}</h3>${row('Laikas', esc(p.t || ''))}${row('Žuvo', p.f)}${row('Sužeista', p.i)}${!p.f && !p.i ? '<p class="hint">Be žuvusių ir sužeistų.</p>' : ''}`,
+      vz: p => `<h3>Žemės verčių zona</h3><p class="hint">Vidutinė žemės vertė zonoje pagal masinį vertinimą (2025-08-01).</p>${row('Gyvenamųjų teritorijų', esc(VZL.v[p.v] || '–') + (p.v ? ' €/a' : ''))}${row('Komercinė', esc(VZL.k[p.k] || '–') + (p.k ? ' €/a' : ''))}${row('Pramonės, sandėliavimo', esc(VZL.p[p.p] || '–') + (p.p ? ' €/a' : ''))}${row('Mėgėjų sodų', esc(VZL.s[p.s] || '–') + (p.s ? ' €/a' : ''))}${row('Žemės ūkio', esc(VZL.u[p.u] || '–') + (p.u ? ' €/ha' : ''))}<p class="geo-ex">Tai zonos vidurkių intervalai, ne konkretaus sklypo vertė. Sklypo vertę lemia ir plotas, paskirtis, apribojimai – tikslią rodo Registrų centro paieška (sklypo kortelėje „Vertė“).</p>`,
       kv: p => `<h3>Kadastro vietovė ${esc(p.kodas)}</h3>${row('Savivaldybė', esc(p.sav || ''))}${row('Žemės sklypų', fmtN(p.n))}${row('Sklypų plotas', fmtN(p.ha) + ' ha')}
         <p class="hint">Sklypų kadastro numeriai šioje vietovėje prasideda <b>${esc(p.kodas)}-</b>. Ribos apytikslės – atkurtos iš sklypų.</p>`,
       pop: p => `<h3>${fmtN(p.v)} gyv.</h3><p class="hint">Gyventojų šiame 1 × 1 km kvadrate (2021 m. surašymas).</p>`
@@ -221,7 +228,7 @@
           body = list.join('<hr class="geo-hr">') + (ps.length > 5 ? `<p class="hint">Ir dar ${ps.length - 5} šalia – priartink.</p>` : '');
         }
         const src = l.file === 'istaigos' ? 'ŠMIR, Higienos institutas, PAGD, Vidaus reikalų ministerija' : l.file === 'paveldas' ? 'Kultūros paveldo departamentas (KVR)' : SRC[l.id];
-        showCard(`<p class="eyebrow">${esc(title(l))}</p>${body}<p class="src">Šaltinis: ${esc(src)}, per INSPIRE geoportalą.</p>`);
+        showCard(`<p class="eyebrow">${esc(title(l))}</p>${body}<p class="src">Šaltinis: ${l.id === 'vz' ? 'Registrų centras, masinis žemės vertinimas 2025-08-01 (patvirtino NŽT).' : l.id === 'kv' ? '© Registrų centras (CC BY 4.0).' : esc(src) + ', per INSPIRE geoportalą.'}</p>`);
       }
       return byL.size > 0;
     }

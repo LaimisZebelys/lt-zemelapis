@@ -7,7 +7,7 @@ window.ROADMAP = [
     ['Gražus 3D miesto vaizdas', 'stogai iš LiDAR, spalvos iš ortofoto, fasadai pagal statybos laikotarpį'],
     ['Tipinių daugiabučių serijų modeliai', 'atpažįstami iš kontūro ir aukščio'], ['Fasadai iš gatvės nuotraukų', 'Mapillary – pirmiausia Vilnius']] },
   { name: 'Ribos ir sklypai', menu: 'Ribos', items: [
-    ['Kadastro vietovių pavadinimai', 'iš RC klasifikatoriaus'], ['Žemės ir NT verčių zonos', 'Registrų centro masinis vertinimas'],
+    ['Kadastro vietovių pavadinimai', 'iš RC klasifikatoriaus'],
     ['NT sandorių kainų tendencijos', 'pagal vietoves']] },
   { name: 'Gamta ir aplinka', menu: 'Gamta', items: [
     ['Upės, ežerai ir jų apsaugos zonos', ''],

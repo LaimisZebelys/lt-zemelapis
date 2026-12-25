@@ -6,6 +6,7 @@
   const CONTACT_EMAIL = ['lt.zemelapis', 'gmail.com'].join('@');
   const DONATE_URL = '';      // aukų nuoroda (Contribee, Buy Me a Coffee ir pan.) – kai bus sukurta paskyra
   const NEWS = [
+    ['2026-12-25', 'Nauja: žemės vertė pagal verčių zonas (Ribos → Nekilnojamojo turto kadastras). Visos 1 558 Registrų centro masinio vertinimo zonos su vidutine aro kaina; paspaudus zoną – gyvenamosios, komercinės, pramonės, sodų ir žemės ūkio žemės vertės.'],
     ['2026-12-25', 'Sklypo kortelėje – nuoroda į Registrų centro vidutinės rinkos vertės paiešką (sklypo unikalus Nr. nukopijuojamas automatiškai).'],
     ['2026-12-25', 'Telefone: legendos, kortelės ir meniu nebegalima ištempti po viršutine juosta – rankenėlė ir mygtukai visada lieka matomi (jei buvo ištempta per daug, aukštis pataisomas savaime).'],
     ['2026-12-25', 'Partizanų apygardos (1946–1953) perbraižytos pagal Lietuvos gyventojų genocido ir rezistencijos tyrimo centro žemėlapį: patikslintos ribos, Klaipėdos kraštas ir pajūris – Žemaičių ir Kęstučio apygardose.'],
@@ -82,6 +83,7 @@
   // [kas, šaltinis, licencija, nuoroda]
   const SRC = [
     ['Administracinės ribos, gyvenamosios vietovės, gatvės, žemės sklypai, kadastro vietovės, kadastro numerių paieška', '© Registrų centras (per govlt/national-boundaries)', 'CC BY 4.0', 'https://github.com/govlt/national-boundaries'],
+    ['Žemės verčių zonos ir vidutinės vertės', 'Registrų centras, masinis žemės vertinimas 2025-08-01 (valstybės teritorijos ataskaita, patvirtino NŽT)', 'vieši vertinimo rezultatai', 'https://nzt.lrv.lt/lt/veiklos-sritys/masinio-zemes-vertinimo-dokumentai/'],
     ['Adresai (paieška)', '© Registrų centras, Adresų registras (per INSPIRE geoportalą)', 'CC BY 4.0', 'https://www.geoportal.lt'],
     ['Statistika, savivaldybių biudžetai, viešieji finansai, gyventojai, gyventojai 1 km gardelėje (2021 m. surašymas)', 'Valstybės duomenų agentūra, Lietuvos duomenų portalas', 'CC BY 4.0', 'https://data.gov.lt'],
     ['Rinkimai, tarybos, Seimas', 'Vyriausioji rinkimų komisija', 'vieši duomenys', 'https://www.vrk.lt'],
