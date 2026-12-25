@@ -6,6 +6,7 @@
   const CONTACT_EMAIL = ['lt.zemelapis', 'gmail.com'].join('@');
   const DONATE_URL = '';      // aukų nuoroda (Contribee, Buy Me a Coffee ir pan.) – kai bus sukurta paskyra
   const NEWS = [
+    ['2026-12-25', 'Partizanų apygardos (1946–1953) perbraižytos pagal Lietuvos gyventojų genocido ir rezistencijos tyrimo centro žemėlapį: patikslintos ribos, Klaipėdos kraštas ir pajūris – Žemaičių ir Kęstučio apygardose.'],
     ['2026-12-25', 'Naujas pagrindas „LT ortofoto“ – Nacionalinės žemės tarnybos aerofotonuotraukos (ORT10LT, ~0,25 m raiška), ryškesnės ir naujesnės nei pasaulinės. Jos naudojamos ir paketų ataskaitų schemose.'],
     ['2026-12-25', '2D lapuose – naujas „Topo planas (LiDAR)“: aukščių žymos, horizontalės, medžiai ir pastatai su aukščiais, šlaitai. Orientacinis, tik LiDAR aprėptyje (kol kas Kaunas).'],
     ['2026-12-25', 'Projektuotojo paketo puslapis su laukiančiųjų sąrašu (lt-zemelapis.lt/paketas/). Patikslinti šaltiniai: žemėlapio apačioje rodomas kiekvieno įjungto sluoksnio šaltinis, „Apie → Šaltiniai“ – su nuorodomis, ataskaitose ir ZIP – pilnas sąrašas.'],
