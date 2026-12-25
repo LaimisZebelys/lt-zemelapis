@@ -1454,7 +1454,7 @@ function bindUI() {
       return t;
     }
     let gapFill = 0, rawResult = null;   // 0 – be užpildymo, skaičius – tarpai iki m, 'holes' – tik skylės
-    const gapsOf = g => !g ? '' : g.type === 'MultiPolygon' ? `Plotas iš ${g.coordinates.length} atskirų dalių.` : g.coordinates.length > 1 ? `Plote ${g.coordinates.length - 1} ${g.coordinates.length === 2 ? 'skylė' : 'skylės'}.` : '';
+    const gapsOf = g => !g ? '' : window.ltGapsInfo ? window.ltGapsInfo(g) : g.type === 'MultiPolygon' ? `Plotas iš ${g.coordinates.length} atskirų dalių.` : g.coordinates.length > 1 ? `Plote ${g.coordinates.length - 1} ${g.coordinates.length === 2 ? 'skylė' : 'skylės'}.` : '';
     function draw0() {
       const fs = [...parts.values()].map(x => ({ type: 'Feature', geometry: x.geometry, properties: { part: 1 } }));
       result = parts.size ? unionOf([...parts.values()].map(x => x.geometry)) : null;
