@@ -239,7 +239,6 @@ table.polls tr.muted td{color:var(--muted)}
 @media (max-width:900px){ #pollPanel{right:8px;left:8px;width:auto;top:60px} }
 /* kai atidaryta kortelė, reitingai pasislenka kairiau, kad neuždengtų */
 #pollPanel{top:12px}
-@media (min-width:901px){ #card:not([hidden]) ~ #pollPanel{right:398px} }
 
 .el-cands{list-style:none;margin:0;padding:0;display:grid;gap:2px}
 .el-cands li{display:grid;grid-template-columns:8px minmax(0,1fr) auto;gap:8px;align-items:center;padding:5px 4px;border-radius:6px;font-size:12.5px}
@@ -281,7 +280,6 @@ select{padding:6px 8px;font-size:13px;border-radius:7px}
 .legend{padding:10px 12px}
 #catPanel{padding:10px 12px}
 #pollPanel{padding:10px 12px}
-@media (min-width:901px){ #card:not([hidden]) ~ #pollPanel{right:378px} }
 .kv{padding:4px 0;font-size:13px}
 
 /* ---------- brėžiniai (sąrašas, savybės) ---------- */
@@ -480,7 +478,6 @@ hr.geo-hr{border:0;border-top:1px dashed var(--line);margin:4px 0}
 #legendDock .ld-about summary{cursor:pointer;color:var(--muted);font-size:12px;margin-top:4px}
 #legendDock .ld-about p{margin:4px 0 0;line-height:1.45;font-size:12px}
 #legendDock img{max-width:100%;display:block;margin-top:4px;border-radius:4px}
-@media (min-width:901px){ #card:not([hidden]) ~ #legendDock{right:398px} }
 @media (max-width:900px){ #legendDock{right:8px;width:220px;max-height:40%} }
 .geo-dot{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px;border:1px solid rgba(0,0,0,.3)}
 /* keli sluoksniai vienoje kortelėje */
