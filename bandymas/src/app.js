@@ -410,7 +410,7 @@ function statTarget() {
 function setVis(id, on) { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); }
 // ribų spalvos: ant tamsių pagrindų (ortofoto, tamsus) – šviesios linijos
 function themeLines(base) {
-  const darkBg = base === 'sat' || base === 'dark';
+  const darkBg = /^(sat|ltort|dark)$/.test(base);
   const colors = darkBg ? { seniunijos: '#d9dbe4', savivaldybes: '#ffffff', apskritys: '#ffd23f' } : { seniunijos: '#6b6f80', savivaldybes: '#14110f', apskritys: '#1d2bd8' };
   for (const l of ORDER) for (const id of [l + '-line', l + '-dline']) if (map.getLayer(id)) map.setPaintProperty(id, 'line-color', colors[l]);
   for (const id of ['valstybe-line', 'valstybe-dline']) if (map.getLayer(id)) map.setPaintProperty(id, 'line-color', darkBg ? '#ff5a4f' : '#c1121f');
@@ -425,7 +425,7 @@ function themeLines(base) {
   });
 }
 // sklypų ribos: ant tamsių pagrindų balta, ant šviesių – elektrinė violetinė
-function parcelColor(base = $('#baseSeg button.on')?.dataset.base) { return base === 'sat' || base === 'dark' ? '#ffffff' : '#7a1cff'; }
+function parcelColor(base = $('#baseSeg button.on')?.dataset.base) { return /^(sat|ltort|dark)$/.test(base) ? '#ffffff' : '#7a1cff'; }
 // Mėlynas taškelis ant meniu mygtuko, kai tame meniu kas nors įjungta (valstybės siena – ne sluoksnis, neskaičiuojama).
 function updateMenuDots() {
   document.querySelectorAll('.menu-item').forEach(mi => {
@@ -557,9 +557,9 @@ document.addEventListener('change', e => {
 // gatvių ir vietovių spalvos pagal pagrindą: ant ortofoto ir tamsaus – ryškiai geltona su tamsiu apvadu
 function rcExtraTheme(base = window.currentBase?.()) {
   setTimeout(() => window.ltRoadsTheme?.(), 0);
-  const dark = base === 'sat' || base === 'dark';
+  const dark = /^(sat|ltort|dark)$/.test(base);
   if (map.getLayer('gat-line')) { map.setPaintProperty('gat-line', 'line-color', dark ? '#ffd60a' : '#6a4c93'); map.setPaintProperty('gat-line', 'line-opacity', dark ? 1 : 0.85);
-    setVis('gat-case', $('#lyr-gatves').checked && base === 'sat'); }
+    setVis('gat-case', $('#lyr-gatves').checked && /^(sat|ltort)$/.test(base)); }
   if (map.getLayer('gat-label')) { map.setPaintProperty('gat-label', 'text-color', dark ? '#ffffff' : '#2b2140'); map.setPaintProperty('gat-label', 'text-halo-color', dark ? 'rgba(0,0,0,.85)' : 'rgba(255,255,255,.92)'); }
   if (map.getLayer('gyv-line')) { map.setPaintProperty('gyv-line', 'line-color', dark ? '#ff9f1c' : '#e76f51'); map.setPaintProperty('gyv-fill', 'fill-color', dark ? '#ffb703' : '#f4a261'); }
 }
@@ -999,12 +999,14 @@ async function planDxf(f, prog, opts = {}) {
   ]);
   for (const a of osm.addr || []) if (turf.booleanPointInPolygon(a.c, area)) points.push({ layer: 'ADRESAI', c: a.c, label: a.n });
   prog.textContent = 'Braižomas planas…';
-  const data = { poly: f, props: f.properties || {}, name: f.properties?.name || '', area, mesh: res.mesh, ground: res.ground, buildings: b.list, lines: extras?.lines || [], osm, zones, nets, trees, noise, areas, points, sections: opts.sections || [] };
+  const lidarOn = !!(C.lidar && lidar?.covers?.(f));
+  const data = { lidar: lidarOn, lidarYear: lidarOn ? C.lidar.year : '', poly: f, props: f.properties || {}, name: f.properties?.name || '', area, mesh: res.mesh, ground: res.ground, buildings: b.list, lines: extras?.lines || [], osm, zones, nets, trees, noise, areas, points, sections: opts.sections || [] };
   const info = `pastatų ${fmt(b.list.length)}, apsaugos zonų ${zones.length}${trees.length ? ', medžių ' + fmt(trees.length) : ''}`;
   // gatavi lapai: [{ size, view }] → DXF + PDF kiekvienam; be jų – vienas DXF su visais sluoksniais (A3)
   if (opts.sheets?.length) {
     const out = [];
-    for (const sh of opts.sheets) { prog.textContent = `Braižomas lapas: ${Plan2D.VIEWS[sh.view]?.label || sh.view}, ${sh.size}…`; await new Promise(r => setTimeout(r, 0));
+    // topo planas – tik LiDAR aprėptyje (kitur reljefas per grubus)
+    for (const sh of opts.sheets.filter(x => x.view !== 'topo' || lidarOn)) { prog.textContent = `Braižomas lapas: ${Plan2D.VIEWS[sh.view]?.label || sh.view}, ${sh.size}…`; await new Promise(r => setTimeout(r, 0));
       out.push(Plan2D.sheet(data, { size: sh.size, view: sh.view, formats: sh.view === 'visi' ? ['dxf'] : ['dxf', 'pdf'] })); }
     prog.textContent = `Paruošta lapų: ${out.length} (${info}).`;
     return out;

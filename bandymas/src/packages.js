@@ -55,7 +55,7 @@ window.Packages = function (A) {
     .tools button.primary{background:#1f1e1c;color:#fff;border-color:#1f1e1c} .tools button:disabled{opacity:.55;cursor:default} .tools{align-items:center;justify-content:flex-end;max-width:340px} #zipProg{width:100%;text-align:right}
     .plan-vis{grid-template-columns:1.4fr 1fr} .zlist{list-style:none;margin:4px 0;padding:0;display:grid;gap:8px;font-size:13px} .zlist .sw{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:6px;vertical-align:-1px} .regs-all{margin:10px 0} .regs-all summary{cursor:pointer;font-weight:600;color:#5f5a52} .plan-legend{list-style:none;margin:0;padding:0;font-size:11.5px;display:grid;gap:3px} .plan-legend li{display:flex;gap:6px;align-items:center} .vis .plan-legend img{width:16px;height:16px;flex:none;border-radius:2px;max-height:none;aspect-ratio:auto;object-fit:contain;box-shadow:none;border:0}
     .sec{margin:10px 0 4px;break-inside:avoid} .sec-h{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12px;margin-bottom:2px} .sec-h span{color:#5f5a52}
-    .sheets{margin:10px 0 14px;padding:10px 12px;border:1px solid #ddd6c8;border-radius:10px;background:#faf8f3} .sheets small{display:block;margin:2px 0 6px} .sh-row{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:4px 0 8px;font-size:14px} .sh-row select{font:inherit;padding:3px 6px;border-radius:6px;border:1px solid #c9c4ba} .sheets .primary2{font:inherit;padding:7px 12px;border-radius:8px;border:0;background:#2f3a8f;color:#fff;cursor:pointer}
+    .sheets{margin:10px 0 14px;padding:10px 12px;border:1px solid #ddd6c8;border-radius:10px;background:#faf8f3} .sheets small{display:block;margin:2px 0 6px} .sh-row{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:4px 0 8px;font-size:14px} .sh-row label.off{opacity:.55} .sh-row select{font:inherit;padding:3px 6px;border-radius:6px;border:1px solid #c9c4ba} .sheets .primary2{font:inherit;padding:7px 12px;border-radius:8px;border:0;background:#2f3a8f;color:#fff;cursor:pointer}
     .credit{display:block;font-size:10.5px;color:#777;margin:2px 0 0}
     .ctxrow{margin:6px 0} .ctxrow select{font:inherit;padding:3px 6px;border-radius:6px;border:1px solid #c9c4ba;margin-left:6px}
     .howto{margin:-10px 0 22px;border:1px solid #e3e0da;border-radius:8px;padding:8px 12px;background:#fbfaf8} .howto summary{cursor:pointer;font-weight:600} .howto table{margin-top:6px} .howto th{width:150px;vertical-align:top} .howto th small{font-weight:400;color:#7a756c} .howto td{font-size:12.5px}
@@ -192,16 +192,32 @@ window.Packages = function (A) {
       <defs><clipPath id="${id}"><rect x="0" y="0" width="${W}" height="${H}"/></clipPath></defs>
       <g clip-path="url(#${id})">${images.map(img).join('')}${items.map(el).join('')}${poly ? `<path d="${geomPath(poly)}" fill="none" stroke="#c92a2a" stroke-width="2"/>` : ''}${labels.map(lbl).join('')}</g>
       ${title ? `<text x="8" y="14" font-size="10.5" font-weight="600" fill="#333">${esc(title)}</text>` : ''}${lg}
-      ${images.length ? `<text x="${W - 4}" y="${H - 22}" font-size="6.5" text-anchor="end" fill="#fff" stroke="#000" stroke-width="1.6" stroke-opacity=".45" paint-order="stroke">${ESRI_IMG}</text>` : ''}
+      ${images.length ? `<text x="${W - 4}" y="${H - 22}" font-size="6.5" text-anchor="end" fill="#fff" stroke="#000" stroke-width="1.6" stroke-opacity=".45" paint-order="stroke">${images[0].credit || ESRI_IMG}</text>` : ''}
       <g transform="translate(${W - 8 - nice * sc},${H - 12})"><rect width="${(nice * sc).toFixed(1)}" height="4" fill="#333"/><text y="-3" font-size="9">${nice >= 1000 ? nice / 1000 + ' km' : nice + ' m'}</text></g>
       <g transform="translate(${W - 16},${title ? 30 : 20})"><path d="M0,-12 L5,2 L0,-1 L-5,2Z" fill="#333"/><text x="-3" y="12" font-size="9">Š</text></g></svg>`;
   }
-  // ortofoto pagrindas schemoms: ESRI World Imagery plytelės sujungiamos į vieną paveikslėlį duotam plotui (LKS94 bbox – planSvg „images“)
+  // ortofoto pagrindas schemoms: pirmiausia Lietuvos ortofoto (NŽT ORT10LT, CC BY 4.0) – vienas paveikslėlis tiesiai LKS94 sistemoje;
+  // nepavykus – ESRI World Imagery plytelės sujungiamos į vieną paveikslėlį (LKS94 bbox – planSvg „images“)
   const orthoCache = new Map();
+  const NZT_ORT = 'https://www.geoportal.lt/arcgis/rest/services/NZT/ORT10LT_2024_2026/MapServer/export';
+  const NZT_CREDIT = 'ORT10LT © Nacionalinė žemės tarnyba (CC BY 4.0)';
+  function orthoNzt(bboxLL, px) {
+    const cs = [[bboxLL[0], bboxLL[1]], [bboxLL[2], bboxLL[1]], [bboxLL[2], bboxLL[3]], [bboxLL[0], bboxLL[3]]].map(([lo, la]) => toLKS94(lo, la));
+    const bb = [Math.min(...cs.map(c => c[0])), Math.min(...cs.map(c => c[1])), Math.max(...cs.map(c => c[0])), Math.max(...cs.map(c => c[1]))];
+    const W = Math.min(1400, Math.round(px)), H = Math.max(1, Math.round(W * (bb[3] - bb[1]) / (bb[2] - bb[0])));
+    const url = `${NZT_ORT}?bbox=${bb.map(v => v.toFixed(1)).join(',')}&bboxSR=3346&imageSR=3346&size=${W},${H}&format=jpg&f=image`;
+    return new Promise(res => {
+      const im = new Image(); im.crossOrigin = 'anonymous'; const t = setTimeout(() => res(null), 15000);
+      im.onload = () => { clearTimeout(t); try { const cv = document.createElement('canvas'); cv.width = W; cv.height = H; cv.getContext('2d').drawImage(im, 0, 0); res({ href: cv.toDataURL('image/jpeg', 0.82), bbox: bb, credit: NZT_CREDIT }); } catch { res(null); } };
+      im.onerror = () => { clearTimeout(t); res(null); };
+      im.src = url;
+    });
+  }
   function orthoImage(bboxLL, px = 700) {
     const key = bboxLL.map(v => v.toFixed(5)).join(',') + '|' + px;
     if (orthoCache.has(key)) return orthoCache.get(key);
     const pr = (async () => {
+      const nz = await orthoNzt(bboxLL, px); if (nz) return nz;
       const [w, s, e, n] = bboxLL, X = lo => (lo + 180) / 360, Y = la => { const r = la * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2; };
       let z = Math.min(19, Math.max(10, Math.round(Math.log2(px / 256 / (X(e) - X(w))))));
       const N = 2 ** z, tx0 = Math.floor(X(w) * N), tx1 = Math.floor(X(e) * N), ty0 = Math.floor(Y(n) * N), ty1 = Math.floor(Y(s) * N);
@@ -216,7 +232,7 @@ window.Packages = function (A) {
       await Promise.all(jobs); if (!ok) return null;
       let href; try { href = cv.toDataURL('image/jpeg', 0.8); } catch { return null; }
       const cs = [[w, s], [e, s], [e, n], [w, n]].map(([lo, la]) => toLKS94(lo, la));
-      return { href, bbox: [Math.min(...cs.map(c => c[0])), Math.min(...cs.map(c => c[1])), Math.max(...cs.map(c => c[0])), Math.max(...cs.map(c => c[1]))] };
+      return { href, bbox: [Math.min(...cs.map(c => c[0])), Math.min(...cs.map(c => c[1])), Math.max(...cs.map(c => c[0])), Math.max(...cs.map(c => c[1]))], credit: ESRI_IMG };
     })().catch(() => null);
     orthoCache.set(key, pr); return pr;
   }
@@ -254,7 +270,7 @@ window.Packages = function (A) {
       <footer><b>Šaltiniai.</b> © Registrų centras (sklypai, ribos, adresai; CC BY 4.0); NŽT – GRPK pastatai ir tinklai${window.ltLidarYear ? ', LiDAR (© Nacionalinė žemės tarnyba, CC BY 4.0)' : ''}; EK JRC DBSM R2025 pastatų aukščiai (CC BY 4.0);
       Teritorijų planavimo dokumentų registras (planai, reglamentai); VSTT (saugomos teritorijos, Natura 2000); Kultūros vertybių registras (paveldas); AAA (potvyniai, oro tarša, vandenys); NVSC (triukšmo žemėlapiai);
       Lietuvos geologijos tarnyba (geologija); Valstybės duomenų agentūra (statistika; CC BY 4.0); © OpenStreetMap bendraautoriai (ODbL), OpenFreeMap / © OpenMapTiles; aukščiai – Mapzen / AWS Terrain Tiles;
-      ortofoto schemose – Powered by Esri: Esri, Vantor, Earthstar Geographics ir GIS naudotojų bendruomenė. Visi šaltiniai – lt-zemelapis.lt → Apie → Šaltiniai ir licencijos.<br>
+      ortofoto schemose – ORT10LT © Nacionalinė žemės tarnyba (CC BY 4.0), jei nepasiekiama – Powered by Esri: Esri, Vantor, Earthstar Geographics. Visi šaltiniai – lt-zemelapis.lt → Apie → Šaltiniai ir licencijos.<br>
       Duomenys informaciniai: jie nepakeičia geodezinių matavimų, inžinerinių tyrinėjimų ir oficialių registrų išrašų. Ataskaitos Nr. ${no}.</footer></div></body></html>`);
     w.document.close();
     return w;
@@ -719,7 +735,7 @@ window.Packages = function (A) {
       const cid = 'sc' + lab.length + Math.round(r.mean * 10);
       return `<svg viewBox="0 0 ${W} ${Hh}" xmlns="http://www.w3.org/2000/svg" font-family="Inter,sans-serif" style="width:100%;background:#fafaf7;border:1px solid #ddd;border-radius:6px"><defs><clipPath id="${cid}"><rect y="20" width="${W}" height="${Hh - 20}"/></clipPath></defs>
         <g clip-path="url(#${cid})">${im}${bp}<g opacity=".78">${pts.map((p, i) => `<rect x="${fx(p.xy[0]).toFixed(1)}" y="${(fy(p.xy[1]) - cs).toFixed(1)}" width="${(cs + 0.3).toFixed(1)}" height="${(cs + 0.3).toFixed(1)}" fill="${col(r.dayLen ? r.hours[i] / r.dayLen : 0)}"/>`).join('')}</g>${outl}</g>
-        <text x="6" y="13" font-size="10.5" font-weight="600">${esc(lab)}</text><text x="${W - 6}" y="13" font-size="10" text-anchor="end">vid. ${fmt(r.mean, 1)} iš ${fmt(r.dayLen, 1)} val.</text>${ortho ? `<text x="${W - 4}" y="${Hh - 4}" font-size="6" text-anchor="end" fill="#fff" stroke="#000" stroke-width="1.4" stroke-opacity=".45" paint-order="stroke">${ESRI_IMG}</text>` : ''}</svg>`; };
+        <text x="6" y="13" font-size="10.5" font-weight="600">${esc(lab)}</text><text x="${W - 6}" y="13" font-size="10" text-anchor="end">vid. ${fmt(r.mean, 1)} iš ${fmt(r.dayLen, 1)} val.</text>${ortho ? `<text x="${W - 4}" y="${Hh - 4}" font-size="6" text-anchor="end" fill="#fff" stroke="#000" stroke-width="1.4" stroke-opacity=".45" paint-order="stroke">${ortho.credit || ESRI_IMG}</text>` : ''}</svg>`; };
     const heats = `<div class="sun3">${res.map((r, i) => heat(r, ['Kovo 21 d.', 'Birželio 21 d.', 'Gruodžio 21 d.'][i])).join('')}</div>
       <div class="sunlg"><span>visą dieną šešėlyje</span><i style="background:linear-gradient(90deg,${[0, .25, .5, .75, 1].map(col).join(',')})"></i><span>visą dieną saulė</span> <small>· pilka – pastatai</small></div>`;
     // saulės kelias: aukštis pagal azimutą trimis dienomis
@@ -1061,7 +1077,7 @@ window.Packages = function (A) {
       <p class="noprint ctxrow"><label><input type="checkbox" id="bldDet"> Pastatai su sienomis, aukštais ir stogais</label> <small class="hint">Revit – atskiros sienos, perdangos ir stogas (šlaitinis, kur žinomas iš LiDAR). Rekomenduojama iki 0,5 km² su aplinka (~400 pastatų); didesniam plotui automatiškai – paprasti blokai.</small></p>
       <p class="printonly hint">3D modelius (IFC – Revit, ArchiCAD; DXF – AutoCAD, Civil 3D; OBJ – Blender) su reljefu, horizontalėmis, ploto kontūru ir pastatais atsisiųsi svetainėje lt-zemelapis.lt – atsidarius šią ataskaitą, jos apačioje. PDF faile jų nėra.</p><div class="sheets noprint"><b>2D brėžiniai – gatavi lapai</b> <small class="hint">Kiekvienas vaizdas – atskiras lapas su rėmeliu, legenda ir spaudu: DXF (AutoCAD, tikros LKS94 koordinatės) ir PDF spausdinti tiksliu masteliu.</small>
         <div class="sh-row"><label>Lapas <select id="shSize">${['A4', 'A3', 'A2', 'A1'].map(x => `<option>${x}</option>`).join('')}</select></label>
-        ${SHEET_VIEWS.map(([v, t, d]) => `<label title="${d}"><input type="checkbox" data-sv="${v}"> ${t}</label>`).join('')}</div>
+        ${SHEET_VIEWS.map(([v, t, d]) => { const off = v === 'topo' && !window.ltLidarDem?.(poly); return `<label title="${d}"${off ? ' class="off"' : ''}><input type="checkbox" data-sv="${v}"${off ? ' disabled' : ''}> ${t}${off ? ' <small>– tik LiDAR zonoje (kol kas Kaunas)</small>' : ''}</label>`; }).join('')}</div>
         <button data-k="sheets" class="primary2">Atsisiųsti lapus (DXF + PDF)</button></div><div class="files"><button data-k="plan">2D planas – visi sluoksniai (DXF)</button><button data-k="ifc">IFC (Revit, ArchiCAD)</button><button data-k="dxf">DXF (AutoCAD, Civil 3D)</button><button data-k="obj">OBJ (Blender)</button><button data-k="glb">GLB (3D peržiūra)</button><button data-k="xml">LandXML (Civil 3D reljefas)</button></div><p class="hint" id="fprog"></p>`;
     w.document.getElementById('m').appendChild(s);
     const sel = s.querySelector('#ctxM'); sel.value = localStorage.getItem('ltz-ctx-m') || '100';
@@ -1227,7 +1243,7 @@ window.Packages = function (A) {
   ];
   const howtoHtml = type => `<details class="howto noprint"${type === 'design' ? ' open' : ''}><summary>Kaip atsidaryti failus</summary><table>${HOWTO.filter(h => type === 'design' || !/IFC|DXF|OBJ/.test(h[1])).map(([pr, f, t]) => `<tr><th>${pr}<br><small>${f}</small></th><td>${t}</td></tr>`).join('')}</table></details>`;
   const SHEET_VIEWS = [['situacija', 'Situacija', 'sklypas, kaimynai, pastatai, gatvės, pagrindinės horizontalės'], ['apribojimai', 'Apribojimai', 'apsaugos zonos, potvyniai, saugomos teritorijos, paveldas'],
-    ['reglamentai', 'Reglamentai', 'planų funkcinės zonos su aukščiu, tankiu, intensyvumu'], ['reljefas', 'Reljefas', 'horizontalės, nuolydžiai, pjūvių linijos'], ['visi', 'Visi sluoksniai (CAD)', 'vienas DXF su visais sluoksniais']];
+    ['reglamentai', 'Reglamentai', 'planų funkcinės zonos su aukščiu, tankiu, intensyvumu'], ['reljefas', 'Reljefas', 'horizontalės, nuolydžiai, pjūvių linijos'], ['topo', 'Topo planas (LiDAR)', 'aukščių žymos, horizontalės, medžiai ir pastatai su aukščiais – tik LiDAR aprėptyje'], ['visi', 'Visi sluoksniai (CAD)', 'vienas DXF su visais sluoksniais']];
   const sheetPrefs = () => { try { const v = JSON.parse(localStorage.getItem('ltz-2d-sheets') || 'null'); if (v?.views) return v; } catch {} return { size: 'A3', views: ['situacija', 'apribojimai', 'reglamentai', 'reljefas'] }; };
   const sheetList = () => { const v = sheetPrefs(); return v.views.map(view => ({ size: v.size, view })); };
   const ZIPFMT = [['plan', '2D lapai (DXF + PDF)'], ['sec', 'Pjūviai (DXF)'], ['ifc', 'IFC'], ['dxf', '3D DXF'], ['dxfrevit', 'DXF Revit planui'], ['pts', 'Reljefo taškai (CSV)'], ['obj', 'OBJ (Blender)'], ['glb', 'GLB'], ['xml', 'LandXML']];
@@ -1311,7 +1327,7 @@ ${meta.detNote ? '  ' + meta.detNote[0].toUpperCase() + meta.detNote.slice(1) + 
   Valstybės duomenų agentūra – statistika (CC BY 4.0).
   © OpenStreetMap bendraautoriai (ODbL); plytelės – OpenFreeMap, © OpenMapTiles.
   Aukščiai visai Lietuvai – Mapzen / AWS Terrain Tiles. CORINE – Copernicus, EEA.
-  Ortofoto ataskaitos schemose – Powered by Esri: Esri, Vantor, Earthstar Geographics ir GIS naudotojų bendruomenė.
+  Ortofoto ataskaitos schemose – ORT10LT © Nacionalinė žemės tarnyba (CC BY 4.0); atsarginis – Powered by Esri.
   Pilnas sąrašas – https://lt-zemelapis.lt → Apie → Šaltiniai ir licencijos.
 `;
   }

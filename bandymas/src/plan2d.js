@@ -24,6 +24,7 @@
     ['POTVYNIAI_10', 4, 1, 'Potvynis kartą per 10 m.'], ['POTVYNIAI_100', 140, 1, 'Potvynis kartą per 100 m.'], ['POTVYNIAI_1000', 150, 0, 'Potvynis kartą per 1000 m.'],
     ['SAUGOMOS_TERITORIJOS', 3, 1, 'Saugomos teritorijos'], ['NATURA_2000', 82, 1, 'Natura 2000 teritorijos'],
     ['PAVELDAS', 1, 1, 'Kultūros paveldo objektai (KVR)'], ['FUNKCINES_ZONOS', 6, 1, 'Planų funkcinės zonos ir reglamentai (TPDR)'], ['FUNKCINIU_ZONU_UZRASAI', 6, 1, ''],
+    ['AUKSCIU_TASKAI', 7, 1, ''], ['AUKSCIU_ZYMES', 7, 1, 'Aukščių žymos, m LAS07 (LiDAR)'],
     ['ADRESAI', 7, 1, 'Pastatų numeriai'], ['PJUVIU_LINIJOS', 1, 1, 'Pjūvių linijos (A–A′ …)'], ['ZONU_UZRASAI_KITI', 6, 1, 'Zonų ir teritorijų pavadinimai'],
     ['REMELIS', 7, 1, ''], ['KOORD_TINKLAS', 8, 1, ''], ['LEGENDA', 7, 1, ''], ['SPAUDAS', 7, 1, ''], ['KAMPU_KOORDINATES', 7, 1, '']
   ];
@@ -46,6 +47,10 @@
     reljefas: { title: 'RELJEFO PLANAS', file: 'reljefo_planas', ctx: 0.3, label: 'Reljefas',
       desc: 'visos horizontalės su aukščiais, nuolydžiai sklype, pjūvių linijos, pastatų aukščiai',
       layers: [...BASE, 'SKLYPO_KRASTINES', 'HORIZONTALES', 'HORIZ_PAGRINDINES', 'HORIZ_ZYMES', 'NUOLYDIS_10_20', 'NUOLYDIS_VIRS_20', 'PJUVIU_LINIJOS', 'PASTATU_AUKSCIAI'] },
+    topo: { title: 'TOPOGRAFINIS PLANAS (LiDAR)', file: 'topo_planas_lidar', ctx: 0.25, label: 'Topo planas (LiDAR)', lidar: true,
+      desc: 'orientacinė topografinė nuotrauka iš LiDAR: aukščių žymos, horizontalės, medžiai su aukščiais, pastatai su aukščiais, šlaitai – tik LiDAR aprėptyje',
+      layers: [...BASE, 'SKLYPO_KRASTINES', 'KADASTRO_NR', 'HORIZONTALES', 'HORIZ_PAGRINDINES', 'HORIZ_ZYMES', 'AUKSCIU_TASKAI', 'AUKSCIU_ZYMES', 'MEDZIAI', 'MEDZIU_AUKSCIAI',
+        'PASTATU_AUKSCIAI', 'GATVIU_PAVADINIMAI', 'ADRESAI', 'TINKLAI_ELEKTRA', 'TINKLAI_DUJOS', 'TINKLU_UZRASAI', 'NUOLYDIS_VIRS_20'] },
     visi: { title: 'SITUACIJOS PLANAS', file: '2D_planas', ctx: 0.5, label: 'Visi sluoksniai (CAD)', all: true,
       desc: 'vienas DXF su visais sluoksniais – nereikalingus išjunk AutoCAD programoje' }
   };
@@ -53,7 +58,7 @@
   const PANEL = { A4: 82, A3: 95, A2: 110, A1: 130 };
   // užrašų svarba: svarbesni dedami pirmiau, mažiau svarbūs praleidžiami, jei užlįstų ant jau padėtų
   const PRIO = { SKLYPO_KAMPAI: 100, SKLYPO_KRASTINES: 95, PJUVIU_LINIJOS: 90, GATVIU_PAVADINIMAI: 75, FUNKCINIU_ZONU_UZRASAI: 70, APSAUGOS_ZONU_UZRASAI: 65,
-    ZONU_UZRASAI_KITI: 62, TINKLU_UZRASAI: 58, KADASTRO_NR: 50, PAVELDAS: 46, ADRESAI: 40, PASTATU_AUKSCIAI: 32, HORIZ_ZYMES: 22, TRIUKSMAS_LDVN: 15, MEDZIU_AUKSCIAI: 8 };
+    ZONU_UZRASAI_KITI: 62, TINKLU_UZRASAI: 58, AUKSCIU_ZYMES: 55, KADASTRO_NR: 50, PAVELDAS: 46, ADRESAI: 40, PASTATU_AUKSCIAI: 32, HORIZ_ZYMES: 22, TRIUKSMAS_LDVN: 15, MEDZIU_AUKSCIAI: 8 };
   // spalvos popieriui (ACI → tamsesnės, kad matytųsi baltame lape)
   const LCOL = { MEDZIAI: [120, 175, 110], MEDZIU_AUKSCIAI: [100, 150, 90], HORIZONTALES: [200, 160, 120], KAIMYNINIAI_SKLYPAI: [140, 140, 140] };
   const RGB = { 1: [220, 30, 30], 3: [30, 140, 40], 4: [0, 150, 170], 5: [20, 70, 210], 6: [190, 30, 170], 7: [20, 20, 20], 8: [120, 120, 120], 9: [175, 175, 175], 10: [230, 40, 40],
@@ -61,7 +66,7 @@
     92: [20, 150, 70], 140: [0, 130, 210], 150: [40, 100, 230], 200: [150, 40, 200] };
   const WIDTH = { SKLYPO_RIBA: 0.6, PASTATAI: 0.3, REMELIS: 0.35, KAIMYNINIAI_SKLYPAI: 0.15, HORIZONTALES: 0.12, HORIZ_PAGRINDINES: 0.22, KOORD_TINKLAS: 0.13, TINKLAI_ELEKTRA: 0.3, TINKLAI_DUJOS: 0.3, PJUVIU_LINIJOS: 0.35, STATYBOS_ZONA_UZPILDAS: 0.1, GATVIU_KRASTAI: 0.2, MEDZIAI: 0.1 };
   const DASHED = nm => /^APSAUGOS_ZONA|^STATYBOS_ZONA$|PAKRANTES|VANDENS_APSAUGOS|POTVYNIAI|SAUGOMOS|NATURA/.test(nm);
-  const FILLED = { NUOLYDIS_10_20: 0.35, NUOLYDIS_VIRS_20: 0.45, REMELIS: 1 };
+  const FILLED = { NUOLYDIS_10_20: 0.25, NUOLYDIS_VIRS_20: 0.32, REMELIS: 1 };
   const nice = v => { const p = 10 ** Math.floor(Math.log10(v)), m = v / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p; };
   const fmtN = (v, d = 2) => (+v).toFixed(d).replace('.', ',');
 
@@ -263,7 +268,7 @@
   const midOf = pts => { let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); let acc = 0; for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); if (acc + d >= L / 2) { const u = (L / 2 - acc) / (d || 1), a = pts[i - 1], b = pts[i]; let rot = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI; if (rot > 90) rot -= 180; if (rot < -90) rot += 180; return { p: [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u], rot, L }; } acc += d; } return { p: pts[0], rot: 0, L }; };
 
   function sheet(o, { size = 'A3', view = 'visi', formats = ['dxf', 'svg', 'pdf'] } = {}) {
-    const { poly, props = {}, name = '', area, mesh, ground, buildings = [], lines = [], osm = [], zones = [], nets = {}, trees = [], noise = [], areas = [], points = [], sections = [], date = new Date() } = o;
+    const { lidar = false, lidarYear = '', poly, props = {}, name = '', area, mesh, ground, buildings = [], lines = [], osm = [], zones = [], nets = {}, trees = [], noise = [], areas = [], points = [], sections = [], date = new Date() } = o;
     const V = VIEWS[view] || VIEWS.visi, [SW, SH] = SHEETS[size] || SHEETS.A3, PAN = PANEL[size] || 95;
     const allow = V.all ? null : new Set(V.layers);
     const layersOn = nm => V.all ? (LMAP.get(nm)?.[2] ?? 1) === 1 : true;
@@ -358,7 +363,20 @@
     if (!allow || allow.has('TINKLAI_DUJOS')) for (const f of nets.gas || []) for (const c of linesOf(f)) for (const part of clipLine(c, cut)) { const e = part.map(EN); w.poly('TINKLAI_DUJOS', e); const m = midOf(e); if (m.L > 40 * k) w.text('TINKLU_UZRASAI', m.p, th * 0.8, 'Dujotiekis', { rot: m.rot, al: 1, va: 2 }); }
     if (!allow || allow.has('MEDZIAI')) for (const t of trees) { const c = EN(t.c); w.circle('MEDZIAI', c, Math.max(0.8, t.r)); w.circle('MEDZIAI', c, 0.25); if (t.h) w.text('MEDZIU_AUKSCIAI', [c[0] + 0.3, c[1] + 0.3], th * 0.6, fmtN(t.h, 0)); }
     if (!allow || allow.has('TRIUKSMAS_LDVN')) for (const s of noise) { if (s.i !== 'd') continue; for (const p of ringsOf(s.g)) for (const r of p) w.poly('TRIUKSMAS_LDVN', r.map(EN), true); try { const c = EN(turf.pointOnFeature(s.g).geometry.coordinates); w.text('TRIUKSMAS_LDVN', c, th * 0.7, s.v + ' dB', { al: 1, va: 2 }); } catch {} }
-    if (ground && (!allow || allow.has('NUOLYDIS_10_20'))) {
+    // aukščių žymos (topo planas): tinklelis kas ~16 mm lape, ne ant pastatų; aukštis – iš LiDAR reljefo
+    if (ground && allow && allow.has('AUKSCIU_ZYMES')) {
+      const stp = 16 * k, bl = buildings.map(b => { try { return turf.feature(b.geom); } catch { return null; } }).filter(Boolean);
+      const blBox = bl.map(b => turf.bbox(b));
+      let n = 0;
+      for (let N = Math.ceil(m0[1] / stp) * stp + stp / 2; N < m1[1] && n < 900; N += stp) for (let E = Math.ceil(m0[0] / stp) * stp + stp / 2; E < m1[0] && n < 900; E += stp) {
+        const ll = fromEN([E, N]); if (!turf.booleanPointInPolygon(ll, area)) continue;
+        if (bl.some((b, i) => ll[0] >= blBox[i][0] && ll[0] <= blBox[i][2] && ll[1] >= blBox[i][1] && ll[1] <= blBox[i][3] && turf.booleanPointInPolygon(ll, b))) continue;
+        const z = ground(ll[0], ll[1]); if (!Number.isFinite(z)) continue; n++;
+        w.circle('AUKSCIU_TASKAI', [E, N], 0.35 * k);
+        w.text('AUKSCIU_ZYMES', [E + 0.9 * k, N + 0.4 * k], th * 0.72, fmtN(z, 2));
+      }
+    }
+    if (ground && (!allow || allow.has('NUOLYDIS_10_20') || allow.has('NUOLYDIS_VIRS_20'))) {
       const pb = turf.bbox(poly), stp = Math.max(1, Math.min(10, Math.sqrt(turf.area(poly)) / 60)), dLon = stp / (111320 * Math.cos(pb[1] * Math.PI / 180)), dLat = stp / 110540;
       let n = 0;
       for (let la = pb[1] + dLat / 2; la < pb[3] && n < 20000; la += dLat) for (let lo = pb[0] + dLon / 2; lo < pb[2]; lo += dLon) {
@@ -421,7 +439,7 @@
     w.text('REMELIS', [sbp[0], sbp[1] + 3 * k], th * 0.8, '0'); w.text('REMELIS', [sbp[0] + 2 * sb, sbp[1] + 3 * k], th * 0.8, sb * 2 + ' m', { al: 1 });
     // dešinė juosta: legenda (tik lape esantys sluoksniai), ribos taškų koordinatės, spaudas
     const STAMP = 58, px = MAPW + 5, colW = PAN - 10;
-    const legend = LAYERS.filter(([nm, , , desc]) => desc && contentUsed.has(nm) && !/ZYMES|UZRASAI|AUKSCIAI|KAMPAI|KRASTINES|KADASTRO_NR|PAVADINIMAI|UZPILDAS|ASYS/.test(nm));
+    const legend = LAYERS.filter(([nm, , , desc]) => desc && contentUsed.has(nm) && !/HORIZ_ZYMES|AUKSCIU_TASKAI|UZRASAI|AUKSCIAI|KAMPAI|KRASTINES|KADASTRO_NR|PAVADINIMAI|UZPILDAS|ASYS/.test(nm));
     const avail = MAPH - 8 - STAMP - 6, cornerRows = Math.min(corners.length, Math.max(3, Math.floor((avail * 0.42 - 10) / 3.6)));
     const legendBottom = STAMP + 6 + (10 + cornerRows * 3.6 + (corners.length > cornerRows ? 3.6 : 0));
     let y = MAPH - 8;
@@ -435,6 +453,7 @@
       else if (nm === 'MEDZIAI') w.circle(nm, P(px + 5, y + 1.5), 1.5 * k);
       else if (nm === 'STATYBOS_ZONA') { R(nm, P(px, y - 0.5), P(px + 10, y + 3)); w.hatch('STATYBOS_ZONA_UZPILDAS', [[P(px, y - 0.5), P(px + 10, y - 0.5), P(px + 10, y + 3), P(px, y + 3), P(px, y - 0.5)]], 1 * k); }
       else if (nm === 'PAVELDAS') R(nm, P(px + 4, y), P(px + 6.4, y + 2.4));
+      else if (nm === 'AUKSCIU_ZYMES') { w.circle('AUKSCIU_TASKAI', P(px + 2, y + 1), 0.35 * k); w.text('LEGENDA', P(px + 3, y + 0.2), th * 0.7, '45,12'); }
       else w.line(nm, a, b);
       let t = desc + (V.all && !on ? ' (išjungtas)' : ''); if (t.length > maxChars) t = t.slice(0, maxChars - 1) + '…';
       w.text('LEGENDA', P(px + 13, y), th * 0.84, t); y -= 5; shown++;
@@ -458,7 +477,7 @@
       [`LKS94 (EPSG:3346), aukščiai LAS07${iv && (V.all || allow.has('HORIZONTALES') || allow.has('HORIZ_PAGRINDINES')) ? `, horiz. kas ${String(iv).replace('.', ',')} m` : ''}`, 0.76],
       [`Parengta ${date.toISOString().slice(0, 10)} · lt-zemelapis.lt`, 0.76],
       ['Šaltiniai: RC, NŽT GRPK, TPDR, AAA, VSTT, KVR, OSM, LiDAR.', 0.68],
-      ['Orientacinis planas – ne geodezinė nuotrauka.', 0.68]
+      [view === 'topo' ? `Iš LiDAR (© NŽT${lidarYear ? ', ' + lidarYear + ' m.' : ''}) – orientacinis, ne geodezinė nuotrauka.` : 'Orientacinis planas – ne geodezinė nuotrauka.', 0.68]
     ];
     let yy = STAMP - 6; for (const [t, hm] of rows) { if (t) w.text('SPAUDAS', P(s0 + 3, yy), th * hm, fit(t, hm)); yy -= hm >= 1.5 ? 7 : 5.2; }
     w.line('SPAUDAS', P(s0, STAMP - 9.5), P(s0 + PAN, STAMP - 9.5));
