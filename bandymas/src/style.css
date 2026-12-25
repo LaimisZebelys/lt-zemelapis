@@ -923,3 +923,4 @@ ul.env-db{columns:2;column-gap:10px}
 .sec-links{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .sec-links:focus-within{position:fixed;z-index:100;left:8px;top:8px;width:auto;height:auto;clip:auto;background:var(--panel);padding:8px;border-radius:8px;display:flex;gap:10px}
 .about-links{font-size:13.5px;line-height:1.7;margin:6px 0 10px} .about-links a{color:var(--accent)}
+.price-links{display:flex;flex-direction:column;gap:4px;margin:8px 0 4px;font-size:13.5px} .price-links a{color:var(--accent);text-decoration:none} .price-links a::after{content:' ↗';opacity:.6} .price-links .hint{color:var(--muted);font-size:11.5px}
