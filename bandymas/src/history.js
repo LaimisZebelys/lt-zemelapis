@@ -161,7 +161,7 @@ window.History = (map) => {
     if (data) return;
     [data, pois] = await Promise.all([fetch('data/istorija-v2.json?v=' + (window.APP_V || ''), { cache: 'no-cache' }).then(r => r.json()), fetch('data/istorija-vietos.json?v=' + (window.APP_V || ''), { cache: 'no-cache' }).then(r => r.json()).catch(() => [])]);
     const fc = { type: 'FeatureCollection', features: [] };
-    const HA = 'Istorinės sienos: Atlas Fontium (IH PAN), A. Ourednik „historical-basemaps“ (GPL-3.0), CShapes 2.0 (ETH Zürich), Natural Earth; rekonstrukcija – lt-zemelapis.lt';
+    const HA = 'Istorinės sienos: Atlas Fontium (IH PAN), A. Ourednik „historical-basemaps“ (GPL-3.0), CShapes 2.0 (ETH Zürich), Natural Earth; partizanų apygardos – LGGRTC (genocid.lt); rekonstrukcija – lt-zemelapis.lt';
     map.addSource('hist', { type: 'geojson', data: fc, attribution: HA });
     map.addSource('hist-nb', { type: 'geojson', data: fc });
     map.addSource('hist-occ', { type: 'geojson', data: fc });
