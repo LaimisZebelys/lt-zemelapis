@@ -62,8 +62,8 @@
     { panel: '#histDrop', id: 'ovCult', title: 'Kultūra ir atmintis', items: [
       { id: 'etn', t: 'Etnografiniai regionai', d: 'Aukštaitija, Žemaitija, Dzūkija, Suvalkija, Mažoji Lietuva ir jų istorinės dalys', wms: G + 'etnografinis_zemelapis', layers: 'Etnografiniai_regionai,Istorines_regionu_dalys', opacity: 1, clip: 'lt', sat: 0.45, untiled: true,
         attr: 'Lietuvos etnografiniai regionai – Lietuvos nacionalinis kultūros centras (geoportal.lt)', about: 'Etnografinių regionų ribos, nustatytos pagal Etninės kultūros globos tarybos patvirtintą žemėlapį (seniūnijų tikslumu). Paspaudus – regiono pavadinimas.' },
-      { id: 'tarp', t: 'Tarpukario apskritys ir valsčiai', d: 'Lietuvos administracinis suskirstymas 1919–1940 m.', wms: G + 'tarpukario_adm', layers: 'apskritys_teritorija,valsciai_ribos,apskritys_ribos', opacity: 0.85, untiled: true, legLayers: 'apskritys_ribos,valsciai_ribos',
-        leg2: '<p class="ld-txt">Spalvos – apskritys (užrašytos žemėlapyje), plonos linijos – valsčiai (matosi priartinus).</p>',
+      { id: 'tarp', t: 'Tarpukario apskritys ir valsčiai', d: 'Lietuvos administracinis suskirstymas 1919–1940 m.', wms: G + 'tarpukario_adm', layers: 'apskritys_teritorija,apskritys_ribos', edgesLayers: 'valsciai_teritorija', opacity: 0.85, untiled: true, legLayers: 'apskritys_ribos,valsciai_ribos',
+        leg2: '<p class="ld-txt">Spalvos – apskritys (pavadinimai žemėlapyje), plonos pilkos linijos – valsčiai. Paspaudus – valsčius ir apskritis.</p>',
         attr: 'Tarpukario Lietuvos administracinis suskirstymas (geoportal.lt)', about: 'Tarpukario Lietuvos apskritys ir valsčiai, įskaitant Klaipėdos kraštą ir Lenkijos okupuotą Vilniaus kraštą. Paspaudus – valsčius ir apskritis.' },
       { id: 'muz', t: 'Muziejai', wms: G + 'lietuvos_muziejai', layers: 'muziejai', attr: 'Lietuvos muziejų žemėlapis (geoportal.lt)', about: 'Lietuvos muziejai ir jų padaliniai. Paspaudus – pavadinimas, adresas ir nuoroda.' },
       { id: 'pil', t: 'Piliakalniai', wms: G + 'lietuvos_piliakalniai', layers: 'piliakalniai', attr: 'Lietuvos piliakalniai (geoportal.lt)', about: 'Lietuvos piliakalniai – medinių pilių ir gyvenviečių vietos (I tūkst. pr. Kr. – XIV a.).' },
@@ -98,6 +98,17 @@
         if (!blob) await new Promise(res => setTimeout(res, 500 * (i + 1)));
       }
       if (!blob) throw new Error('plytelė negauta');
+      if (clip === 'edges') {
+        // tik ribų linijos: tamsūs pilki pikseliai lieka, šviesūs užpildai tampa permatomi (valsčių ribos ant apskričių spalvų)
+        const img = await createImageBitmap(blob), cv = new OffscreenCanvas(img.width, img.height), ctx = cv.getContext('2d');
+        ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, img.width, img.height), a = d.data;
+        for (let i = 0; i < a.length; i += 4) {
+          const r = a[i], g = a[i + 1], b = a[i + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b), lum = 0.3 * r + 0.59 * g + 0.11 * b;
+          if (a[i + 3] > 0 && lum < 165 && mx - mn < 40) { a[i] = a[i + 1] = a[i + 2] = 70; a[i + 3] = 210; } else a[i + 3] = 0;
+        }
+        ctx.putImageData(d, 0, 0);
+        return { data: await (await cv.convertToBlob({ type: 'image/png' })).arrayBuffer() };
+      }
       if (clip !== 'lt') return { data: await blob.arrayBuffer() };
       const bb = (url.match(/bbox=([-\d.,]+)/i) || [])[1]?.split(',').map(Number), ring = await ltRing();
       if (!bb || !ring) return { data: await blob.arrayBuffer() };
@@ -302,7 +313,7 @@
       const id = 'ov-' + it.id;
       if (it.mel) { ensureSav().then(syncMel); return; }
       if (it.live) { liveOn(it, true); return; }
-      if (map.getLayer(id)) { map.setLayoutProperty(id, 'visibility', 'visible'); if (it.pm) map.setLayoutProperty(id + '-l', 'visibility', 'visible'); if (it.untiled) { const v = untiledView(it); map.getSource(id).updateImage({ url: v.url, coordinates: v.coords }); } return; }
+      if (map.getLayer(id)) { map.setLayoutProperty(id, 'visibility', 'visible'); if (it.pm) map.setLayoutProperty(id + '-l', 'visibility', 'visible'); if (it.untiled) { const v = untiledView(it); map.getSource(id).updateImage({ url: v.url, coordinates: v.coords }); if (map.getLayer(id + '-v')) { map.setLayoutProperty(id + '-v', 'visibility', 'visible'); const v2 = untiledView(it, it.edgesLayers, 'edges'); map.getSource(id + '-v').updateImage({ url: v2.url, coordinates: v2.coords }); } } return; }
       if (it.pm) {
         map.addSource(id, { type: 'vector', url: 'pmtiles://' + it.pm, attribution: it.attr });
         map.addLayer({ id, type: 'line', source: id, 'source-layer': it.pmLayer, paint: { 'line-color': '#e8590c', 'line-width': ['interpolate', ['linear'], ['zoom'], 7, 0.6, 12, 2] } }, before());
@@ -318,31 +329,33 @@
         const v = untiledView(it);
         map.addSource(id, { type: 'image', url: v.url, coordinates: v.coords });
         map.addLayer({ id, type: 'raster', source: id, minzoom: it.minz || 0, paint }, before());
+        if (it.edgesLayers) { const v2 = untiledView(it, it.edgesLayers, 'edges'); map.addSource(id + '-v', { type: 'image', url: v2.url, coordinates: v2.coords }); map.addLayer({ id: id + '-v', type: 'raster', source: id + '-v', paint: { 'raster-opacity': 0.9, 'raster-fade-duration': 150 } }, before()); }
         return;
       }
       const z = it.fixz;
       map.addSource(id, { type: 'raster', tiles: [viaOvx(tileUrl(it), it.clip)], tileSize: 256, minzoom: z || 0, maxzoom: z || it.maxz || 19, attribution: it.attr });
       map.addLayer({ id, type: 'raster', source: id, minzoom: z ? z - 0.01 : (it.minz || 0), paint: { 'raster-opacity': it.opacity ?? 0.85, 'raster-fade-duration': 150, ...(it.sat ? { 'raster-saturation': it.sat, 'raster-contrast': 0.12 } : {}) } }, before());
     }
-    function untiledView(it) {
+    function untiledView(it, layers = it.layers, clip = it.clip) {
       const R0 = 20037508.342789244, mx = lo => lo * R0 / 180, my = la => Math.log(Math.tan((90 + Math.max(-85, Math.min(85, la))) * Math.PI / 360)) * R0 / Math.PI;
       const b = map.getBounds(), dx = (b.getEast() - b.getWest()) * 0.1, dy = (b.getNorth() - b.getSouth()) * 0.1;
       const w = b.getWest() - dx, e = b.getEast() + dx, s0 = Math.max(-85, b.getSouth() - dy), n = Math.min(85, b.getNorth() + dy);
       const c = map.getCanvas(), k = Math.min(window.devicePixelRatio || 1, 2) * 1.2;
       let W = Math.round(c.clientWidth * k), H = Math.round(c.clientHeight * k); const m = Math.max(W, H) / 2048; if (m > 1) { W = Math.round(W / m); H = Math.round(H / m); }
       const bb = [mx(w), my(s0), mx(e), my(n)].map(v => v.toFixed(1)).join(',');
-      const url = `${it.wms}?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=${encodeURIComponent(it.layers)}&STYLES=&CRS=EPSG:3857&BBOX=${bb}&WIDTH=${W}&HEIGHT=${H}&FORMAT=image/png&TRANSPARENT=true`;
-      return { url: viaOvx(url, it.clip), coords: [[w, n], [e, n], [e, s0], [w, s0]] };
+      const url = `${it.wms}?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=${encodeURIComponent(layers)}&STYLES=&CRS=EPSG:3857&BBOX=${bb}&WIDTH=${W}&HEIGHT=${H}&FORMAT=image/png&TRANSPARENT=true`;
+      return { url: viaOvx(url, clip), coords: [[w, n], [e, n], [e, s0], [w, s0]] };
     }
     let utT = 0;
     map.on('moveend', () => { clearTimeout(utT); utT = setTimeout(() => {
-      for (const idv of on) { const it = ITEMS.get(idv); const src = it?.untiled && map.getSource('ov-' + idv); if (src) { const v = untiledView(it); src.updateImage({ url: v.url, coordinates: v.coords }); } }
+      for (const idv of on) { const it = ITEMS.get(idv); const src = it?.untiled && map.getSource('ov-' + idv); if (src) { const v = untiledView(it); src.updateImage({ url: v.url, coordinates: v.coords }); }
+        const s2 = it?.edgesLayers && map.getSource('ov-' + idv + '-v'); if (s2) { const v2 = untiledView(it, it.edgesLayers, 'edges'); s2.updateImage({ url: v2.url, coordinates: v2.coords }); } }
     }, 250); });
     function hideLayer(it) {
       const id = 'ov-' + it.id;
       if (it.mel) { syncMel(); return; }
       if (it.live) { liveOn(it, false); return; }
-      for (const l of [id, id + '-f', id + '-l']) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', 'none');
+      for (const l of [id, id + '-f', id + '-l', id + '-v']) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', 'none');
     }
     function toggle(idv, v) {
       const it = ITEMS.get(idv); if (!it) return;
@@ -367,7 +380,8 @@
       const res = 156543.03392804097 / 2 ** Math.max(map.getZoom(), it.fixz || 0) * 1;  // m/px (512 px – kaip plytelėse)
       if (it.wms) {
         const s = res * 256 / 2, bb = [x - s, y - s, x + s, y + s].join(',');
-        const u = `${it.wms}?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetFeatureInfo&LAYERS=${encodeURIComponent(it.layers)}&QUERY_LAYERS=${encodeURIComponent(it.layers)}&STYLES=&CRS=EPSG:3857&BBOX=${bb}&WIDTH=512&HEIGHT=512&I=256&J=256&INFO_FORMAT=application/json&FEATURE_COUNT=4&FI_POINT_TOLERANCE=14&FI_LINE_TOLERANCE=8&FI_POLYGON_TOLERANCE=2`;
+        const ql = it.layers + (it.edgesLayers ? ',' + it.edgesLayers : '');
+        const u = `${it.wms}?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetFeatureInfo&LAYERS=${encodeURIComponent(ql)}&QUERY_LAYERS=${encodeURIComponent(ql)}&STYLES=&CRS=EPSG:3857&BBOX=${bb}&WIDTH=512&HEIGHT=512&I=256&J=256&INFO_FORMAT=application/json&FEATURE_COUNT=4&FI_POINT_TOLERANCE=14&FI_LINE_TOLERANCE=8&FI_POLYGON_TOLERANCE=2`;
         const j = await (await fetch(u)).json();
         return (j.features || []).map(f => f.properties || {});
       }
