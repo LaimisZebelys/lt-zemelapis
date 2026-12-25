@@ -102,7 +102,7 @@
       if (!(st.rel || st.bld || st.med)) return LegendDock.remove('lidar');
       LegendDock.set('lidar', { match: '^lidar-', title: `LiDAR · ${esc(cfg.name)}`,
         html: `${st.bld ? `<p class="ld-txt">Pastatai pagal stogo tipą:</p><ul class="geo-sw">${ROOF.map((r, i) => `<li><i style="background:${ROOF_COL[i]}"></i>${r}</li>`).join('')}</ul>` : ''}
-          ${st.med ? `<p class="ld-txt">Medžiai – kamienas ir laja pagal išmatuotą aukštį ir plotį (tamsesni – aukštesni).</p><ul class="geo-sw"><li><i style="background:#d3d8dd"></i>tiltai, estakados</li><li><i style="background:#9aa1a9"></i>tiltų atramos (apytiksliai)</li><li><i style="background:#9aa0a6"></i>statiniai, kurių nėra pastatų registre</li><li><i style="background:#495057"></i>stulpai, žibintai</li></ul>` : ''}
+          ${st.med ? `<p class="ld-txt">Medžiai – kamienas ir laja pagal išmatuotą aukštį ir plotį (tamsesni – aukštesni).</p><ul class="geo-sw"><li><i style="background:#d3d8dd"></i>tiltai, estakados</li><li><i style="background:#9aa1a9"></i>tiltų atramos (rastos LiDAR arba apytiksliai)</li><li><i style="background:#9aa0a6"></i>statiniai, kurių nėra pastatų registre</li><li><i style="background:#495057"></i>stulpai, žibintai</li></ul>` : ''}
           <p class="ld-txt">Mėlyna punktyrinė linija – kur LiDAR duomenys jau paruošti.</p>`,
         about: `Lėktuvu skenuotas taškų debesis (${esc(cfg.year)} m., ~15 tšk./m²), apdorotas mūsų: reljefas 0,5 m, pastatų aukščiai ir stogo forma pagal GRPK kontūrus, medžiai. ${ATTR}. Duomenys klasifikuoti automatiškai – pasitaiko klaidų.` });
     }
@@ -131,7 +131,7 @@
         const f = map.queryRenderedFeatures(e.point, { layers: L })[0]; if (!f) return false;
         const p = f.properties, row = (k, v) => v != null && v !== '' ? `<div class="kv"><span>${k}</span><b>${v}</b></div>` : '';
         if (f.layer.id === 'lidar-obj' || f.layer.id === 'lidar-br') {
-          const T = { tiltas: ['Tiltas, estakada', 'Denio aukštis išmatuotas LiDAR ir išlygintas išilgai tilto.'], atrama: ['Tilto atrama', 'Atramų vieta – apytikslė (kas ~30 m): LiDAR mato tik denį iš viršaus.'], stulpas: ['Stulpas, žibintas ar kitas siauras objektas', 'Aukštas, bet siauras – ne medis.'],
+          const T = { tiltas: ['Tiltas, estakada', 'Denio aukštis išmatuotas LiDAR ir išlygintas išilgai tilto.'], atrama: p.m ? ['Tilto atrama', 'Rasta LiDAR taškuose po tilto deniu – vieta ir storis išmatuoti.'] : ['Tilto atrama (apytiksliai)', 'Po šiuo tiltu atramų LiDAR taškuose nesimato, todėl jos sudėtos apytiksliai kas ~30 m.'], stulpas: ['Stulpas, žibintas ar kitas siauras objektas', 'Aukštas, bet siauras – ne medis.'],
             statinys: ['Statinys, kurio nėra pastatų registre', 'Pvz. stogelis, tribūna, naujas pastatas ar konstrukcija.'] }[p.t] || ['Objektas', ''];
           showCard(`<p class="eyebrow">LiDAR objektas</p><h3>${T[0]}</h3>${row('Aukštis virš žemės', fmt(p.h, 1) + ' m')}${p.a ? row('Plotas', fmt(p.a) + ' m²') : ''}
             <p class="src">${T[1]} Atpažinta automatiškai pagal taškų formą – gali būti klaidų. ${esc(ATTR)}</p>`);

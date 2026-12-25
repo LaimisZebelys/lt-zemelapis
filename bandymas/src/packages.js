@@ -1149,6 +1149,15 @@ window.Packages = function (A) {
       return out.length ? trend + `<h3>Pagrindiniai rodikliai</h3><table><tr><th>Rodiklis</th><th class="n">Čia</th><th class="n">Lietuva</th><th><small>čia / Lietuva</small></th><th class="n">Vieta*</th><th>Laikotarpis</th></tr>${out.join('')}</table>
         <p class="src">* Vieta tarp ${lvl === 'apskritys' ? 'apskričių' : 'savivaldybių'}: 1 – didžiausia reikšmė. Valstybės duomenų agentūra (CC BY 4.0).</p>` : '';
     }));
+    if ((lvl === 'savivaldybes' || lvl === 'apskritys') && window.AgePyramid) jobs.push(section(w, 'Amžiaus struktūra', async () => {
+      await AgePyramid.load(); const k = p._k; if (!AgePyramid.has(k)) return '';
+      const st = AgePyramid.stats(k), lt = AgePyramid.stats('LT');
+      const r2 = (l, v, u, ltv) => `<tr><td>${l}</td><td class="n"><b>${fmt(v, 1)}</b> ${u}</td><td class="n">${fmt(ltv, 1)} ${u}</td></tr>`;
+      return `<div class="map"><div>${AgePyramid.svg(k, { w: 360, rowH: 13 })}</div><div><table><tr><th>Rodiklis (${st.y} m. pradžia)</th><th class="n">Čia</th><th class="n">Lietuva</th></tr>
+        ${r2('Amžiaus mediana', st.med, 'm.', lt.med)}${r2('Vaikai (0–14 m.)', st.kids, '%', lt.kids)}${r2('65 m. ir vyresni', st.old, '%', lt.old)}
+        ${r2(`65+ dalis ${st.y0} m.`, st.old0, '%', lt.old0)}${r2('Demografinė priklausomybė*', st.dep, '', lt.dep)}${r2('Moterų 100 vyrų', st.women / st.men * 100, '', lt.women / lt.men * 100)}</table>
+        <p class="src">* Vaikų (0–14 m.) ir vyresnių nei 64 m. skaičius 100 darbingo amžiaus (15–64 m.) žmonių. Gyventojų pokytis per 10 m.: ${fmt((st.T / st.T0 - 1) * 100, 1)} %. Mediana apskaičiuota iš 5 m. grupių. ${esc(AgePyramid.src())}.</p></div></div>`;
+    }));
     if (lvl === 'savivaldybes') jobs.push(section(w, 'Seniūnijos', async () => {
       const sp = await A.senPop(), feats = A.data.seniunijos.features;
       const list = feats.map((s, i) => ({ s, i })).filter(({ s }) => turf.booleanPointInPolygon(turf.pointOnFeature(s), f))
