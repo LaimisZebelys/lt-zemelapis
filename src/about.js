@@ -6,6 +6,8 @@
   const CONTACT_EMAIL = ['lt.zemelapis', 'gmail.com'].join('@');
   const DONATE_URL = '';      // aukų nuoroda (Contribee, Buy Me a Coffee ir pan.) – kai bus sukurta paskyra
   const NEWS = [
+    ['2026-12-25', 'Naujas pagrindas „LT ortofoto“ – Nacionalinės žemės tarnybos aerofotonuotraukos (ORT10LT, ~0,25 m raiška), ryškesnės ir naujesnės nei pasaulinės. Jos naudojamos ir paketų ataskaitų schemose.'],
+    ['2026-12-25', '2D lapuose – naujas „Topo planas (LiDAR)“: aukščių žymos, horizontalės, medžiai ir pastatai su aukščiais, šlaitai. Orientacinis, tik LiDAR aprėptyje (kol kas Kaunas).'],
     ['2026-12-25', 'Projektuotojo paketo puslapis su laukiančiųjų sąrašu (lt-zemelapis.lt/paketas/). Patikslinti šaltiniai: žemėlapio apačioje rodomas kiekvieno įjungto sluoksnio šaltinis, „Apie → Šaltiniai“ – su nuorodomis, ataskaitose ir ZIP – pilnas sąrašas.'],
     ['2026-12-25', 'Atskiri skyrių adresai: /istorija/, /rinkimai/, /3d/, /sklypai/, /gamta/, /statistika/ – atidarius iškart įjungiama ta sritis, su trumpu aprašu. Jais patogu dalintis, juos randa ir paieškos sistemos.'],
     ['2026-12-25', 'Pataisyta: „Yra nauja versija → Atnaujinti“ dabar tikrai parsiunčia naują versiją (anksčiau serverio talpykla kartais grąžindavo senąją ir juosta iššokdavo vėl).'],
@@ -96,10 +98,11 @@
     ['Švietimo, sveikatos, saugumo įstaigos, priedangos, sirenos', 'ŠMIR, Higienos institutas, PAGD, VRM (per INSPIRE geoportalą)', 'pagal teikėjų sąlygas', 'https://www.geoportal.lt'],
     ['Eismo įvykiai', 'Policijos departamentas (per INSPIRE geoportalą)', 'pagal teikėjo sąlygas', 'https://www.geoportal.lt'],
     ['Smulkieji tinklai, keliai ir takai, pastatų numeriai 2D plane', '© OpenStreetMap bendraautoriai; plytelės – OpenFreeMap, © OpenMapTiles', 'ODbL', 'https://www.openstreetmap.org/copyright'],
-    ['Pagrindo žemėlapiai ir ortofoto (taip pat ataskaitų schemose)', 'Powered by Esri – Esri, Vantor, Earthstar Geographics, HERE, Garmin ir GIS naudotojų bendruomenė; © OpenStreetMap bendraautoriai', 'pagal Esri naudojimo sąlygas; ODbL', 'https://www.esri.com/en-us/legal/terms/full-master-agreement'],
+    ['Lietuvos ortofoto (pagrindas „LT ortofoto“, ataskaitų schemos)', 'ORT10LT © Nacionalinė žemės tarnyba prie Aplinkos ministerijos (per geoportal.lt)', 'CC BY 4.0', 'https://data.gov.lt/datasets/2564/'],
+    ['Pagrindo žemėlapiai ir pasaulinis ortofoto', 'Powered by Esri – Esri, Vantor, Earthstar Geographics, HERE, Garmin ir GIS naudotojų bendruomenė; © OpenStreetMap bendraautoriai', 'pagal Esri naudojimo sąlygas; ODbL', 'https://www.esri.com/en-us/legal/terms/full-master-agreement'],
     ['Aukščiai (reljefas visai Lietuvai)', 'Mapzen / AWS Terrain Tiles (SRTM, EU-DEM ir kt. – žr. šaltinių sąrašą)', 'pagal šaltinių sąlygas', 'https://github.com/tilezen/joerd/blob/master/docs/attribution.md'],
     ['Istorinės sienos', 'Atlas Fontium (IH PAN): ATR vaivadijos ~1619 ir ~1772 m. (S. Litak, KUL), gubernijos ~1900 m., Lenkijos Karalystė 1816 m.; A. Ourednik „historical-basemaps“; CShapes 2.0 (ETH Zürich); Natural Earth; projekto rekonstrukcija', 'pagal Atlas Fontium sąlygas; GPL-3.0; viešas domenas', 'https://atlasfontium.pl'],
-    ['Partizanų apygardos (1946–1953)', 'ribos atsektos iš istorinio partizanų apygardų žemėlapio; apytikslė rekonstrukcija', '', ''],
+    ['Partizanų apygardos (1946–1953)', 'Lietuvos gyventojų genocido ir rezistencijos tyrimo centras – partizanų apygardų žemėlapis; ribos atsektos, apytikslė rekonstrukcija', '', 'https://www.genocid.lt/centras/lt/66/a/'],
     ['Projektavimo sąlygos (sniegas, vėjas, įšalas, poveikio klasės)', 'LST EN 1991-1-3, LST EN 1991-1-4 nacionaliniai priedai, LST EN 206 – preliminarus priskyrimas pagal vietą', '', ''],
     ['Horizontalės', 'apskaičiuotos naršyklėje iš aukščių duomenų', '', ''],
     ['Herbai, valdovų portretai, aprašymų nuorodos', 'Wikidata, Wikimedia Commons, Vikipedija', 'pagal kiekvieno failo licenciją (dažniausiai CC BY-SA)', 'https://commons.wikimedia.org'],
