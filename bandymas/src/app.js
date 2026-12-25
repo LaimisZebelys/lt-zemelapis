@@ -878,8 +878,8 @@ function savAt(ll) {
 }
 function priceLinks(p, ll) {
   return `<div class="price-links"><span class="act-l">Vertė</span>
-    <a href="https://www.registrucentras.lt/p/nt-masinis-vertinimas" target="_blank" rel="noopener" data-copy="${esc(p.unique_number || '')}" title="Registrų centro vidutinės rinkos vertės paieška – įklijuokite unikalų numerį">Vidutinė rinkos vertė (Registrų centras)</a>
-    <small class="hint">${p.unique_number ? 'Paspaudus Registrų centro nuorodą, unikalus Nr. nukopijuojamas – įklijuokite jį paieškoje.' : ''}</small></div>`;
+    <a href="https://www.registrucentras.lt/masvert/paieska-obj" target="_blank" rel="noopener" data-copy="${esc(p.unique_number || '')}" title="Registrų centro vidutinės rinkos vertės paieška – įklijuokite unikalų numerį">Vidutinė rinkos vertė (Registrų centras)</a>
+    <small class="hint">${p.unique_number ? 'Atsidarys Registrų centro paieškos forma, o unikalus Nr. bus nukopijuotas – įklijuokite jį ir spauskite „Ieškoti“.' : ''}</small></div>`;
 }
 document.addEventListener('click', e => { const a = e.target.closest('.price-links a[data-copy]'); if (a && a.dataset.copy) navigator.clipboard?.writeText(a.dataset.copy).catch(() => {}); });
 function parcelCard(f, lngLat) {
