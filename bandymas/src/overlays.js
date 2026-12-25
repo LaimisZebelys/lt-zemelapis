@@ -45,7 +45,6 @@
     ] },
     { panel: '#geoPanel', id: 'ovClimate', title: 'Klimatas', radio: true, items: [
       { id: 'kt', t: 'Vidutinė metinė oro temperatūra', wms: ATLAS, layers: 'Atlasas_Tema-3_25_1' },
-      { id: 'kt17', t: 'Sausio ir liepos temperatūra', wms: ATLAS, layers: 'Atlasas_Tema-3_25_2' },
       { id: 'kkr', t: 'Vidutiniai metiniai krituliai', wms: ATLAS, layers: 'Atlasas_Tema-3_26_2' },
       { id: 'ksau', t: 'Saulės spindėjimo trukmė', wms: ATLAS, layers: 'Atlasas_Tema-3_25_3' },
       { id: 'ksp', t: 'Saulės spinduliuotė', wms: ATLAS, layers: 'Atlasas_Tema-3_24_1' },
@@ -54,7 +53,8 @@
       { id: 'kps', t: 'Pavasario šalnos', wms: ATLAS, layers: 'Atlasas_Tema-3_28_1' },
       { id: 'kveg', t: 'Aktyviųjų (> 10 °C) temperatūrų sumos', wms: ATLAS, layers: 'Atlasas_Tema-3_25_7' },
       { id: 'kraj', t: 'Klimatinis rajonavimas', wms: ATLAS, layers: 'Atlasas_Tema-3_27_6' }
-    ].map(x => ({ ...x, attr: 'Lietuvos nacionalinis atlasas, I tomas (2014), tema „Klimatas“ – NŽT, geoportal.lt', opacity: 0.7,
+    ].map(x => ({ ...x, attr: 'Lietuvos nacionalinis atlasas, I tomas (2014), tema „Klimatas“ – NŽT, geoportal.lt', opacity: 0.85, clip: 'lt',
+      leg: '<p class="ld-txt">Tai nuskenuotas atlaso žemėlapis – reikšmės ir izolinijos užrašytos pačiame paveiksle (priartink, kad perskaitytum).</p>',
       about: 'Lietuvos nacionalinio atlaso klimato žemėlapiai (daugiametės normos). Tai apibendrintas, smulkaus mastelio vaizdas – tinka palyginti regionus, ne konkrečias vietas.' })) },
     { panel: '#netPanel', id: 'ovMel', title: 'Melioracija', items: [
       { id: 'meln', t: 'Melioruota žemė ir statiniai', d: 'melioruoti plotai, būklė, tvenkiniai, hidrotechniniai statiniai (M 1:10 000)', arc: R + 'nzt_mel_dr10lt', minz: 9,
@@ -63,9 +63,10 @@
         attr: 'Mel_DR2LT – melioruotos žemės ir melioracijos statinių duomenys, savivaldybės (geoportal.lt)', about: 'Detalūs melioracijos statiniai iš savivaldybių Mel_DR2LT duomenų: drenažo rinktuvai ir sausintuvai, grioviai, pylimai, sistemų ribos. Duomenys rodomi savivaldybei, kuri matoma žemėlapio centre. Prieš kasant – būtinai pasitikslinti savivaldybėje.' }
     ] },
     { panel: '#histDrop', id: 'ovCult', title: 'Kultūra ir atmintis', items: [
-      { id: 'etn', t: 'Etnografiniai regionai', d: 'Aukštaitija, Žemaitija, Dzūkija, Suvalkija, Mažoji Lietuva ir jų istorinės dalys', wms: G + 'etnografinis_zemelapis', layers: 'Etnografiniai_regionai,Istorines_regionu_dalys', opacity: 0.75,
+      { id: 'etn', t: 'Etnografiniai regionai', d: 'Aukštaitija, Žemaitija, Dzūkija, Suvalkija, Mažoji Lietuva ir jų istorinės dalys', wms: G + 'etnografinis_zemelapis', layers: 'Etnografiniai_regionai,Istorines_regionu_dalys', opacity: 1, clip: 'lt', sat: 0.45,
         attr: 'Lietuvos etnografiniai regionai – Lietuvos nacionalinis kultūros centras (geoportal.lt)', about: 'Etnografinių regionų ribos, nustatytos pagal Etninės kultūros globos tarybos patvirtintą žemėlapį (seniūnijų tikslumu). Paspaudus – regiono pavadinimas.' },
-      { id: 'tarp', t: 'Tarpukario apskritys ir valsčiai', d: 'Lietuvos administracinis suskirstymas 1919–1940 m.', wms: G + 'tarpukario_adm', layers: 'valsciai_teritorija,apskritys_ribos,valsciai_ribos', opacity: 0.8,
+      { id: 'tarp', t: 'Tarpukario apskritys ir valsčiai', d: 'Lietuvos administracinis suskirstymas 1919–1940 m.', wms: G + 'tarpukario_adm', layers: 'apskritys_teritorija,valsciai_ribos,apskritys_ribos', opacity: 0.85, legLayers: 'apskritys_ribos,valsciai_ribos',
+        leg2: '<p class="ld-txt">Spalvos – apskritys (užrašytos žemėlapyje), plonos linijos – valsčiai (matosi priartinus).</p>',
         attr: 'Tarpukario Lietuvos administracinis suskirstymas (geoportal.lt)', about: 'Tarpukario Lietuvos apskritys ir valsčiai, įskaitant Klaipėdos kraštą ir Lenkijos okupuotą Vilniaus kraštą. Paspaudus – valsčius ir apskritis.' },
       { id: 'muz', t: 'Muziejai', wms: G + 'lietuvos_muziejai', layers: 'muziejai', attr: 'Lietuvos muziejų žemėlapis (geoportal.lt)', about: 'Lietuvos muziejai ir jų padaliniai. Paspaudus – pavadinimas, adresas ir nuoroda.' },
       { id: 'pil', t: 'Piliakalniai', wms: G + 'lietuvos_piliakalniai', layers: 'piliakalniai', attr: 'Lietuvos piliakalniai (geoportal.lt)', about: 'Lietuvos piliakalniai – medinių pilių ir gyvenviečių vietos (I tūkst. pr. Kr. – XIV a.).' },
@@ -86,6 +87,31 @@
   const tileUrl = it => it.wms
     ? `${it.wms}?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=${encodeURIComponent(it.layers)}&STYLES=&CRS=EPSG:3857&BBOX={bbox-epsg-3857}&WIDTH=512&HEIGHT=512&FORMAT=image/png&TRANSPARENT=true`
     : `${it.arc}/MapServer/export?bbox={bbox-epsg-3857}&bboxSR=3857&imageSR=3857&size=512,512&dpi=96&format=png32&transparent=true&f=image${it.show ? '&layers=show:' + it.show : ''}`;
+  // visos išorinės plytelės – per „ovx://“: pakartotinis bandymas, jei serveris neatsakė (kitaip lieka baltos skylės),
+  // ir, jei reikia, apkarpymas Lietuvos kontūru (nuskenuoti atlaso žemėlapiai turi baltą foną už sienos)
+  let LT_RING = null;
+  const ltRing = () => LT_RING || (LT_RING = fetch('data/lt-kontura-3857.json').then(r => r.json()).then(j => j.r).catch(() => null));
+  if (window.maplibregl && !window.__ovxProto) {
+    window.__ovxProto = true;
+    maplibregl.addProtocol('ovx', async (params, ac) => {
+      const m = params.url.match(/^ovx:\/\/([a-z-]+)\/(.*)$/), clip = m[1], url = 'https://' + m[2];
+      let blob = null;
+      for (let i = 0; i < 3 && !blob; i++) {
+        try { const r = await fetch(url, { signal: ac.signal }); if (r.ok) blob = await r.blob(); } catch (e) { if (ac.signal.aborted) throw e; }
+        if (!blob) await new Promise(res => setTimeout(res, 500 * (i + 1)));
+      }
+      if (!blob) throw new Error('plytelė negauta');
+      if (clip !== 'lt') return { data: await blob.arrayBuffer() };
+      const bb = (url.match(/bbox=([-\d.,]+)/i) || [])[1]?.split(',').map(Number), ring = await ltRing();
+      if (!bb || !ring) return { data: await blob.arrayBuffer() };
+      const img = await createImageBitmap(blob), W = img.width, H = img.height;
+      const cv = new OffscreenCanvas(W, H), ctx = cv.getContext('2d'), p = new Path2D();
+      ring.forEach(([x, y], i) => { const px = (x - bb[0]) / (bb[2] - bb[0]) * W, py = (bb[3] - y) / (bb[3] - bb[1]) * H; i ? p.lineTo(px, py) : p.moveTo(px, py); });
+      ctx.clip(p); ctx.drawImage(img, 0, 0);
+      return { data: await (await cv.convertToBlob({ type: 'image/png' })).arrayBuffer() };
+    });
+  }
+  const viaOvx = (u, clip) => u.replace(/^https:\/\//, `ovx://${clip || 'x'}/`);
   const melUrl = slug => `${R}vzf_mel_dr2lt_${slug}/MapServer/export?bbox={bbox-epsg-3857}&bboxSR=3857&imageSR=3857&size=512,512&dpi=96&format=png32&transparent=true&f=image`;
   const fold = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
@@ -126,7 +152,8 @@
       if (legCache.has(it.id)) return legCache.get(it.id);
       let h = '';
       try {
-        if (it.wms) h = it.layers.split(',').map(l => `<img loading="lazy" alt="" src="${it.wms}?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetLegendGraphic&FORMAT=image/png&LAYER=${encodeURIComponent(l)}&STYLE=&TRANSPARENT=true&LAYERTITLE=FALSE&ITEMFONTSIZE=8&ITEMFONTCOLOR=%23ECEBE8&SYMBOLWIDTH=6&SYMBOLHEIGHT=3.5&BOXSPACE=0.5&SYMBOLSPACE=0.6&LAYERSPACE=0.5&ICONLABELSPACE=1.2&DPI=96">`).join('');
+        if (it.leg) h = it.leg;
+        else if (it.wms) h = (it.legLayers || it.layers).split(',').map(l => `<img loading="lazy" alt="" src="${it.wms}?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetLegendGraphic&FORMAT=image/png&LAYER=${encodeURIComponent(l)}&STYLE=&TRANSPARENT=true&LAYERTITLE=FALSE&ITEMFONTSIZE=18&ITEMFONTCOLOR=%23ECEBE8&SYMBOLWIDTH=13&SYMBOLHEIGHT=8&BOXSPACE=1&SYMBOLSPACE=1.3&LAYERSPACE=1&ICONLABELSPACE=2.6&DPI=96" onload="this.style.width=(this.naturalWidth/2)+'px'">`).join('') + (it.leg2 || '');
         else if (it.arc) {
           const j = await (await fetch(`${it.arc}/MapServer/legend?f=json`)).json();
           const show = it.show ? it.show.split(',').map(Number) : null;
@@ -176,7 +203,7 @@
       const want = melForView();
       for (const s of melSlugs.filter(x => !want.includes(x))) { if (map.getLayer('ov-meld-' + s)) map.removeLayer('ov-meld-' + s); if (map.getSource('ov-meld-' + s)) map.removeSource('ov-meld-' + s); }
       for (const s of want) if (!map.getSource('ov-meld-' + s)) {
-        map.addSource('ov-meld-' + s, { type: 'raster', tiles: [melUrl(s)], tileSize: 256, minzoom: 13, maxzoom: 19, attribution: ITEMS.get('meld').attr });
+        map.addSource('ov-meld-' + s, { type: 'raster', tiles: [viaOvx(melUrl(s))], tileSize: 256, minzoom: 13, maxzoom: 19, attribution: ITEMS.get('meld').attr });
         map.addLayer({ id: 'ov-meld-' + s, type: 'raster', source: 'ov-meld-' + s, minzoom: 13, paint: { 'raster-opacity': 0.9 } }, before());
       }
       melSlugs = want;
@@ -289,8 +316,8 @@
         return;
       }
       const z = it.fixz;
-      map.addSource(id, { type: 'raster', tiles: [tileUrl(it)], tileSize: 256, minzoom: z || 0, maxzoom: z || 19, attribution: it.attr });
-      map.addLayer({ id, type: 'raster', source: id, minzoom: z ? z - 0.01 : (it.minz || 0), paint: { 'raster-opacity': it.opacity ?? 0.85, 'raster-fade-duration': 150 } }, before());
+      map.addSource(id, { type: 'raster', tiles: [viaOvx(tileUrl(it), it.clip)], tileSize: 256, minzoom: z || 0, maxzoom: z || 19, attribution: it.attr });
+      map.addLayer({ id, type: 'raster', source: id, minzoom: z ? z - 0.01 : (it.minz || 0), paint: { 'raster-opacity': it.opacity ?? 0.85, 'raster-fade-duration': 150, ...(it.sat ? { 'raster-saturation': it.sat, 'raster-contrast': 0.12 } : {}) } }, before());
     }
     function hideLayer(it) {
       const id = 'ov-' + it.id;

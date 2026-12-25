@@ -43,12 +43,15 @@
     function relevel() {
       if (!brF || !map.getSource('lidar-br')) return;
       const on = !!map.getTerrain?.() && map.getZoom() >= 13.5;
-      const feats = brF.map(f => {
+      // be 3D reljefo žemėlapis plokščias – tiltas rodomas kaip žema plokštė ant žemės (kitaip denis kabotų ore virš lygaus paviršiaus), atramos nerodomos
+      const flat = !map.getTerrain?.();
+      const feats = brF.filter(f => !flat || f.properties.t !== 'atrama').map(f => {
         const p = f.properties; let h = p.h;
+        if (flat) return { type: 'Feature', geometry: f.geometry, properties: { ...p, h: 1.2, hb: 0 } };
         if (on && p.z != null) { const e = map.queryTerrainElevation(f._c); if (e != null && isFinite(e)) h = Math.max(0.4, p.z - e); }
         return { type: 'Feature', geometry: f.geometry, properties: { ...p, h: +h.toFixed(2), hb: p.t === 'atrama' ? 0 : +Math.max(0.05, h - 1.2).toFixed(2) } };
       });
-      const key = feats.reduce((a, f) => a + f.properties.h, 0).toFixed(1) + on;
+      const key = feats.length + ':' + feats.reduce((a, f) => a + f.properties.h, 0).toFixed(1) + on;
       if (key === rlKey) return; rlKey = key;
       map.getSource('lidar-br').setData({ type: 'FeatureCollection', features: feats });
     }
