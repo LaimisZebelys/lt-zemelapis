@@ -790,7 +790,7 @@ canvas.merging{cursor:copy}
   .menu-arrow{width:20px}
   #addrBtn,#shareBtn,#drawBtn{padding:5px 7px}
   /* meniu – mažesnis šriftas, tankesnės eilutės, ne daugiau nei pusė ekrano */
-  .drop{font-size:12.5px;padding:6px 10px 0!important;max-height:var(--drop-h,40vh)!important;left:0!important;right:0!important;border-radius:0 0 12px 12px;overscroll-behavior:contain}
+  .drop{font-size:12.5px;padding:6px 10px 0!important;max-height:min(var(--drop-h,40vh), calc(100dvh - var(--barh,50px) - 24px))!important;left:0!important;right:0!important;border-radius:0 0 12px 12px;overscroll-behavior:contain}
   .drop h3,.drop h4,.drop .sec-title{font-size:12.5px;margin:6px 0 2px}
   .row{padding:2px 0;gap:7px;font-size:12.5px;line-height:1.25}
   .row input{width:15px;height:15px}
@@ -799,7 +799,7 @@ canvas.merging{cursor:copy}
   .drop select,.drop button{font-size:12.5px}
   .drop .field{grid-template-columns:64px minmax(0,1fr);gap:6px}
   /* legenda – siaura juosta apačioje, ne viršuje per pusę ekrano */
-  #legendDock{top:auto!important;bottom:0;left:0;right:0!important;width:auto!important;max-height:var(--leg-h,30vh)!important;overscroll-behavior:contain;border-radius:12px 12px 0 0;padding:3px 10px 6px;font-size:11.5px;box-shadow:0 -4px 18px rgba(0,0,0,.4)}
+  #legendDock{top:auto!important;bottom:0;left:0;right:0!important;width:auto!important;max-height:min(var(--leg-h,30vh), calc(100dvh - var(--barh,50px) - 12px))!important;overscroll-behavior:contain;border-radius:12px 12px 0 0;padding:3px 10px 6px;font-size:11.5px;box-shadow:0 -4px 18px rgba(0,0,0,.4)}
   #legendDock header b{font-size:12px}
   #legendDock .ld-sec{margin-top:3px;padding-top:3px}
   #legendDock .ld-sec>summary{font-size:12px}
@@ -809,7 +809,7 @@ canvas.merging{cursor:copy}
   #legendDock .field{grid-template-columns:70px minmax(0,1fr);gap:4px}
   #legendDock .seg-btns button,#legendDock .osmr-segs .seg{padding:3px 7px;font-size:11.5px}
   /* kortelė – apatinis lapas per visą plotį, be tuščios vietos */
-  #card{left:0!important;right:0!important;bottom:0!important;top:auto!important;width:auto!important;max-width:none!important;max-height:var(--card-h,45vh)!important;border-radius:14px 14px 0 0;padding:0 12px 10px;font-size:13px;overscroll-behavior:contain}
+  #card{left:0!important;right:0!important;bottom:0!important;top:auto!important;width:auto!important;max-width:none!important;max-height:min(var(--card-h,45vh), calc(100dvh - var(--barh,50px) - 12px))!important;border-radius:14px 14px 0 0;padding:0 12px 10px;font-size:13px;overscroll-behavior:contain}
   #card h3{font-size:17px;margin:0 28px 6px 0}
   #card .eyebrow{font-size:11px;margin:0}
   #card .kv{padding:3px 0;font-size:12.5px}
@@ -885,7 +885,7 @@ ul.env-db{columns:2;column-gap:10px}
 
 /* telefone brėžinių skydelis ir „Dalintis“ – apatinis lapas per visą plotį, kaip legenda ir kortelė */
 @media (max-width:600px){
-  #drawPanel{left:0!important;right:0!important;bottom:0!important;top:auto!important;width:auto!important;max-height:var(--draw-h,50vh)!important;border-radius:14px 14px 0 0!important;padding:0 12px calc(10px + env(safe-area-inset-bottom,0px))!important;overscroll-behavior:contain;box-shadow:0 -4px 18px rgba(0,0,0,.45)!important;z-index:30}
+  #drawPanel{left:0!important;right:0!important;bottom:0!important;top:auto!important;width:auto!important;max-height:min(var(--draw-h,50vh), calc(100dvh - var(--barh,50px) - 12px))!important;border-radius:14px 14px 0 0!important;padding:0 12px calc(10px + env(safe-area-inset-bottom,0px))!important;overscroll-behavior:contain;box-shadow:0 -4px 18px rgba(0,0,0,.45)!important;z-index:30}
   #drawPanel>.rs-top{position:sticky;top:0;bottom:auto;margin:0 -12px 6px;border-top:0;border-bottom:1px solid var(--line);z-index:3}
   #drawPanel:not([hidden]) ~ #legendDock{display:none}
   #mapwrap:has(#drawPanel:not([hidden])) #editBar{left:8px;right:8px;top:8px;bottom:auto}
