@@ -80,7 +80,7 @@
       const sav = { type: 'FeatureCollection', features: savFeatures().map((f, i) => ({ type: 'Feature', id: i, geometry: f.geometry, properties: { pav: f.properties.name, _key: f.properties.name } })) };
       st.geo = { apl, apg, sav };
       for (const [k, fc] of Object.entries(st.geo)) {
-        map.addSource('el-' + k, { type: 'geojson', data: fc });
+        map.addSource('el-' + k, { type: 'geojson', data: fc, attribution: 'Rinkimų rezultatai: Vyriausioji rinkimų komisija (vrk.lt)' });
         map.addLayer({ id: 'el-' + k + '-fill', type: 'fill', source: 'el-' + k, layout: { visibility: 'none' },
           paint: { 'fill-color': '#999', 'fill-opacity': ['case', ['boolean', ['feature-state', 'hover'], false], 0.95, 0.78] } }, beforeLayer);
         map.addLayer({ id: 'el-' + k + '-line', type: 'line', source: 'el-' + k, layout: { visibility: 'none' },

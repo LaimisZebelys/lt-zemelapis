@@ -112,6 +112,11 @@
     const lid = l => 'tem-' + l.id;
     const keysOf = l => l.chips ? l.chips.map(c => c[0]) : null;
     const filt = l => l.chips ? ['in', ['get', 'k'], ['literal', [...(l.active || [])]]] : null;
+    // šaltiniai žemėlapio apačioje (rodomi, kol sluoksnis įjungtas)
+    const TEM_ATTR = { saugomos: 'Saugomos teritorijos: VSTT (Saugomų teritorijų kadastras)', natura: 'Natura 2000: VSTT', 'gamtos-paveldas': 'Gamtos paveldas: VSTT',
+      unesco: 'UNESCO pasaulio paveldas: Kultūros paveldo departamentas', potvyniai: 'Potvynių grėsmė: Aplinkos apsaugos agentūra', maudyklos: 'Maudyklos: Higienos institutas',
+      istaigos: 'Įstaigos: ŠMIR, Higienos institutas, PAGD, VRM (INSPIRE geoportalas)', eismas: 'Eismo įvykiai: Policijos departamentas', paveldas: 'Kultūros paveldas: Kultūros vertybių registras (KPD)',
+      'kadastro-vietoves': '© Registrų centras (CC BY 4.0)', 'gyventojai-1km': 'Gyventojai: Valstybės duomenų agentūra, 2021 m. surašymas (CC BY 4.0)' };
     async function set(l, show, input) {
       const grp = input?.closest('.tem-grp'); const note = grp?.querySelector('.tem-note');
       if (show) {
@@ -122,7 +127,7 @@
           if (note) note.hidden = true;
           if (!on.has(l) || map.getSource(lid(l))) return;
           if (l.chips) { const ks = keysOf(l); fc = { type: 'FeatureCollection', features: fc.features.filter(f => ks.includes(f.properties.k)) }; }
-          map.addSource(lid(l), { type: 'geojson', data: fc, generateId: true });
+          map.addSource(lid(l), { type: 'geojson', data: fc, generateId: true, attribution: TEM_ATTR[l.file] || 'INSPIRE geoportalas' });
           addLayers(l);
         }
         for (const id of layerIds(l)) if (map.getLayer(id)) { map.setLayoutProperty(id, 'visibility', 'visible'); if (l.chips && !id.endsWith('-h')) map.setFilter(id, filt(l)); }

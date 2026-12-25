@@ -922,3 +922,4 @@ ul.env-db{columns:2;column-gap:10px}
 @media (max-width:700px){.sec-intro{top:auto;bottom:calc(10px + env(safe-area-inset-bottom));left:8px;width:calc(100vw - 16px);max-height:58vh}.sec-intro h1{font-size:20px}}
 .sec-links{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .sec-links:focus-within{position:fixed;z-index:100;left:8px;top:8px;width:auto;height:auto;clip:auto;background:var(--panel);padding:8px;border-radius:8px;display:flex;gap:10px}
+.about-links{font-size:13.5px;line-height:1.7;margin:6px 0 10px} .about-links a{color:var(--accent)}

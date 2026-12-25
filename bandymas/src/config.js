@@ -8,13 +8,13 @@ window.CONFIG = {
     // Esri plytelės veikia be API rakto. OSM – savanorių serveris, tinka tik nedideliam srautui.
     // „Topografinis“ pagrindas piešiamas iš aukščių duomenų (dem), todėl jo čia nėra.
     light: { tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}'], maxzoom: 16,
-             attribution: '© Esri, HERE, Garmin, OpenStreetMap' },
+             attribution: 'Powered by Esri · © Esri, HERE, Garmin, © OpenStreetMap bendraautoriai' },
     dark:  { tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}'], maxzoom: 16,
-             attribution: '© Esri, HERE, Garmin, OpenStreetMap' },
+             attribution: 'Powered by Esri · © Esri, HERE, Garmin, © OpenStreetMap bendraautoriai' },
     sat:   { tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?blankTile=false'] /* be „Map data not yet available“: trūkstamos plytelės – 404, tada rodoma padidinta stambesnė */, maxzoom: 19,
-             attribution: 'Vaizdai © Esri, Maxar, Earthstar Geographics' },
+             attribution: 'Powered by Esri · Vaizdai: Esri, Vantor, Earthstar Geographics ir GIS naudotojų bendruomenė' },
     osm:   { tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], maxzoom: 19,
-             attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }
+             attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap bendraautoriai</a>' }
   },
 
   // Aukščių plytelės (Terrarium formatas). Vėliau – Lietuvos LiDAR DEM.

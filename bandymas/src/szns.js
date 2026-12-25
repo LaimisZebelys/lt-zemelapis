@@ -32,8 +32,8 @@
       if (map.getSource('szns-el')) return;
       const [el, gas] = await nets();
       el.features.forEach(f => f.properties.z = elZone(f.properties.v, f.properties.u));
-      map.addSource('szns-el', { type: 'geojson', data: el });
-      map.addSource('szns-gas', { type: 'geojson', data: gas });
+      map.addSource('szns-el', { type: 'geojson', data: el, attribution: 'Tinklai: INSPIRE geoportalas (NŽT GRPK, AAA)' });
+      map.addSource('szns-gas', { type: 'geojson', data: gas, attribution: 'Tinklai: INSPIRE geoportalas (NŽT GRPK, AAA)' });
       if (!map.getSource('szns-osm')) map.addSource('szns-osm', { type: 'vector', url: 'https://tiles.openfreemap.org/planet', attribution: '© OpenStreetMap bendraautoriai' });
       const band = (id, src, color, zoneExpr, extra = {}) => map.addLayer({ id, type: 'line', source: src, minzoom: 11, ...extra, layout: { 'line-cap': 'butt', 'line-join': 'round' },
         paint: { 'line-color': color, 'line-opacity': 0.28, 'line-width': ['interpolate', ['exponential', 2], ['zoom'], 11, ['*', 2, zoneExpr, 2048 / 44895], 20, ['*', 2, zoneExpr, 1048576 / 44895]] } }, before());

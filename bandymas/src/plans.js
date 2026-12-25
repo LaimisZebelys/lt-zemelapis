@@ -95,7 +95,7 @@
       const [x0, y0, x1, y1] = bbox, U = OverlayWarp.unmerc, coordinates = [U(x0, y1), U(x1, y1), U(x1, y0), U(x0, y0)], id = srcId(svc);
       const s0 = map.getSource(id);
       if (s0) s0.updateImage({ url, coordinates });
-      else { map.addSource(id, { type: 'image', url, coordinates }); map.addLayer({ id, type: 'raster', source: id, paint: { 'raster-opacity': opacity, 'raster-fade-duration': 0 } }, map.getLayer('sel-line') ? 'sel-line' : undefined); }
+      else { map.addSource(id, { type: 'image', url, coordinates, attribution: 'Planai: Teritorijų planavimo dokumentų registras (planuojustatau.lt)' }); map.addLayer({ id, type: 'raster', source: id, paint: { 'raster-opacity': opacity, 'raster-fade-duration': 0 } }, map.getLayer('sel-line') ? 'sel-line' : undefined); }
       map.setLayoutProperty(id, 'visibility', 'visible');
     }
     let native = true; // jei TPDR neleistų CORS – grįžtama prie <img> virš žemėlapio

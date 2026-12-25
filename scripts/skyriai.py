@@ -68,7 +68,7 @@ def page(base_html, slug, title, desc, h1, lead, items, staging):
 def nav_links(staging):
     pre = 'bandymas/' if staging else ''
     return ('<nav id="secLinks" class="sec-links" aria-label="Žemėlapio skyriai">'
-            + ''.join(f'<a href="{pre}{o[0]}/">{H.escape(o[3])}</a>' for o in SECTIONS) + '</nav>')
+            + ''.join(f'<a href="{pre}{o[0]}/">{H.escape(o[3])}</a>' for o in SECTIONS) + f'<a href="{pre}paketas/">Projektuotojo paketas</a></nav>')
 
 def build(index_path, out_root, staging):
     src = open(index_path).read()
@@ -81,14 +81,21 @@ def build(index_path, out_root, staging):
         d = os.path.join(out_root, slug); os.makedirs(d, exist_ok=True)
         open(os.path.join(d, 'index.html'), 'w').write(page(base, slug, title, desc, h1, lead, items, staging))
 
+def paketas(staging):
+    t = open(os.path.join(ROOT, 'scripts', 'paketas.html')).read()
+    t = t.replace('{{BASE}}', '../../' if staging else '../').replace('{{P}}', 'bandymas/' if staging else '')
+    t = t.replace('{{ROBOTS}}', '<meta name="robots" content="noindex">\n' if staging else '').replace('{{TITLEPRE}}', 'BANDYMAS – ' if staging else '')
+    d = os.path.join(ROOT, 'bandymas' if staging else '', 'paketas'); os.makedirs(d, exist_ok=True)
+    open(os.path.join(d, 'index.html'), 'w').write(t)
+
 import sys
 mode = sys.argv[1] if len(sys.argv) > 1 else ''
 if mode == 'bandymas':
-    build(os.path.join(ROOT, 'bandymas', 'index.html'), os.path.join(ROOT, 'bandymas'), True)
+    build(os.path.join(ROOT, 'bandymas', 'index.html'), os.path.join(ROOT, 'bandymas'), True); paketas(True)
 elif mode == 'viesa':
-    build(os.path.join(ROOT, 'index.html'), ROOT, False)
+    build(os.path.join(ROOT, 'index.html'), ROOT, False); paketas(False)
     from datetime import date
-    urls = [f'{SITE}/'] + [f'{SITE}/{o[0]}/' for o in SECTIONS]
+    urls = [f'{SITE}/'] + [f'{SITE}/{o[0]}/' for o in SECTIONS] + [f'{SITE}/paketas/']
     open(os.path.join(ROOT, 'sitemap.xml'), 'w').write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
       + ''.join(f'  <url><loc>{u}</loc><lastmod>{date.today().isoformat()}</lastmod><changefreq>weekly</changefreq></url>\n' for u in urls) + '</urlset>\n')
 else:
