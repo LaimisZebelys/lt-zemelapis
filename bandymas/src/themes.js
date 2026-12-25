@@ -73,7 +73,7 @@
       { id: 'pv4', file: 'paveldas', chips: [['sod', 'Sodybos, namai'], ['ind', 'Technika, tvirtovės'], ['urb', 'Senamiesčiai'], ['kt', 'Kita']], label: 'Pastatai', type: 'circle', classes: PAV, color: K(PAV) }
     ] },
     // be meniu eilutės – įjungiama iš Statistika → Gyventojai → „Tankis detaliau“
-    { menu: '#ribosPanel', group: 'Nekilnojamojo turto kadastras', open: true, items: [
+    { menu: '#ribosPanel', group: 'Nekilnojamojo turto kadastras', open: false, items: [
       { id: 'vz', file: 'verciu-zonos', label: 'Žemės vertė pagal verčių zonas', hint: '1 558 zonos su numeriais · aro kaina', type: 'fill', steps: VZ, opacity: 0.55,
         classes: Object.fromEntries(VZL.v.slice(1).map((t, i) => [i + 1, [t + ' €/a', VZC[i]]])),
         about: 'Registrų centro masinio žemės vertinimo (vertinimo data 2025-08-01, galioja nuo 2026 m.) verčių zonos. Spalva – gyvenamųjų teritorijų žemės vidutinė 1 aro vertė zonoje; paspaudus zoną matyti ir kitų žemės grupių (žemės ūkio, komercinės, sodų, pramonės) vertės. Ribos perkeltos iš valstybės ataskaitos žemėlapio (M 1:770 000), todėl tikslumas ~100–300 m. Zonų numeriai ir orientacinė aro vertė apskaičiuoti pagal visų 60 savivaldybių ataskaitų vertinimo modelius (zonų koeficientai, bazinė kaina, ploto pataisa); numeriai nuskaityti nuo ataskaitų žemėlapių, todėl pavienėse zonose galimos klaidos, o ~2 % zonų numerio neturi. Tikslią konkretaus sklypo vertę rodo Registrų centro paieška pagal unikalų numerį.' },

@@ -52,10 +52,10 @@
   window.OsmNetworks = function ({ map, root, esc, fmt, showCard, pointRows, beforeLayer }) {
     const on = new Set(), cells = new Map(), feats = new Map();
     let busy = false, lastErr = '';
-    root.innerHTML = `<h3 class="geo-h">Papildomai iš OpenStreetMap</h3>
+    root.innerHTML = `<details class="geo-grp" id="osmNetGrp"><summary>Smulkesni tinklai (OpenStreetMap) <span class="geo-n"></span></summary>
       ${GROUPS.map(g => `<label class="row"><input type="checkbox" data-osm="${g.id}"> ${g.label} <small>${g.hint}</small></label>`).join('')}
-      <p class="hint" id="osmNote">Rodoma priartinus (nuo ${MINZOOM} mastelio). Duomenys imami tiesiai iš OpenStreetMap – kur žmonės juos pažymėjo, ten jie ir yra.</p>
-      <p class="hint">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> bendraautoriai (ODbL).</p>`;
+      <p class="hint" id="osmNote">Rodoma priartinus (nuo ${MINZOOM} mastelio). Pažymėjo OpenStreetMap savanoriai – kai kur gali trūkti. © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> bendraautoriai (ODbL).</p></details>`;
+    root.querySelector('#osmNetGrp').addEventListener('change', () => { const n = root.querySelectorAll('input:checked').length; root.querySelector('#osmNetGrp .geo-n').textContent = n ? `(${n})` : ''; });
     const note = t => { root.querySelector('#osmNote').textContent = t; };
 
     const before = () => map.getLayer(beforeLayer) ? beforeLayer : undefined;

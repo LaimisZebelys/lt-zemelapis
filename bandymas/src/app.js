@@ -229,6 +229,16 @@ async function init() {
   try { themes = Themes({ map, esc, pointRows, beforeLayer: 'dr-hit', showCard: html => { cardFeature = null; setSel(null); showCard(html); } }); } catch (e) { console.warn('temos', e); }
   try { aplinka = Aplinka({ map, root: $('#geoPanel'), esc, fmt, beforeLayer: 'sel-line', showCard: html => { cardFeature = null; setSel(null); showCard(html); } }); } catch (e) { console.warn('aplinka', e); }
   try { overlays = Overlays({ map, esc, beforeLayer: 'sel-line', showCard: html => { cardFeature = null; setSel(null); showCard(html); } }); } catch (e) { console.warn('overlays', e); }
+  // meniu tvarka: svarbiausi ir įdomiausi skyriai viršuje, retesni – sugrupuoti į kaskadinius poskyrius
+  try {
+    menuOrder('#geoPanel', ['Saugomos teritorijos', 'Upės, ežerai ir pakrantės', 'Miškai ir medžioklė', 'Orai, oro kokybė ir poilsis gamtoje', 'Vanduo ir pavojai',
+      'Triukšmas ir oro tarša', 'Žemės danga ir naudojimas', 'Dirvožemiai', 'Klimatas', 'Geologija', 'Požeminis vanduo', 'Naudingosios iškasenos'],
+      { title: 'Žemės gelmės', items: ['Geologija', 'Požeminis vanduo', 'Naudingosios iškasenos'] });
+    menuOrder('#netPanel', ['Melioracija', 'Smulkesni tinklai']);
+    menuOrder('#histDrop', ['Kultūra ir atmintis', 'Kultūros paveldas (dabar saugomas)', 'Seni žemėlapiai ir nuotraukos']);
+    const lg = document.getElementById('lidarGrp');
+    if (lg) { const upd = () => { const n = lg.querySelectorAll('input:checked').length; lg.querySelector('.geo-n').textContent = n ? `(${n})` : ''; if (n) lg.open = true; }; lg.addEventListener('change', upd); setTimeout(upd, 1500); }
+  } catch (e) { console.warn('meniu tvarka', e); }
   bindUI();
   const b0 = C.defaultBase || 'sat';
   $$('#baseSeg button').forEach(x => x.classList.toggle('on', x.dataset.base === b0));
@@ -818,6 +828,27 @@ function demoMoreBind() {
   };
   if (d.open) fill();
   d.addEventListener('toggle', () => { try { localStorage.setItem('ltz-demo-open', d.open ? '1' : '0'); } catch { } if (d.open) fill(); });
+}
+
+// skydelio grupių (details.geo-grp) tvarka pagal pavadinimus; nest – kelias grupes sudeda į vieną kaskadinį poskyrį
+function menuOrder(sel, order, nest) {
+  const root = document.querySelector(sel); if (!root) return;
+  const title = d => d.querySelector(':scope > summary')?.childNodes[0]?.textContent.trim() || '';
+  const groups = [...root.querySelectorAll('details.geo-grp')].filter(d => !d.parentElement.closest('details.geo-grp'));
+  if (groups.length < 2) return;
+  const parent = groups[0].parentElement, own = groups.filter(d => d.parentElement === parent);
+  const anchor = own[own.length - 1].nextSibling, same = groups;  // kitų modulių grupės (pvz. .tem-box) perkeliamos į tą patį lygį
+  const rank = d => { const k = order.findIndex(o => title(d).startsWith(o)); return k < 0 ? 999 : k; };
+  same.sort((a, b) => rank(a) - rank(b));
+  let nestEl = null;
+  for (const d of same) {
+    if (nest && nest.items.some(o => title(d).startsWith(o))) {
+      if (!nestEl) { nestEl = document.createElement('details'); nestEl.className = 'geo-grp geo-nest'; nestEl.innerHTML = `<summary>${esc(nest.title)} <span class="geo-n"></span></summary>`; parent.insertBefore(nestEl, anchor); }
+      nestEl.append(d); continue;
+    }
+    parent.insertBefore(d, anchor);
+  }
+  if (nestEl) { const upd = () => { const n = nestEl.querySelectorAll('input:checked').length; nestEl.querySelector(':scope > summary .geo-n').textContent = n ? `(${n})` : ''; }; nestEl.addEventListener('change', upd); upd(); }
 }
 
 function adminCard(lvl, f, lngLat) {
