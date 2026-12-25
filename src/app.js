@@ -227,6 +227,7 @@ async function init() {
   try { osmRoads = OsmRoads({ map, checkbox: $('#lyr-osmr'), danga: $('#lyr-danga'), note: t => { const n = $('#osmrNote'); n.hidden = !t; n.textContent = t; }, esc, fmt, beforeLayer: 'sel-line', showCard: html => { cardFeature = null; setSel(null); showCard(html); } }); } catch (e) { console.warn('keliai', e); }
   try { themes = Themes({ map, esc, pointRows, beforeLayer: 'dr-hit', showCard: html => { cardFeature = null; setSel(null); showCard(html); } }); } catch (e) { console.warn('temos', e); }
   try { aplinka = Aplinka({ map, root: $('#geoPanel'), esc, fmt, beforeLayer: 'sel-line', showCard: html => { cardFeature = null; setSel(null); showCard(html); } }); } catch (e) { console.warn('aplinka', e); }
+  try { overlays = Overlays({ map, esc, beforeLayer: 'sel-line', showCard: html => { cardFeature = null; setSel(null); showCard(html); } }); } catch (e) { console.warn('overlays', e); }
   bindUI();
   const b0 = C.defaultBase || 'sat';
   $$('#baseSeg button').forEach(x => x.classList.toggle('on', x.dataset.base === b0));
@@ -733,7 +734,7 @@ function pointRows(lngLat) {
   return row('WGS84', `${lngLat.lat.toFixed(5)}, ${lngLat.lng.toFixed(5)}`) + row('LKS94 (E, N)', `${fmt(E, 1)}; ${fmt(N, 1)}`) + h;
 }
 
-let cardFeature = null, osmRoads = null, lidar = null, szns = null, aplinka = null;
+let cardFeature = null, osmRoads = null, lidar = null, szns = null, aplinka = null, overlays = null;
 let mergeApi = null; // teritorijų sudėjimas (žr. žemiau)
 // Herbas: Wikidata savybė P94 (herbo paveikslas) → Wikimedia Commons. Jei savivaldybės įraše herbo nėra,
 // imamas jos centro (P36) herbas. Įkeliama naršyklėje, rezultatas įsimenamas.
@@ -1003,9 +1004,10 @@ async function planDxf(f, prog, opts = {}) {
     tem('saugomos', x => areas.push({ layer: 'SAUGOMOS_TERITORIJOS', geom: x.geometry, label: x.properties.n })),
     tem('natura', x => areas.push({ layer: 'NATURA_2000', geom: x.geometry, label: 'Natura 2000: ' + x.properties.n })),
     tem('paveldas', x => points.push({ layer: 'PAVELDAS', c: x.geometry.coordinates, label: `${x.properties.n} (KVR ${x.properties.c})`, mark: true })),
-    // pakrantės apsaugos juostos ir vandens apsaugos zonos (AAA žemėlapis, data/tem/pakrantes-*.json.gz – kai bus paruošti)
-    tem('pakrantes-juostos', x => areas.push({ layer: 'PAKRANTES_JUOSTA', geom: x.geometry, label: x.properties.n ? `Pakrantės apsaugos juosta – ${x.properties.n}` : 'Pakrantės apsaugos juosta' })),
-    tem('pakrantes-zonos', x => areas.push({ layer: 'VANDENS_APSAUGOS_ZONA', geom: x.geometry, label: '' })),
+    // pakrantės apsaugos juostos ir vandens apsaugos zonos – AAA (UETK SŽNS) per geoportal.lt
+    (async () => { try { for (const z of await (window.ltWaterSzns ? ltWaterSzns(area) : [])) areas.push(z.juosta
+      ? { layer: 'PAKRANTES_JUOSTA', geom: z.geometry, label: z.name ? `Pakrantės apsaugos juosta – ${z.name}` : 'Pakrantės apsaugos juosta' }
+      : { layer: 'VANDENS_APSAUGOS_ZONA', geom: z.geometry, label: z.name ? `Vandens apsaugos zona – ${z.name}` : '' }); } catch (e) { console.warn('plan pakrantės', e); } })(),
     (async () => { try { if (plans?.zoneShapes) for (const z of await plans.zoneShapes(area)) for (const rg of z.rings) if (rg.length > 3 && turf.booleanClockwise(rg))
       areas.push({ layer: 'FUNKCINES_ZONOS', geom: { type: 'Polygon', coordinates: [rg] }, label: z.label }); } catch (e) { console.warn('plan TPDR', e); } })()
   ]);
@@ -1601,7 +1603,7 @@ function bindUI() {
     cardStack = { n: 0 };
     let parcel = null;
     try {
-      lidar?.click(e); szns?.click(e); aplinka?.click(e); rcExtraClick(e); osmRoads?.click(e); themes?.click(e); osmNets?.click(e); nets?.click(e);
+      lidar?.click(e); szns?.click(e); aplinka?.click(e); overlays?.click(e); rcExtraClick(e); osmRoads?.click(e); themes?.click(e); osmNets?.click(e); nets?.click(e);
       const pl = parcelFillIds().filter(id => map.getLayer(id) && map.getLayoutProperty(id, 'visibility') === 'visible');
       if (pl.length) { const p = map.queryRenderedFeatures(e.point, { layers: pl })[0]; if (p) parcel = parcelCard(p, e.lngLat); }
       buildings?.click(e); elections?.click(e);

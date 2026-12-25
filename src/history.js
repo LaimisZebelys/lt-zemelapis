@@ -6,6 +6,9 @@ window.History = (map) => {
   // k – ribų rinkinys; w – kokių metų mūšiai ir įvykiai rodomi šiame kadre
   // Kadrai – svarbiausi valstybės momentai (sienų pokyčiai, karai, unijos); k – ribų rinkinys (artimiausias turimas žemėlapis)
   const EP = [
+    { y: 98, k: 'g1200', t: 'Aisčiai Tacito „Germanijoje“', d: 'Romėnų istorikas Tacitas aprašė aisčius – gintarą renkančią tautą prie Baltijos jūros. Tai pirmoji žinia apie baltus. Žemėlapyje – vėlesnių baltų genčių sritys (apie 1200 m.), ribos apytikslės.' },
+    { y: 1009, k: 'g1200', t: 'Pirmasis Lietuvos vardo paminėjimas', d: 'Kvedlinburgo analuose rašoma, kad „Rusios ir Lietuvos pasienyje“ nužudytas misionierius šv. Brunonas. Lietuviai, žemaičiai, kuršiai, žiemgaliai, sėliai, latgaliai, prūsai ir jotvingiai dar gyveno atskiromis žemėmis. Ribos – apytikslės, pagal paplitusias istorikų schemas.' },
+    { y: 1219, k: 'g1200', t: 'Sutartis su Voluine – 21 kunigaikštis', d: 'Lietuvos ir žemaičių kunigaikščiai (tarp jų – Živinbudas, Daujotas, Dausprungas ir jaunasis Mindaugas) sudarė taiką su Voluine. Tai rodo, kad žemės jau veikė kartu. Netoliese įsikūrė Kalavijuočių (1202) ir Kryžiuočių ordinai.' },
     { y: 1236, k: 'g1263', t: 'Saulės mūšis', d: 'Žemaičiai ir žiemgaliai sumušė Kalavijuočių ordiną. Lietuvių žemės jungiasi į vieną valstybę. Žemėlapyje – XIII a. vidurio Mindaugo valdos (pagal VLE, E. Gudavičius): Lietuvos žemė, Nalšia, Deltuva, Upytė, dalis Žemaitijos ir Juodoji Rusia; Sūduva (pažymėta šviesiai), Nadruva ir Skalva – jo įtakoje. Žemių ribos – apytikslės.' },
     { y: 1253, k: 'g1263', t: 'Mindaugas – Lietuvos karalius', d: 'Mindaugas apsikrikštijo (1251) ir buvo karūnuotas – vienintelis Lietuvos karalius. Valstybė pripažinta Europoje.' },
     { y: 1260, k: 'g1263', t: 'Durbės mūšis', d: 'Žemaičiai sutriuškino Livonijos ordiną. Netrukus kuršiai ir prūsai sukilo prieš ordinus.' },
@@ -76,6 +79,7 @@ window.History = (map) => {
     { y: 2015, k: 'now', t: 'Euras', d: 'Lietuva įsivedė eurą. Merai pirmą kartą renkami tiesiogiai.' }];
   EP.sort((a, b) => a.y - b.y);
   const ERAS = [
+    { n: 'Baltų gentys', from: 98, to: 1236 },
     { n: 'Senoji Lietuva', from: 1236, to: 1795 },
     { n: 'Imperijų laikai', from: 1795, to: 1918 },
     { n: 'Tarpukaris', from: 1918, to: 1940, yearly: true },
@@ -151,7 +155,7 @@ window.History = (map) => {
   const TERMS = [[1995, 1997], [1997, 2000], [2000, 2002], [2003, 2007], [2007, 2011], [2011, 2015], [2015, 2019], [2019, 2023], [2023, 2027]];
   const SEIMAS = [[1990, 1992, 'Aukščiausioji Taryba – Atkuriamasis Seimas'], [1992, 1996], [1996, 2000], [2000, 2004], [2004, 2008], [2008, 2012], [2012, 2016], [2016, 2020], [2020, 2024], [2024, 2028]];
 
-  let data = null, pois = [], on = false, idx = EP.length - 1, era = 4, year = 2026, markers = [];
+  let data = null, pois = [], on = false, idx = EP.length - 1, era = 5, year = 2026, markers = [];
   window.__histMarkers = () => markers;
   const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -169,10 +173,10 @@ window.History = (map) => {
     map.addLayer({ id: 'hist-nb-case', type: 'line', source: 'hist-nb', filter: ['has', 'edge'], paint: { 'line-color': '#ffffff', 'line-width': 3.5, 'line-opacity': 0.6 } });
     map.addLayer({ id: 'hist-nb-line', type: 'line', source: 'hist-nb', filter: ['has', 'edge'], paint: { 'line-color': '#3d4252', 'line-width': 1.4 } });
     map.addLayer({ id: 'hist-case', type: 'line', source: 'hist', paint: { 'line-color': '#ffffff', 'line-width': 5, 'line-opacity': 0.55 } });
-    map.addLayer({ id: 'hist-fill', type: 'fill', source: 'hist', paint: { 'fill-color': ['match', ['get', 'lt'], 2, '#b5524f', 3, '#d98c1f', 5, '#2e7d32', 4, ['match', ['get', 'pw'], 'ru', '#c62828', 'pr', '#37474f', 'au', '#f9a825', '#888'], '#f2b705'],
-      'fill-opacity': ['match', ['get', 'lt'], 2, 0.16, 3, 0.12, 4, 0.3, 5, 0.22, 0.24] } });
-    map.addLayer({ id: 'hist-line', type: 'line', source: 'hist', paint: { 'line-color': ['match', ['get', 'lt'], 2, '#8e3431', 3, '#a8650c', 5, '#1b5e20', 4, ['match', ['get', 'pw'], 'ru', '#8e0000', 'pr', '#263238', 'au', '#b07800', '#555'], '#b8860b'],
-      'line-width': ['match', ['get', 'lt'], 2, 2, 3, 1.6, 4, 1.6, 5, 2.2, 2.6], 'line-dasharray': ['match', ['get', 'lt'], 3, ['literal', [4, 2]], 5, ['literal', [2, 1.5]], ['literal', [1, 0]]] } });
+    map.addLayer({ id: 'hist-fill', type: 'fill', source: 'hist', paint: { 'fill-color': ['match', ['get', 'lt'], 6, ['get', 'c'], 7, ['get', 'c'], 2, '#b5524f', 3, '#d98c1f', 5, '#2e7d32', 4, ['match', ['get', 'pw'], 'ru', '#c62828', 'pr', '#37474f', 'au', '#f9a825', '#888'], '#f2b705'],
+      'fill-opacity': ['match', ['get', 'lt'], 6, 0.32, 7, 0.14, 2, 0.16, 3, 0.12, 4, 0.3, 5, 0.22, 0.24] } });
+    map.addLayer({ id: 'hist-line', type: 'line', source: 'hist', paint: { 'line-color': ['match', ['get', 'lt'], 6, '#5a4a2a', 7, '#7a7a7a', 2, '#8e3431', 3, '#a8650c', 5, '#1b5e20', 4, ['match', ['get', 'pw'], 'ru', '#8e0000', 'pr', '#263238', 'au', '#b07800', '#555'], '#b8860b'],
+      'line-width': ['match', ['get', 'lt'], 6, 1.2, 7, 0, 2, 2, 3, 1.6, 4, 1.6, 5, 2.2, 2.6], 'line-dasharray': ['match', ['get', 'lt'], 6, ['literal', [3, 2]], 7, ['literal', [3, 2]], 3, ['literal', [4, 2]], 5, ['literal', [2, 1.5]], ['literal', [1, 0]]] } });
     map.addSource('hist-units', { type: 'geojson', data: fc, attribution: HA });
     map.addLayer({ id: 'hist-units-case', type: 'line', source: 'hist-units', paint: { 'line-color': '#fffbe8', 'line-width': 4, 'line-opacity': 0.75 } });
     map.addLayer({ id: 'hist-units-line', type: 'line', source: 'hist-units', paint: { 'line-color': '#6b3f00', 'line-width': 1.8, 'line-dasharray': [3, 2] } });
@@ -244,7 +248,7 @@ window.History = (map) => {
       const n = f.properties.n === 'LDK' ? (e.y < 1251 ? 'Lietuva' : e.y < 1263 ? 'Lietuvos karalystė' : e.y >= 1569 ? 'LDK (Abiejų Tautų Respublikoje)' : 'Lietuvos Didžioji Kunigaikštystė') : f.properties.n === 'Lenkijos Karalystė' ? (e.y < 1320 ? 'Lenkijos kunigaikštystės (susiskaldžiusi Lenkija)' : e.y >= 1569 ? 'Lenkijos Karūna (ATR)' : 'Lenkijos Karalystė') : f.properties.n === 'Poland-Lithuania' && e.y >= 1569 ? 'Abiejų Tautų Respublika' : f.properties.n === 'Poland-Lithuania' && e.y >= 1385 ? 'Lietuva ir Lenkija (unija)' : (NAMES[f.properties.n] || f.properties.n);
       const c = turf.pointOnFeature(f).geometry.coordinates;
       const ar = turf.area(f);
-      addMarker(esc(n), c, 'hist-label' + (f.properties.lt === 1 ? ' lt' : f.properties.lt === 2 ? ' pl' : f.properties.lt === 3 ? ' vas' : f.properties.lt === 4 ? ' part ' + f.properties.pw : f.properties.lt === 5 ? ' up' : ''), null, ar);
+      addMarker(esc(n), c, 'hist-label' + (f.properties.lt === 1 ? ' lt' : f.properties.lt === 2 ? ' pl' : f.properties.lt === 3 ? ' vas' : f.properties.lt === 4 ? ' part ' + f.properties.pw : f.properties.lt === 5 ? ' up' : f.properties.lt >= 6 ? ' tribe' + (f.properties.lt === 7 ? ' nb' : '') : ''), f.properties.d ? `<h4>${esc(n)}</h4><p>${esc(f.properties.d)}</p>` : null, ar);
     }
     for (const f of occ) addMarker(esc(f.properties.n), turf.pointOnFeature(f).geometry.coordinates, 'hist-label occ');
     // vidiniai vienetai

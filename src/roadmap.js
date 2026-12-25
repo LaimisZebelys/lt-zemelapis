@@ -10,9 +10,9 @@ window.ROADMAP = [
     ['Kadastro vietovių pavadinimai', 'iš RC klasifikatoriaus'],
     ['NT sandorių kainų tendencijos', 'pagal vietoves']] },
   { name: 'Gamta ir aplinka', menu: 'Gamta', items: [
-    ['Upės, ežerai ir jų apsaugos zonos', ''],
-    ['Miškų kirtimai', 'VMT leidimai'], ['Oro kokybė realiu laiku', 'AAA stotys'], ['Triukšmo žemėlapiai', ''], ['Maudyklų vandens tyrimų rezultatai', ''],
-    ['Klimatas', 'temperatūra, krituliai, sniegas, saulė'], ['Pažintiniai takai, kempingai, medžioklės plotai', '']] },
+    
+    ['Maudyklų vandens tyrimų rezultatai', ''],
+    ['AAA stočių matavimai realiuoju laiku', 'kai AAA atvers duomenis']] },
   { name: 'Tinklai ir transportas', menu: 'Tinklai', items: [
     ['Keliai su kategorijomis ir apsaugos zonomis', ''], ['Viešasis transportas', 'maršrutai ir stotelės'], ['Geležinkeliai ir Rail Baltica', ''],
     ['Dviračių takai', ''], ['Eismo intensyvumas', ''], ['Laisvos elektros prijungimo galios', 'ESO – saulės ir vėjo parkams'], ['Saulės ir vėjo elektrinės', '']] },
@@ -27,12 +27,12 @@ window.ROADMAP = [
     ['Įmonės pagal adresą', 'Registrų centras'], ['Atlyginimai įmonėse', 'Sodros atviri duomenys'], ['ES investicijų projektai', ''],
     ['Viešieji pirkimai', 'pagal savivaldybes'], ['Gyventojų projekcijos ir migracija', ''], ['Palyginimas su Latvija ir Estija', '']] },
   { name: 'Valdžia ir rinkimai', menu: 'Valdžia', items: [
-    ['Dabartinė valdančioji dauguma ir frakcijos', ''], ['Ministerijų biudžetai', ''], ['Merai ir tarybos iki 2019 m.', ''],
+    ['Merai ir tarybos iki 2019 m.', ''],
     ['2014–2015 m. ir senesni rinkimai', ''], ['Apygardų ribų pokyčiai', '']] },
   { name: 'Istorija ir kultūra', menu: 'Istorija', items: [
-    ['Tikslesnės istorinės sienos', ''], ['Etnografiniai regionai', 'Aukštaitija, Žemaitija, Dzūkija, Suvalkija, Mažoji Lietuva'],
-    ['Tarmės ir patarmės', ''], ['Etninė sudėtis', '2021 m. ir istoriniai surašymai'], ['Muziejai', ''],
-    ['Partizanų apygardos, tremties keliai', ''], ['Išnykę kaimai', ''], ['Seni žemėlapiai sluoksniu', '1930-ųjų ir sovietiniai'],
+    ['Tikslesnės istorinės sienos', ''], 
+    ['Tarmės ir patarmės', ''], ['Etninė sudėtis', '2021 m. ir istoriniai surašymai'], 
+    ['Tremties keliai', ''], ['Išnykę kaimai', ''], ['Seni žemėlapiai sluoksniu', '1930-ųjų WIG (1944 m. aerofotos, istoriniai planai ir sovietinis topografinis jau yra)'],
     ['Istorinės savivaldybių ribos', '1990–2000 m.']] },
   { name: 'Valstybės paslaugos', menu: 'Paslaugos', items: [
     ['Daugiau gyvenimo situacijų', 'su žingsniais ir terminais'], ['Įstaigos žemėlapyje', 'Sodra, VMI, Regitra, seniūnijos ir kt.'],

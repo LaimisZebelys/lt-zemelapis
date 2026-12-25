@@ -6,6 +6,9 @@
   const CONTACT_EMAIL = ['lt.zemelapis', 'gmail.com'].join('@');
   const DONATE_URL = '';      // aukų nuoroda (Contribee, Buy Me a Coffee ir pan.) – kai bus sukurta paskyra
   const NEWS = [
+    ['2026-12-26', 'Istorija: naujas laikotarpis „Baltų gentys“ (98–1236 m.) – aisčiai, pirmasis Lietuvos paminėjimas 1009 m., 1219 m. sutartis; lietuvių, žemaičių, kuršių, žiemgalių, sėlių, latgalių, skalvių, nadruvių, prūsų ir jotvingių žemės (apytiksliai). Valdžia: dabartinė valdančioji dauguma ir Seimo frakcijos, 2027 m. valstybės biudžetas pagal ministerijų sritis ir pokytis nuo 2026 m.'],
+    ['2026-12-26', 'Gamta: upės, ežerai ir tvenkiniai (UETK), pakrantės apsaugos juostos ir vandens apsaugos zonos (ir 2D plane), miškų kadastras, leidimai kirsti mišką ir palydovais nustatyti plyni kirtimai, medžioklės plotų vienetai, klimato žemėlapiai, oro kokybė ir orai dabar, kempingai ir pažintiniai takai. Tinklai: melioracija – melioruota žemė, drenažas ir grioviai. Istorija: etnografiniai regionai, tarpukario apskritys ir valsčiai, muziejai, piliakalniai, religinis paveldas, Holokausto vietos, 1944 m. aerofotonuotraukos, XVIII–XIX a. miestų planai ir sovietinis topografinis žemėlapis.'],
+    ['2026-12-26', 'Tiltai: LiDAR tiltai Kaune dabar suskaidyti į ~5 m juostas su tikru denio aukščiu – denis eina nuo vieno kranto iki kito, o ne viena plokštuma ore. 3D modelio eksporte tiltų keliai ir geležinkeliai nebeseka slėnio dugno, o tiesiasi tarp krantų.'],
     ['2026-12-25', 'Sudėtų sklypų „Užpildyti tarpus“ dabar užpildo ir įlankas – nepažymėtus sklypus ar kiemus, į kuriuos veda siauras tarpas (pvz. privažiavimas). Paieška vėl veikia naršyklėse su reklamų blokatoriumi.'],
     ['2026-12-25', 'Nauja: žemės vertė pagal verčių zonas (Ribos → Nekilnojamojo turto kadastras). Visos 1 558 Registrų centro masinio vertinimo zonos su vidutine aro kaina; paspaudus zoną – gyvenamosios, komercinės, pramonės, sodų ir žemės ūkio žemės vertės. Visose 60 savivaldybių – zonų numeriai ir orientacinė aro kaina pagal Registrų centro modelį.'],
     ['2026-12-25', 'Sklypo kortelėje – nuoroda į Registrų centro vidutinės rinkos vertės paiešką (sklypo unikalus Nr. nukopijuojamas automatiškai).'],
@@ -85,6 +88,11 @@
   const SRC = [
     ['Administracinės ribos, gyvenamosios vietovės, gatvės, žemės sklypai, kadastro vietovės, kadastro numerių paieška', '© Registrų centras (per govlt/national-boundaries)', 'CC BY 4.0', 'https://github.com/govlt/national-boundaries'],
     ['Žemės verčių zonos ir vidutinės vertės', 'Registrų centras, masinis žemės vertinimas 2025-08-01 (valstybės teritorijos ataskaita, patvirtino NŽT)', 'vieši vertinimo rezultatai', 'https://nzt.lrv.lt/lt/veiklos-sritys/masinio-zemes-vertinimo-dokumentai/'],
+    ['Upės, ežerai, pakrantės juostos ir apsaugos zonos', 'Aplinkos apsaugos agentūra (UETK)', 'vieši duomenys', 'https://uetk.biip.lt/'],
+    ['Melioracija, klimatas, tarpukario suskirstymas, muziejai, etnografiniai regionai, 1944 m. nuotraukos ir kt.', 'geoportal.lt paslaugos (NŽT, ŽŪDC, LNKC, LKI ir kt.)', 'vieši duomenys', 'https://www.geoportal.lt/'],
+    ['Miškų kadastras, kirtimų leidimai, plyni kirtimai', 'Valstybinė miškų tarnyba', 'vieši duomenys', 'https://amvmt.lrv.lt/'],
+    ['Medžioklės plotų vienetai', 'Medžioklės informacinė sistema (BIIP)', 'vieši duomenys', 'https://medziokle.biip.lt/'],
+    ['Oro kokybė ir orai dabar', 'Copernicus CAMS per Open-Meteo', 'CC BY 4.0', 'https://open-meteo.com/'],
     ['Adresai (paieška)', '© Registrų centras, Adresų registras (per INSPIRE geoportalą)', 'CC BY 4.0', 'https://www.geoportal.lt'],
     ['Statistika, savivaldybių biudžetai, viešieji finansai, gyventojai, gyventojai 1 km gardelėje (2021 m. surašymas)', 'Valstybės duomenų agentūra, Lietuvos duomenų portalas', 'CC BY 4.0', 'https://data.gov.lt'],
     ['Rinkimai, tarybos, Seimas', 'Vyriausioji rinkimų komisija', 'vieši duomenys', 'https://www.vrk.lt'],
