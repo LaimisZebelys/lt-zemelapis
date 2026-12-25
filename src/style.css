@@ -907,3 +907,18 @@ ul.env-db{columns:2;column-gap:10px}
 #secAsk button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600} #secAsk button:disabled{opacity:.45}
 .secask-lab{font:700 14px var(--font);text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 5px #fff;pointer-events:none}
 @media (max-width:600px){ #secAsk{left:0;right:0;bottom:0;transform:none;width:auto;border-radius:14px 14px 0 0;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))} }
+
+/* skyrių puslapiai: įžangos langelis (matomas tekstas ir paieškos sistemoms) */
+.sec-intro{position:fixed;z-index:40;left:12px;top:calc(var(--barh,56px) + 12px);width:min(380px,calc(100vw - 24px));max-height:calc(100vh - var(--barh,56px) - 40px);overflow:auto;background:var(--panel,#1f1e1c);color:var(--ink,#f3f0ea);border-radius:14px;padding:16px 18px 14px;box-shadow:0 10px 36px rgba(0,0,0,.4);font-size:14px;line-height:1.45}
+.sec-intro.min{display:none}
+.sec-intro h1{font:600 22px/1.2 Spectral,Georgia,serif;margin:2px 30px 8px 0}
+.sec-intro .si-eyebrow{margin:0;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.sec-intro p{margin:0 0 8px}
+.sec-intro ul{margin:0 0 10px;padding-left:18px} .sec-intro li{margin:2px 0}
+.sec-intro .si-x{position:absolute;top:10px;right:10px;width:32px;height:32px;border-radius:50%;border:0;background:rgba(255,255,255,.08);color:inherit;font-size:18px;cursor:pointer}
+.sec-intro .si-go{width:100%;padding:10px;border:0;border-radius:10px;background:var(--accent);color:var(--accent-ink);font:600 15px Inter,sans-serif;cursor:pointer;margin:2px 0 10px}
+.sec-intro .si-nav{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12.5px;color:var(--muted)} .sec-intro .si-nav a{color:var(--accent)}
+.sec-pill{position:fixed;z-index:40;left:12px;top:calc(var(--barh,56px) + 12px);max-width:calc(100vw - 24px);border:0;border-radius:999px;padding:8px 14px;background:var(--panel,#1f1e1c);color:var(--ink,#f3f0ea);box-shadow:0 4px 16px rgba(0,0,0,.35);font:500 13px Inter,sans-serif;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:700px){.sec-intro{top:auto;bottom:calc(10px + env(safe-area-inset-bottom));left:8px;width:calc(100vw - 16px);max-height:58vh}.sec-intro h1{font-size:20px}}
+.sec-links{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.sec-links:focus-within{position:fixed;z-index:100;left:8px;top:8px;width:auto;height:auto;clip:auto;background:var(--panel);padding:8px;border-radius:8px;display:flex;gap:10px}
