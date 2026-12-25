@@ -36,17 +36,17 @@ window.CONFIG = {
   streets: 'data/rc/streets.pmtiles',
 
   // Sklypai: PMTiles dalys + meta.json (žr. scripts/sklypai-dalinti.py)
-  // sklypai ir pastatai – Cloudflare R2 (atlaisvina vietą GitHub'e); jei R2 nepasiekiamas – vietinė kopija
-  parcels: 'https://pub-ec4e03d0d5b84dc0b9758cc9cd53d4d3.r2.dev/sklypai/',
-  parcelsLocal: 'data/sklypai/',
+  // sklypai ir pastatai – Cloudflare R2 per savo domeną duomenys.lt-zemelapis.lt; jei nepasiekiamas – R2 laikinas adresas
+  parcels: 'https://duomenys.lt-zemelapis.lt/sklypai/',
+  parcelsLocal: 'https://pub-ec4e03d0d5b84dc0b9758cc9cd53d4d3.r2.dev/sklypai/',   // atsarginis – R2 laikinas adresas
 
   // 3D pastatai: PMTiles pagal apskritis + meta.json (žr. scripts/pastatai.py)
-  buildings: 'https://pub-ec4e03d0d5b84dc0b9758cc9cd53d4d3.r2.dev/pastatai/',
-  buildingsLocal: 'data/pastatai/',
+  buildings: 'https://duomenys.lt-zemelapis.lt/pastatai/',
+  buildingsLocal: 'https://pub-ec4e03d0d5b84dc0b9758cc9cd53d4d3.r2.dev/pastatai/',
 
   // Dideli duomenys (LiDAR ir kt.) – Cloudflare R2 kibiras „lt-zemelapis“. Laikinas viešas adresas (r2.dev, ribotas srautas);
   // prijungus domeną bus https://duomenys.lt-zemelapis.lt
-  r2: 'https://pub-ec4e03d0d5b84dc0b9758cc9cd53d4d3.r2.dev/',
+  r2: 'https://duomenys.lt-zemelapis.lt/',
   // LiDAR bandymas (scripts/lidar.py): Kauno 4 lapai (M1:10 000), 2021 m. skenavimas
   lidar: { base: 'data/lidar/kaunas/', dem: 'reljefas.pmtiles', bld: 'pastatai.pmtiles', med: 'medziai.pmtiles', obj: 'objektai.pmtiles', name: 'Kaunas', year: '2021', got: '2026-12' },
 
