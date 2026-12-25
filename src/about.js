@@ -6,6 +6,7 @@
   const CONTACT_EMAIL = ['lt.zemelapis', 'gmail.com'].join('@');
   const DONATE_URL = '';      // aukų nuoroda (Contribee, Buy Me a Coffee ir pan.) – kai bus sukurta paskyra
   const NEWS = [
+    ['2026-12-25', 'Sklypo kortelėje – nuoroda į Registrų centro vidutinės rinkos vertės paiešką (sklypo unikalus Nr. nukopijuojamas automatiškai).'],
     ['2026-12-25', 'Telefone: legendos, kortelės ir meniu nebegalima ištempti po viršutine juosta – rankenėlė ir mygtukai visada lieka matomi (jei buvo ištempta per daug, aukštis pataisomas savaime).'],
     ['2026-12-25', 'Partizanų apygardos (1946–1953) perbraižytos pagal Lietuvos gyventojų genocido ir rezistencijos tyrimo centro žemėlapį: patikslintos ribos, Klaipėdos kraštas ir pajūris – Žemaičių ir Kęstučio apygardose.'],
     ['2026-12-25', 'Naujas pagrindas „LT ortofoto“ – Nacionalinės žemės tarnybos aerofotonuotraukos (ORT10LT, ~0,25 m raiška), ryškesnės ir naujesnės nei pasaulinės. Jos naudojamos ir paketų ataskaitų schemose.'],

@@ -871,6 +871,17 @@ const LAND_PURPOSE = {
   994: 'Kita (visuomeninės paskirties teritorija)', 995: 'Kitos paskirties žemė', 996: 'Kita (bendrojo naudojimo teritorija)', 997: 'Kita (atskirųjų želdynų teritorija)', 999: 'Tarpinė'
 };
 const landGroup = c => c === 999 ? 'Tarpinė' : c >= 900 && c !== 910 ? 'Kitos paskirties žemė' : c >= 910 ? 'Vandens ūkio' : c >= 820 ? 'Vandens ūkio' : c >= 810 ? 'Konservacinė' : c >= 710 ? 'Miškų ūkio' : c >= 610 ? 'Žemės ūkio' : '';
+// kainos ir skelbimai: oficiali vertė – Registrų centro paieška (pagal unikalų Nr., jis nukopijuojamas), skelbimai – portalų paieška
+// (skelbimų nekopijuojame – portalų taisyklės to neleidžia; tik nuorodos)
+function savAt(ll) {
+  try { const pt = turf.point([ll.lng, ll.lat]); const f = data.savivaldybes?.features.find(m => turf.booleanPointInPolygon(pt, m)); return f?.properties?.name || ''; } catch { return ''; }
+}
+function priceLinks(p, ll) {
+  return `<div class="price-links"><span class="act-l">Vertė</span>
+    <a href="https://www.registrucentras.lt/masvert/paieska-obj" target="_blank" rel="noopener" data-copy="${esc(p.unique_number || '')}" title="Registrų centro vidutinės rinkos vertės paieška – įklijuokite unikalų numerį">Vidutinė rinkos vertė (Registrų centras)</a>
+    <small class="hint">${p.unique_number ? 'Atsidarys Registrų centro paieškos forma, o unikalus Nr. bus nukopijuotas – įklijuokite jį ir spauskite „Ieškoti“.' : ''}</small></div>`;
+}
+document.addEventListener('click', e => { const a = e.target.closest('.price-links a[data-copy]'); if (a && a.dataset.copy) navigator.clipboard?.writeText(a.dataset.copy).catch(() => {}); });
 function parcelCard(f, lngLat) {
   cardFeature = null; setSel(null);
   const p = f.properties;
@@ -879,6 +890,7 @@ function parcelCard(f, lngLat) {
     ${p.purpose_id != null ? row('Pagrindinė paskirtis', esc(LAND_PURPOSE[p.purpose_id] ? `${landGroup(+p.purpose_id)}${LAND_PURPOSE[p.purpose_id] !== landGroup(+p.purpose_id) ? ' – ' + LAND_PURPOSE[p.purpose_id] : ''}` : 'kodas ' + p.purpose_id)) : ''}
     ${p.status_id != null ? row('Statuso kodas', esc(p.status_id)) : ''}
     <details class="more"><summary>Daugiau informacijos</summary>${pointRows(lngLat)}</details>
+    ${priceLinks(p, lngLat)}
     <div class="act-groups"><div class="act-g"><span class="act-l">Plotas</span><div class="btnrow">
       <button data-act="merge" title="Pridėti prie sudedamo ploto ir spausti kitus sklypus">Sudėti su kitais sklypais</button>
     </div></div>
