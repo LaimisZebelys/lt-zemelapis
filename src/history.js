@@ -161,6 +161,9 @@ window.History = (map) => {
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const showNb = () => $('#histNb')?.checked, showPoi = () => $('#histPoi')?.checked !== false;
 
+  // tarpukario apskritys ir valsčiai (data/istorija/tarpukaris.json, scripts/tarpukaris.py) – vidiniai vienetai 1918–1940 m.
+  let tarp = null, tarpP = null;
+  const loadTarp = () => tarpP || (tarpP = fetch('data/istorija/tarpukaris.json').then(r => r.json()).then(j => { tarp = j.features; }).catch(() => { tarp = []; }));
   async function ensure() {
     if (data) return;
     [data, pois] = await Promise.all([fetch('data/istorija-v2.json?v=' + (window.APP_V || ''), { cache: 'no-cache' }).then(r => r.json()), fetch('data/istorija-vietos.json?v=' + (window.APP_V || ''), { cache: 'no-cache' }).then(r => r.json()).catch(() => [])]);
@@ -178,8 +181,8 @@ window.History = (map) => {
     map.addLayer({ id: 'hist-line', type: 'line', source: 'hist', paint: { 'line-color': ['match', ['get', 'lt'], 6, '#5a4a2a', 7, '#7a7a7a', 2, '#8e3431', 3, '#a8650c', 5, '#1b5e20', 4, ['match', ['get', 'pw'], 'ru', '#8e0000', 'pr', '#263238', 'au', '#b07800', '#555'], '#b8860b'],
       'line-width': ['match', ['get', 'lt'], 6, 1.2, 7, 0, 2, 2, 3, 1.6, 4, 1.6, 5, 2.2, 2.6], 'line-dasharray': ['match', ['get', 'lt'], 6, ['literal', [3, 2]], 7, ['literal', [3, 2]], 3, ['literal', [4, 2]], 5, ['literal', [2, 1.5]], ['literal', [1, 0]]] } });
     map.addSource('hist-units', { type: 'geojson', data: fc, attribution: HA });
-    map.addLayer({ id: 'hist-units-case', type: 'line', source: 'hist-units', paint: { 'line-color': '#fffbe8', 'line-width': 4, 'line-opacity': 0.75 } });
-    map.addLayer({ id: 'hist-units-line', type: 'line', source: 'hist-units', paint: { 'line-color': '#6b3f00', 'line-width': 1.8, 'line-dasharray': [3, 2] } });
+    map.addLayer({ id: 'hist-units-case', type: 'line', source: 'hist-units', filter: ['!=', ['get', 'k'], 'v'], paint: { 'line-color': '#fffbe8', 'line-width': 4, 'line-opacity': 0.75 } });
+    map.addLayer({ id: 'hist-units-line', type: 'line', source: 'hist-units', paint: { 'line-color': '#6b3f00', 'line-width': ['match', ['get', 'k'], 'v', 0.7, 1.8], 'line-opacity': ['match', ['get', 'k'], 'v', 0.6, 1], 'line-dasharray': [3, 2] } });
     map.addLayer({ id: 'hist-occ-fill', type: 'fill', source: 'hist-occ', paint: { 'fill-color': '#c1121f', 'fill-opacity': 0.08 } });
     map.addLayer({ id: 'hist-occ-line', type: 'line', source: 'hist-occ', paint: { 'line-color': '#c1121f', 'line-width': 1.6, 'line-dasharray': [2, 1.5] } });
   }
@@ -229,19 +232,11 @@ window.History = (map) => {
     if (['1920', '1923'].includes(e.k)) occ.push({ ...data._vilnius_reg[0], properties: { n: 'Lenkijos okupuotas Vilniaus kraštas (pripažintas Lietuvai 1920 m. Maskvos sutartimi)' } });
     if (['1920', '1939b', '1940'].includes(e.k)) occ.push({ ...data._memel[0], properties: { n: e.k === '1920' ? 'Klaipėdos kraštas – Antantės valdomas' : 'Klaipėdos kraštas – Vokietijos užimtas (1939–1945)' } });
     setData('hist-occ', occ);
-    // istoriniais metais dabartinės ribos netrukdo: administracinės ribos paslepiamos, dabartinė siena – plona pilka punktyrinė
+    // istoriniais metais dabartinės ribos nerodomos visai (siena, apskritys, savivaldybės, seniūnijos) – kad nesimaišytų su to meto sienomis
     const past = e.k !== 'now' || lssr;
-    for (const l of ['seniunijos', 'savivaldybes', 'apskritys']) for (const s of ['-line', '-dline', '-fill']) if (past && map.getLayer(l + s)) map.setLayoutProperty(l + s, 'visibility', 'none');
-    if (!past) window.syncAdminVisibility?.();
-    for (const vid of ['valstybe-line', 'valstybe-dline']) if (map.getLayer(vid)) {
-      // iki 1918 m. dabartinė siena nerodoma – kad nebūtų painiojama su to meto sienomis
-      const early = (past && e.y < 1918) || lssr;
-      map.setLayoutProperty(vid, 'visibility', early ? 'none' : past || $('#lyr-valstybe').checked ? 'visible' : 'none');
-      map.setPaintProperty(vid, 'line-dasharray', past ? [2, 3] : [1, 0]);
-      map.setPaintProperty(vid, 'line-opacity', past ? 0.55 : 0.95);
-      map.setPaintProperty(vid, 'line-width', past ? 1.2 : ['interpolate', ['linear'], ['zoom'], 6, 2.6, 12, 5]);
-      if (past) map.setPaintProperty(vid, 'line-color', '#4a4a4a'); else window.themeLines?.(window.currentBase?.());
-    }
+    document.body.classList.toggle('hist-past', past);
+    if (past) { for (const l of ['valstybe', 'seniunijos', 'savivaldybes', 'apskritys']) for (const s of ['-line', '-dline', '-fill']) if (map.getLayer(l + s)) map.setLayoutProperty(l + s, 'visibility', 'none'); }
+    else { if (map.getLayer('valstybe-line')) { map.setPaintProperty('valstybe-line', 'line-dasharray', [1, 0]); map.setPaintProperty('valstybe-line', 'line-opacity', 0.95); map.setPaintProperty('valstybe-line', 'line-width', ['interpolate', ['linear'], ['zoom'], 6, 2.6, 12, 5]); window.themeLines?.(window.currentBase?.()); } window.syncAdminVisibility?.(); }
     // valstybių pavadinimai
     for (const f of feats) {
       if (f.properties.edge || (!f.properties.lt && (!showNb() || turf.area(f) < 4e10))) continue;
@@ -253,9 +248,12 @@ window.History = (map) => {
     for (const f of occ) addMarker(esc(f.properties.n), turf.pointOnFeature(f).geometry.coordinates, 'hist-label occ');
     // vidiniai vienetai
     const uOn = $('#histUnits')?.checked !== false;
-    const unitF = !uOn ? [] : (e.y >= 1795 && e.y < 1918) ? (e.y >= 1867 ? data._gub1867 : e.y >= 1843 ? data._gub1843 : data._gub1795) || [] : (data['u_' + e.k] || []);
-    const gub = unitF.length > 0;
+    const interwar = ['1918', '1920', '1923', '1939b'].includes(e.k);
+    if (uOn && interwar && !tarp) loadTarp().then(() => { if (on) draw(); });
+    const unitF = !uOn ? [] : interwar ? (tarp || []).filter(f => f.properties.k === 'a' || f.properties.k === 'v') : (e.y >= 1795 && e.y < 1918) ? (e.y >= 1867 ? data._gub1867 : e.y >= 1843 ? data._gub1843 : data._gub1795) || [] : (data['u_' + e.k] || []);
+    const gub = unitF.length > 0 && !interwar;
     setData('hist-units', unitF);
+    if (interwar) for (const f of (tarp || []).filter(f => uOn && f.properties.k === 'ap')) addMarker(esc(f.properties.n + ' apskr.'), f.geometry.coordinates, 'hist-label unit');
     if (gub) for (const f of unitF) addMarker(esc(f.properties.n === 'Užnemunė' ? (e.y < 1807 ? 'Užnemunė (Prūsija)' : e.y < 1815 ? 'Užnemunė (Varšuvos kunigaikštystė)' : 'Užnemunė (Lenkijos Karalystė)') : f.properties.n), turf.pointOnFeature(f).geometry.coordinates, 'hist-label unit', null, turf.area(f));
     const uk = Object.keys(UNITS).map(Number).filter(k => k <= e.y).pop();
     if ($('#histUnits')?.checked !== false && e.y < 1918 && !gub) for (const [n, lon, lat] of UNITS[uk] || []) addMarker(esc(n), [lon, lat], 'hist-label unit');
@@ -283,7 +281,7 @@ window.History = (map) => {
     on = v; if (on) await ensure();
     for (const l of ['hist-units-case', 'hist-units-line', 'hist-case', 'hist-fill', 'hist-line', 'hist-nb-fill', 'hist-nb-case', 'hist-nb-line', 'hist-occ-line', 'hist-occ-fill']) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none');
     if (!on) {
-      $('#histPanel').hidden = true; document.body.classList.remove('hist-on');
+      $('#histPanel').hidden = true; document.body.classList.remove('hist-on'); document.body.classList.remove('hist-past');
       if (map.getLayer('valstybe-line')) { map.setPaintProperty('valstybe-line', 'line-dasharray', [1, 0]); map.setPaintProperty('valstybe-line', 'line-opacity', 0.95); map.setPaintProperty('valstybe-line', 'line-width', ['interpolate', ['linear'], ['zoom'], 6, 2.6, 12, 5]); window.themeLines?.(window.currentBase?.()); }
       window.syncAdminVisibility?.();
     }

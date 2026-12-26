@@ -459,8 +459,10 @@ window.syncAdminVisibility = () => syncAdminVisibility();
 window.themeLines = b => themeLines(b);
 window.currentBase = () => document.querySelector('#baseSeg button.on')?.dataset.base;
 function syncAdminVisibility() {
-  setVis('valstybe-line', $('#lyr-valstybe').checked); setVis('valstybe-dline', $('#lyr-valstybe').checked);
-  for (const l of ORDER) { const on = $('#lyr-' + l).checked; setVis(l + '-line', on); setVis(l + '-dline', on); setVis(l + '-fill', on); }
+  // istorijos režime (praeities metai) ar įjungus tarpukario ribas dabartinės ribos nerodomos – kad nesimaišytų
+  const hide = document.body.classList.contains('hist-past') || !!window.ltHideModern?.();
+  setVis('valstybe-line', !hide && $('#lyr-valstybe').checked); setVis('valstybe-dline', !hide && $('#lyr-valstybe').checked);
+  for (const l of ORDER) { const on = !hide && $('#lyr-' + l).checked; setVis(l + '-line', on); setVis(l + '-dline', on); setVis(l + '-fill', on); }
   const off = $('#lyr-official').checked;
   for (const [key, url] of Object.entries(C.official)) {
     if (off && !map.getSource('off-' + key)) { // įkeliama tik įjungus
