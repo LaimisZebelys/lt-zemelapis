@@ -185,6 +185,7 @@
 
     // ---- sluoksniai ----
     const gjData = new Map();
+    window.ltHideModern = () => on.has('tarp');
     let tarpFill = false; try { tarpFill = localStorage.getItem('ltz-tarp-fill') === '1'; } catch { }
     document.addEventListener('change', e => {
       if (!e.target.classList?.contains('tarp-fill')) return;
@@ -390,6 +391,7 @@
       if (v) { addLayer(it); if (it.minz && map.getZoom() < it.minz - 0.5) map.easeTo({ zoom: it.minz + 0.5 }); else if (it.fixz && map.getZoom() < it.fixz - 0.3) map.easeTo({ zoom: it.fixz + 0.2 }); }
       else hideLayer(it);
       count(it.group); setLegend(it);
+      if (it.gj) window.syncAdminVisibility?.();
       try { const s = new Set(JSON.parse(sessionStorage.getItem('ltz-ov') || '[]')); v ? s.add(idv) : s.delete(idv); sessionStorage.setItem('ltz-ov', JSON.stringify([...s])); } catch { }
     }
     document.addEventListener('change', e => { const k = e.target.dataset?.ov; if (k) toggle(k, e.target.checked); });
