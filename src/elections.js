@@ -15,7 +15,10 @@
     'LRP': ['Lietuvos regionų partija', '#26a69a'], 'LSDDP': ['Lietuvos socialdemokratų darbo partija', '#26a69a'], 'LŽP': ['Lietuvos žaliųjų partija', '#66bb6a'],
     'TTS': ['Tautos ir teisingumo sąjunga', '#795548'], 'LT': ['„Laisvė ir teisingumas“', '#90a4ae'], 'CDS': ['Centro dešinės sąjunga', '#90a4ae'],
     'LV': ['Partija „Lietuva visų“', '#78909c'], 'TT': ['Partija Tvarka ir teisingumas', '#f9a825'], 'LLS': ['Lietuvos laisvės sąjunga (liberalai)', '#ffca28'],
-    'LCP': ['Lietuvos centro partija', '#8e24aa'], 'RA': ['Rusų aljansas', '#c62828'], 'DK': ['„Drąsos kelias“', '#6d4c41'], 'PLS': ['„Lietuvos sąrašas“', '#455a64']
+    'LCP': ['Lietuvos centro partija', '#8e24aa'], 'RA': ['Rusų aljansas', '#c62828'], 'DK': ['„Drąsos kelias“', '#6d4c41'], 'PLS': ['„Lietuvos sąrašas“', '#455a64'],
+    // senesnės (2008–2015) partijos
+    'LiCS': ['Liberalų ir centro sąjunga', '#ffb300'], 'LVLS': ['Lietuvos valstiečių liaudininkų sąjunga', '#7cb342'], 'NSSL': ['Naujoji sąjunga (socialliberalai)', '#ab47bc'],
+    'TPP': ['Tautos prisikėlimo partija', '#00897b'], 'RP': ['Respublikonų partija', '#6d4c41'], 'KP': ['Krikščionių partija', '#3949ab'], 'KSS': ['Kartų solidarumo sąjunga', '#8d6e63']
   };
   const CAND_COLORS = ['#e6194b', '#3cb44b', '#4363d8', '#f58231', '#911eb4', '#42d4f4', '#f032e6', '#9a6324', '#469990', '#808000', '#000075', '#a9a9a9'];
   const pName = k => PARTIES[k]?.[0] || k;
