@@ -129,5 +129,79 @@
    "apg",
    "sav"
   ]
+ },
+ {
+  "id": "2015-savivalda",
+  "title": "2015 m. savivaldybių tarybų ir merų rinkimai",
+  "date": "2015-03-01",
+  "type": "sav",
+  "ballots": {
+   "pl": "Tarybos (sąrašai)",
+   "c2": "Merai – II turas"
+  },
+  "levels": [
+   "sav"
+  ]
+ },
+ {
+  "id": "2014-ep",
+  "title": "2014 m. Europos Parlamento rinkimai",
+  "date": "2014-05-25",
+  "type": "ep",
+  "ballots": {
+   "pl": "Partijų sąrašai"
+  },
+  "levels": [
+   "sav"
+  ]
+ },
+ {
+  "id": "2014-prezidentas",
+  "title": "2014 m. Prezidento rinkimai",
+  "date": "2014-05-11",
+  "type": "prez",
+  "ballots": {
+   "c1": "I turas",
+   "c2": "II turas"
+  },
+  "levels": [
+   "sav"
+  ]
+ },
+ {
+  "id": "2011-savivalda",
+  "title": "2011 m. savivaldybių tarybų rinkimai",
+  "date": "2011-02-27",
+  "type": "sav",
+  "ballots": {
+   "pl": "Tarybos (sąrašai)"
+  },
+  "levels": [
+   "sav"
+  ]
+ },
+ {
+  "id": "2009-ep",
+  "title": "2009 m. Europos Parlamento rinkimai",
+  "date": "2009-06-07",
+  "type": "ep",
+  "ballots": {
+   "pl": "Partijų sąrašai"
+  },
+  "levels": [
+   "sav"
+  ]
+ },
+ {
+  "id": "2009-prezidentas",
+  "title": "2009 m. Prezidento rinkimai",
+  "date": "2009-05-17",
+  "type": "prez",
+  "ballots": {
+   "c1": "I turas"
+  },
+  "levels": [
+   "sav"
+  ]
  }
 ]

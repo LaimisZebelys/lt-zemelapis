@@ -159,9 +159,9 @@ window.Government = (() => {
     const ks = Object.keys(o).filter(k => { const y = +oldTitle(k)[0]; return y >= t[0] && y < t[1]; }).sort();
     return ks.map(k => { const [y, tt] = oldTitle(k), e = o[k], top = e.r.slice(0, 6);
       const hasSeats = top.some(r => r.length > 2);
-      return `<details class="party"><summary><span>${y} m. ${esc(tt)}</span>${e.t ? `<b>${nf(e.t, 1)} %</b>` : ''}</summary>
+      return `<details class="party"><summary><span>${y} m. ${esc(tt)}</span>${e.t ? `<small>aktyvumas ${nf(e.t, 1)} %</small>` : ''}</summary>
         ${top.map(r => `<div class="row"><span>${esc(r[0])}</span><b>${nf(r[1], 1)} %${hasSeats && r[2] != null ? ` · ${r[2]} ${seatsWord(r[2])}` : ''}</b></div>`).join('')}
-        ${e.t ? '<p class="hint">Dešinėje viršuje – rinkėjų aktyvumas.</p>' : ''}</details>`; }).join('');
+        </details>`; }).join('');
   }
   function histSavHtml(name, y) {
     const pop = hsav?.pop?.[name] || {}, m = hsav?.mayors?.[name] || {};
