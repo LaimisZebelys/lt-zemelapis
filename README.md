@@ -93,3 +93,12 @@ Neįtraukta 12 labai didelių lentelių (eksportas pagal prekę ir šalį partne
 saugomos teritorijos, Natura 2000, gamtos paveldas, UNESCO, potvynių grėsmė, maudyklos, kultūros paveldas (KVR),
 švietimo / sveikatos / saugumo įstaigos, priedangos ir sirenos, 2023 m. eismo įvykiai, gyventojai 1 km gardelėje.
 Naršyklėje juos rodo `src/themes.js`. Horizontalės skaičiuojamos naršyklėje iš aukščių plytelių (`vendor/maplibre-contour.min.js`).
+
+## Licencija
+
+Projekto kodas platinamas pagal [MIT licenciją](LICENSE).
+
+Ji netaikoma trečiųjų šalių turiniui:
+
+- Bibliotekos ir šriftai aplanke `vendor/` lieka su savo licencijomis.
+- Duomenys aplanke `data/` ir iš išorinių paslaugų gaunami sluoksniai platinami pagal jų šaltinių sąlygas (pvz., CC BY 4.0, ODbL, GPL-3.0). Visas sąrašas yra svetainėje: „Apie“ → „Šaltiniai ir licencijos“.
