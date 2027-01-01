@@ -6,7 +6,7 @@
   const CONTACT_EMAIL = ['lt.zemelapis', 'gmail.com'].join('@');
   const DONATE_URL = '';      // aukų nuoroda (Contribee, Buy Me a Coffee ir pan.) – kai bus sukurta paskyra
   const NEWS = [
-    ['2027-01-01', 'Angliška sąsaja: viršuje mygtukas EN / LT. Angliškai – meniu, mygtukai, legendos, brėžinių įrankiai ir dažniausios kortelių eilutės; ilgesni aprašai kol kas lietuviškai.'],
+    ['2027-01-01', 'Angliška sąsaja: viršuje mygtukas EN / LT. Angliškai – meniu, mygtukai, legendos, brėžinių įrankiai, kortelės, sluoksnių aprašai ir šaltiniai; pakeitimų sąrašas lieka lietuviškas.'],
     ['2027-01-01', 'Statistikoje nauja grupė „Tautybė, kalba ir tikėjimas“: lietuvių, lenkų, rusų, baltarusių, ukrainiečių dalis (2021 m., lenkų ir rusų – ir 2001, 2011 m.), gimtoji kalba, anglų ir rusų kalbos mokėjimas, Romos katalikai, stačiatikiai ir netikintys (2001–2021 m.). Legendoje saugomų teritorijų, Natura 2000, gamtos paveldo, potvynių ir eismo įvykių rūšis galima rodyti ar slėpti atskiromis varnelėmis.'],
     ['2027-01-01', 'Telefone sudedant teritorijas vėl matomas sudedamų dalių sąrašas ir mygtukai „Išsaugoti kaip brėžinį“ bei „Išvalyti“; kiti įrankiai tuo metu paslepiami, kad liktų daugiau žemėlapio.'],
     ['2027-01-01', 'Savivaldybės kortelėje biudžeto skiltis „Kam išleidžiama“ iš pradžių suskleista – išskleidžiama paspaudus.'],
