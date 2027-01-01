@@ -1194,3 +1194,6 @@ body.si-open #map > :not(.maplibregl-canvas-container):not(canvas){display:none!
 .geo-sw-tg li input{margin:0;flex:none;width:14px;height:14px}
 .geo-sw-tg li label:has(input:not(:checked)){opacity:.5}
 @media (pointer:coarse){.geo-sw-tg li label{min-height:30px}}
+.lang-btn{height:36px;min-width:40px;padding:0 10px;border-radius:999px;border:1px solid var(--line,rgba(255,255,255,.25));background:transparent;color:inherit;font-weight:600;font-size:13px;letter-spacing:.03em;cursor:pointer}
+.lang-btn:hover{background:rgba(255,255,255,.08)}
+@media (max-width:600px){.lang-btn{height:32px;min-width:34px;padding:0 7px;font-size:12px}}

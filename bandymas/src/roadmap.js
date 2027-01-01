@@ -41,7 +41,7 @@ window.ROADMAP = [
     ['Aplankai brėžiniams', ''], ['Sujungimas su Google Disku', ''], ['GLB ir LandXML eksportas', ''], ['Savo 3D modelio įkėlimas', 'IFC, GLB'],
     ['„Sklypo paketas“ profesionalams', 'reglamentai, tikslus reljefas, ataskaita']] },
   { name: 'Svetainė', menu: 'Apie', items: [
-    ['Anglų kalba', ''], ['Patogesnė telefono versija', '']] }];
+    ['Pilna anglų kalba', 'meniu ir mygtukai jau angliškai (mygtukas EN); dar – aprašai, kortelės ir statistikos rodikliai'], ['Patogesnė telefono versija', '']] }];
 
 (() => {
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
