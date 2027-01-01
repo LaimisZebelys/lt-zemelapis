@@ -1170,3 +1170,23 @@ body.si-open #map > :not(.maplibregl-canvas-container):not(canvas){display:none!
   #ortBar .ort-foot{grid-column:2;grid-row:1 / span 2;margin:0}
   #ortBar .ort-foot label{display:flex;align-items:center;gap:4px;max-width:96px;line-height:1.15}
 }
+@media (max-width:700px){
+  #drawPanel#drawPanel.dr-drawing.dr-merge > #drawInfo#drawInfo{display:block!important;max-height:34vh;overflow:auto;margin-top:6px}
+  #drawPanel.dr-merge #drawInfo h4{margin:2px 0 4px}
+  #drawPanel.dr-merge #drawInfo .mrg-list li{padding:2px 0}
+  #drawPanel.dr-merge #drawInfo .btnrow{position:sticky;bottom:0;background:var(--bg);padding-top:6px}
+}
+@media (max-width:700px){
+  #drawPanel.dr-merge:has(.mrg-list) #drawHint{display:none!important}
+  #drawPanel.dr-merge #drawInfo h4{font-size:15px}
+  #drawPanel.dr-merge #drawInfo .hint,#drawPanel.dr-merge #drawInfo .note{font-size:12px;margin:3px 0}
+  #drawPanel.dr-merge #drawInfo button,#drawPanel.dr-merge #drawInfo select{font-size:13px;padding:5px 9px}
+  #drawPanel.dr-merge #drawInfo .kv,#drawPanel.dr-merge #drawInfo .row{padding:3px 0}
+}
+@media (max-width:700px){
+  /* sudėjimo režime telefone – kiti įrankiai paslepiami, kad skydelis užimtų mažiau žemėlapio */
+  #drawPanel.dr-merge #toolbar > :not([data-tool=merge]){display:none!important}
+  #drawPanel.dr-merge #toolbar [data-tool=merge]{min-height:36px;padding:4px 10px}
+  #drawPanel.dr-merge #drawInfo{max-height:30vh!important}
+  #drawPanel.dr-merge #drawInfo .mrg-list li{font-size:13px}
+}

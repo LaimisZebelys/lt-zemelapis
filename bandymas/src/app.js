@@ -1693,6 +1693,7 @@ function setTool(t) {
   $$('#toolbar button').forEach(b => b.classList.toggle('on', b.dataset.tool === t));
   // telefone braižant – langas susitraukia iki įrankių juostelės, kad liktų vietos žemėlapiui
   $('#drawPanel')?.classList.toggle('dr-drawing', !['static', 'select'].includes(t));
+  $('#drawPanel')?.classList.toggle('dr-merge', t === 'merge');  // sudėjimo sąrašas ir „Išsaugoti“ telefone turi likti matomi
   $('#drawHint').textContent = (t === 'freehand' && isTouch() ? 'Vesk vienu pirštu – piešk formą, atleidus ji užsidaro. Dviem pirštais stumdyk ir artink žemėlapį – tada nepiešiama.' : HINTS[t]) || '';
   $('#hoverTip').hidden = true;
   // laisva ranka telefone: vienas pirštas piešia, žemėlapis nejuda (stumdyti ir priartinti – dviem pirštais)
