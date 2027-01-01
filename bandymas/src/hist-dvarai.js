@@ -1,6 +1,6 @@
 // Istorinis režimas: dvarai ir giminių valdos pagal metus (varnelės „Dvarai“, „Giminių valdos“ istorijos meniu).
 // Dvarų datos – iš Wikidata (įkūrimas P571, panaikinimas P576, savininkai P127 su pradžios ir pabaigos metais), gaunamos naršyklėje ir įsimenamos 14 d.
-// Jei data nežinoma: atsiranda 1795 m. (Rusijos imperijos revizijos – dvarai jau visur), išnyksta 1940 m. (sovietinė nacionalizacija).
+// Istorijoje rodomi tik dvarai su žinoma pradžia; jei pabaiga nežinoma – iki 1940 m. (sovietinė nacionalizacija).
 (function () {
   const $ = s => document.querySelector(s);
   const DEF0 = 1795, DEF1 = 1940;
@@ -47,7 +47,8 @@
     }
     return n;
   }
-  const expr = { dvar: y => ['all', ['<=', ['coalesce', ['get', 'y0'], DEF0], y], ['>', ['coalesce', ['get', 'y1'], DEF1], y]],
+  // rodomi tik dvarai su žinoma pradžios data (be datų – masinis „atsiradimas“ 1795 m. klaidintų)
+  const expr = { dvar: y => ['all', ['has', 'y0'], ['<=', ['get', 'y0'], y], ['>', ['coalesce', ['get', 'y1'], DEF1], y]],
                  gim: y => ['all', ['<=', ['get', 'y0'], y], ['>', ['get', 'y1'], y]] };
   function setMenu(id, v) { const i = document.querySelector(`[data-tem="${id}"]`); if (i && i.checked !== v) { i.checked = v; i.dispatchEvent(new Event('change', { bubbles: true })); } }
   document.addEventListener('lt-hist', e => {
