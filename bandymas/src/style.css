@@ -1209,3 +1209,4 @@ body.si-open #map > :not(.maplibregl-canvas-container):not(canvas){display:none!
   #histDrop .hist-opts label{font-size:13px}
 }
 .geo-sw .lt-ico,.ov-leg .lt-ico{flex:none;vertical-align:-3px;margin-right:6px}
+.dv-img{width:100%;max-height:170px;object-fit:cover;border-radius:8px;margin:6px 0}

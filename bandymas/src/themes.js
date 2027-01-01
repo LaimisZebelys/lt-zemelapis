@@ -26,6 +26,8 @@
     apv: ['Apvirtimas', '#fdd835'], trau: ['Su traukiniu', '#000'], kt: ['Kiti įvykiai', '#9e9e9e'] };
   // kraštovaizdžio etnokultūrinės pozonės (perbraižyta iš Etninės kultūros globos tarybos žemėlapio: scripts/etnozonos/)
   const ETZ = { Ia: ["Ia – Kuršių nerijos kopininkų gyvenvietės, žmonių apželdintos didžiosios kopos", '#4fccc5'], Ib: ["Ib – Nemuno deltos pievininkų įsisavintos užliejamosios pievos, pelkininkų sausintos didžiosios aukštapelkės", '#7dfeec'], Ic: ["Ic – Laukininkų intensyvios žemdirbystės kraštovaizdis", '#799cff'], Id: ["Id – Paribių sukultūrintos girios su miškininkų sodybomis ir gyvenvietėmis", '#01caf8'], IIa: ["IIa – Pakuršės kaimų kraštovaizdis", '#bfa57c'], IIb: ["IIb – Kalvotosios Žemaitijos viensėdžių kraštovaizdis", '#cc7b7b'], IIc: ["IIc – Paprūsės reguliariųjų kaimų kraštovaizdis", '#b08989'], IId: ["IId – Senosios Žemaitijos žemdirbių suformuotas kraštovaizdis", '#bf9c59'], IIIa: ["IIIa – Palatvės (pietinės Žiemgalos) intensyvios žemdirbystės kraštovaizdis", '#ff6b01'], IIIb: ["IIIb – Vidurio lygumų kraštovaizdis – didieji dirbami plotai, gatviniai ir vienkieminiai kiemai", '#ff8b00'], IIIc: ["IIIc – Šiaurryčių Aukštaitijos kraštovaizdis", '#ff8a7a'], IIId: ["IIId – Kalvotosios Aukštaitijos nedidelių kaimų ir viensėdžių kraštovaizdis", '#ffbf73'], IVa: ["IVa – Vilnijos dzūkų gatvinių kaimų ir viensėdžių kraštovaizdis", '#c7ff42'], IVb: ["IVb – Šiaurrytinės Vilnijos mažesnių kaimų ir viensėdžių kraštovaizdis", '#9cde0e'], IVc: ["IVc – Miškinių dzūkų tarpmiškių gyvenviečių ir girių kraštovaizdis", '#47ff0d'], IVd: ["IVd – Žemdirbių dzūkų kaimų kraštovaizdis", '#85e54e'], IVe: ["IVe – Užnemunės dzūkų vienkiemių kraštovaizdis", '#67fd12'], Va: ["Va – Paprūsės zanavykų vienkiemių kraštovaizdis", '#ffd55a'], Vb: ["Vb – Lygumų kapsų intensyvios žemdirbystės plotai", '#fffe63'], Vc: ["Vc – Kalvynų vienkiemių kraštovaizdis", '#e6e639'] };
+  const DVAR = { d: ['Dvaras (išlikę pastatai ar parkas)', '#8a5a2b'], v: ['Dvarvietė (buvusio dvaro vieta)', '#b08d6a'] };
+  const GIM = { rad: ["Radvilos", '#7b2d8b'], tis: ["Tiškevičiai", '#1f6fb2'], zub: ["Zubovai", '#c0392b'], ogi: ["Oginskiai", '#d4a017'], cho: ["Chodkevičiai", '#2e8b57'], val: ["Valstybės (karaliaus) valda", '#6d6d6d'], rop: ["Ropai (von der Ropp)", '#8e5a2b'], kar: ["Karpiai", '#16a085'], tyz: ["Tyzenhauzai, Pšezdzieckiai", '#d35400'], gor: ["Gorskiai", '#5d6d7e'], pac: ["Pacai", '#a93226'] };
   const ETZZ = { I: 'Mažoji Lietuva', II: 'Žemaitija', III: 'Aukštaitija', IV: 'Dzūkija', V: 'Suvalkija' };
   const VZL = {"u": ["zonoje tokių sklypų nėra", "201–2 500", "2 501–2 800", "2 801–3 000", "3 001–3 300", "3 301–3 600", "3 601–3 900", "3 901–4 500", "4 501–5 000", "5 001–6 000", "6 001–6 500", "6 501–8 000", "8 001–10 000", "10 001–15 000", "15 001–30 000", "30 001–100 000", "100 001–2 000 000"], "v": ["zonoje tokių sklypų nėra", "16–50", "51–65", "66–75", "76–90", "91–110", "111–130", "131–160", "161–300", "301–500", "501–700", "701–900", "901–1 400", "1 401–3 000", "3 001–6 000", "6 001–10 000", "10 001–52 000"], "k": ["zonoje tokių sklypų nėra", "37–50", "51–65", "66–75", "76–85", "86–100", "101–125", "126–160", "161–200", "201–300", "301–450", "451–650", "651–1 000", "1 001–1 500", "1 501–3 000", "3 001–6 000", "6 001–60 000"], "s": ["zonoje tokių sklypų nėra", "46–70", "71–110", "111–150", "151–190", "191–250", "251–330", "331–440", "441–570", "571–800", "801–1 100", "1 101–1 500", "1 501–3 000", "3 001–14 000"], "p": ["zonoje tokių sklypų nėra", "17–20", "21–27", "28–32", "33–40", "41–47", "48–55", "56–70", "71–90", "91–120", "121–180", "181–270", "271–390", "391–600", "601–1 200", "1 201–2 500", "2 501–40 000"]};
   const VZC = ['#ffffcc', '#fff3b0', '#ffe795', '#fed976', '#fec45f', '#feb24c', '#fd9f44', '#fd8d3c', '#fc6c32', '#fc4e2a', '#ef3b2c', '#e31a1c', '#cc0c22', '#b10026', '#8c0028', '#67001f'];
@@ -72,6 +74,13 @@
     { menu: '#lifePanel', group: 'Eismas', items: [
       { id: 'acc', file: 'eismas', label: 'Eismo įvykiai 2023 m.', hint: '24 142 įvykiai; toli – tankio žemėlapis', type: 'circle', heat: true, classes: EV, color: K(EV), legToggle: true,
         about: 'Visi policijos užregistruoti 2023 m. eismo įvykiai. Nutolinus rodoma, kur jų daugiausia; priartinus – kiekvienas įvykis (didesnis taškas – žuvo ar buvo sužeista žmonių).' }
+    ] },
+    { menu: '#histDrop', group: 'Dvarai ir giminės', items: [
+      { id: 'dvar', file: 'dvarai', label: 'Dvarai', hint: '612 dvarų ir dvarviečių', type: 'circle', classes: DVAR, color: K(DVAR), radius: 6, legToggle: true,
+        ico: { kinds: { d: ['dvaras', DVAR.d[1]], v: ['dvaras', DVAR.v[1]] } },
+        about: 'Dvarai ir dvarvietės iš Kultūros vertybių registro – po vieną tašką kiekvienam dvarui (visi jo registruoti pastatai ir parkas kartu). Paspaudus – registro duomenys ir, jei yra, Vikipedijos aprašas su savininkais ir giminėmis.' },
+      { id: 'gim', file: 'gimines', label: 'Didžiųjų giminių valdos', hint: 'Radvilos, Tiškevičiai, Zubovai, Oginskiai…', type: 'fill', classes: GIM, color: K(GIM), legToggle: true, opacity: 0.28, pattern: true,
+        about: 'Didžiausios giminių ir valstybės (karaliaus) žemės valdos Lietuvoje XVI–XX a. Ribos apytikslės – nubrėžtos pagal tarpukario valsčius, kurie dažnai susiformavo iš buvusių dvarų valdų; ta pati vieta skirtingais laikotarpiais galėjo priklausyti kelioms giminėms. Paspaudus – valdos istorija.' }
     ] },
     { menu: '#histDrop', group: 'Kraštovaizdžio etnokultūrinės zonos', items: [
       { id: 'etz', file: 'etnozonos', label: 'Etnokultūrinės zonos ir pozonės', hint: '5 zonos, 20 pozonių', type: 'fill', classes: ETZ, color: K(ETZ), legToggle: true, opacity: 0.45, line: 'rgba(45,35,25,0.6)',
@@ -144,7 +153,7 @@
     const TEM_ATTR = { saugomos: 'Saugomos teritorijos: VSTT (Saugomų teritorijų kadastras)', natura: 'Natura 2000: VSTT', 'gamtos-paveldas': 'Gamtos paveldas: VSTT',
       unesco: 'UNESCO pasaulio paveldas: Kultūros paveldo departamentas', potvyniai: 'Potvynių grėsmė: Aplinkos apsaugos agentūra', maudyklos: 'Maudyklos: Higienos institutas',
       istaigos: 'Įstaigos: ŠMIR, Higienos institutas, PAGD, VRM (INSPIRE geoportalas)', eismas: 'Eismo įvykiai: Policijos departamentas', paveldas: 'Kultūros paveldas: Kultūros vertybių registras (KPD)',
-      'kadastro-vietoves': '© Registrų centras (CC BY 4.0)', etnozonos: 'Etnokultūrinės zonos: perbraižyta iš Etninės kultūros globos tarybos žemėlapio (apytikslė)', 'etnozonos-a': 'Etnokultūrinės zonos: perbraižyta iš Etninės kultūros globos tarybos žemėlapio (apytikslė)', 'verciu-zonos': 'Žemės verčių zonos: Registrų centras, masinis žemės vertinimas 2025-08-01 (patvirtino NŽT)', 'gyventojai-1km': 'Gyventojai: Valstybės duomenų agentūra, 2021 m. surašymas (CC BY 4.0)' };
+      'kadastro-vietoves': '© Registrų centras (CC BY 4.0)', gimines: 'Giminių valdos: apytikslė rekonstrukcija (tarpukario valsčių ribos – geoportal.lt)', dvarai: 'Dvarai: Kultūros vertybių registras (KPD); aprašai – Vikipedija (CC BY-SA)', etnozonos: 'Etnokultūrinės zonos: perbraižyta iš Etninės kultūros globos tarybos žemėlapio (apytikslė)', 'etnozonos-a': 'Etnokultūrinės zonos: perbraižyta iš Etninės kultūros globos tarybos žemėlapio (apytikslė)', 'verciu-zonos': 'Žemės verčių zonos: Registrų centras, masinis žemės vertinimas 2025-08-01 (patvirtino NŽT)', 'gyventojai-1km': 'Gyventojai: Valstybės duomenų agentūra, 2021 m. surašymas (CC BY 4.0)' };
     async function set(l, show, input) {
       const grp = input?.closest('.tem-grp'); const note = grp?.querySelector('.tem-note');
       if (show) {
@@ -217,6 +226,10 @@
         ${p.c ? `<p class="hint"><a href="https://natura2000.eea.europa.eu/Natura2000/SDF.aspx?site=${encodeURIComponent(p.c)}" target="_blank" rel="noopener">Teritorijos aprašas (EEA) ↗</a></p>` : ''}`,
       gpo: p => `<h3>${esc(p.n)}</h3>${row('Rūšis', esc(GPO[p.k]?.[0] || ''))}${row('Saugo', p.s === 'v' ? 'valstybė' : 'savivaldybė')}${row('Paskelbta', p.y)}${p.d ? ex(p.d) : ''}`,
       unesco: p => `<h3>${esc(p.n)}</h3>${ex(p.d)}`,
+      dvar: p => `<h3>${esc(p.n)}</h3>${row('Registre', esc(p.m || ''))}${p.p ? row('Registruotų objektų', p.p) : ''}${p.d ? `<p class="hint">Dar: ${esc(p.d)}</p>` : ''}
+        <div class="dv-wiki" data-n="${esc(p.n)}"><p class="hint">Ieškoma Vikipedijoje…</p></div>
+        <p class="ov-links">${p.c ? `<a href="https://kvr.kpd.lt/heritage/Pages/KVRDetail.aspx?lang=lt&MC=${encodeURIComponent(p.c)}" target="_blank" rel="noopener">Kultūros vertybių registre ↗</a>` : ''}</p>`,
+      gim: p => `<h3>${esc(p.n)}</h3>${row('Giminė', esc(p.g))}${row('Laikotarpis', esc(p.y))}${row('Centras', esc(p.c))}${ex(p.d)}<p class="hint">Ribos apytikslės – pagal tarpukario valsčius (${esc(p.v)}).</p>`,
       etz: p => `<h3>${esc(p.k)} – ${esc(p.n)}</h3>${row('Etnokultūrinė zona', esc(p.z || ''))}<p class="hint">Ribos apytikslės – perbraižytos iš žemėlapio, tikslumas keli kilometrai.</p>`,
       etza: p => `<h3>Aukštaitėjimo arealas</h3><p class="hint">Pereinamoji juosta, kur kaimyninės zonos kraštovaizdis įgauna aukštaitiškų bruožų.</p>`,
       bath: p => `<h3>${esc(p.n)} – maudykla</h3><p class="hint">Vandens kokybė tikrinama maudymosi sezonu (birželio–rugpjūčio mėn.).</p>`,
@@ -232,7 +245,7 @@
       return `<h3>${esc(sh)}</h3>${sh !== n ? `<p class="ov-desc">${esc(n)}</p>` : ''}${row('Grupė', esc(PAV[p.k]?.[0] || ''))}${row('Unikalus kodas', esc(p.c || ''))}
       <p class="ov-links">${p.c ? `<a href="https://kvr.kpd.lt/heritage/Pages/KVRDetail.aspx?lang=lt&MC=${encodeURIComponent(p.c)}" target="_blank" rel="noopener">Kultūros vertybių registre (aprašas, nuotraukos) ↗</a> · ` : ''}<a href="https://lt.wikipedia.org/w/index.php?search=${encodeURIComponent(n.split(/[,(]/)[0].slice(0, 80))}" target="_blank" rel="noopener">Vikipedija ↗</a></p>`; };
     const SRC = { saug: 'VSTT saugomų teritorijų kadastras', nat: 'VSTT, Natura 2000', gpo: 'VSTT saugomų teritorijų kadastras', unesco: 'VSTT saugomų teritorijų kadastras',
-      flood: 'Aplinkos apsaugos agentūra', kv: 'Registrų centras (sklypai, CC BY 4.0), apdorota', bath: 'Higienos institutas', acc: 'Policijos departamentas (EIIS)', pop: 'Valstybės duomenų agentūra', etz: 'Etninės kultūros globos taryba (perbraižyta, apytikslė)', etza: 'Etninės kultūros globos taryba (perbraižyta, apytikslė)' };
+      gim: 'Projekto rekonstrukcija pagal VLE, Vikipediją ir dvarų istorijas; ribos – tarpukario valsčiai (geoportal.lt)', dvar: 'Kultūros vertybių registras (KPD); aprašas – lietuviškoji Vikipedija (CC BY-SA)', flood: 'Aplinkos apsaugos agentūra', kv: 'Registrų centras (sklypai, CC BY 4.0), apdorota', bath: 'Higienos institutas', acc: 'Policijos departamentas (EIIS)', pop: 'Valstybės duomenų agentūra', etz: 'Etninės kultūros globos taryba (perbraižyta, apytikslė)', etza: 'Etninės kultūros globos taryba (perbraižyta, apytikslė)' };
     const title = l => l.file === 'paveldas' ? 'Kultūros paveldas' : DEFS.find(g => g.items.includes(l)).group;
     const visibleIds = () => [...on].flatMap(l => layerIds(l).filter(id => !id.endsWith('-h') && map.getLayer(id)));
     function hits(pt) {
@@ -262,9 +275,41 @@
           body = list.join('<hr class="geo-hr">') + (ps.length > 5 ? `<p class="hint">Ir dar ${ps.length - 5} šalia – priartink.</p>` : '');
         }
         const src = l.file === 'istaigos' ? 'ŠMIR, Higienos institutas, PAGD, Vidaus reikalų ministerija' : l.file === 'paveldas' ? 'Kultūros paveldo departamentas (KVR)' : SRC[l.id];
-        showCard(`<p class="eyebrow">${esc(title(l))}</p>${body}<p class="src">Šaltinis: ${l.id === 'vz' ? 'Registrų centras, masinis žemės vertinimas 2025-08-01 (patvirtino NŽT).' : l.id === 'kv' ? '© Registrų centras (CC BY 4.0).' : l.id.startsWith('etz') ? esc(src) + '.' : esc(src) + ', per INSPIRE geoportalą.'}</p>`);
+        showCard(`<p class="eyebrow">${esc(title(l))}</p>${body}<p class="src">Šaltinis: ${l.id === 'vz' ? 'Registrų centras, masinis žemės vertinimas 2025-08-01 (patvirtino NŽT).' : l.id === 'kv' ? '© Registrų centras (CC BY 4.0).' : l.id.startsWith('etz') || l.id === 'dvar' || l.id === 'gim' ? esc(src) + '.' : esc(src) + ', per INSPIRE geoportalą.'}</p>`);
       }
+      if (byL.size) setTimeout(() => document.querySelectorAll('#cardBody .dv-wiki[data-n]').forEach(el => dvarWiki(el, e.lngLat)), 0);
       return byL.size > 0;
+    }
+    // dvaro aprašas ir savininkai: lietuviškoji Vikipedija (straipsnis šalia taško) ir Wikidata „savininkas“ (P127)
+    async function dvarWiki(el, ll) {
+      const n = el.dataset.n; el.removeAttribute('data-n');
+      const api = 'https://lt.wikipedia.org/w/api.php?origin=*&format=json&';
+      const stem = n.split(' ')[0].toLowerCase().slice(0, Math.max(4, n.split(' ')[0].length - 3));
+      try {
+        const geo = await fetch(api + `action=query&list=geosearch&gscoord=${ll.lat}|${ll.lng}&gsradius=4000&gslimit=40`).then(r => r.json());
+        let hit = (geo.query?.geosearch || []).find(x => /dvar|palivark/i.test(x.title) && x.title.toLowerCase().startsWith(stem));
+        if (!hit) { const t = await fetch(api + `action=query&titles=${encodeURIComponent(n)}&redirects=1`).then(r => r.json()); const pg = Object.values(t.query?.pages || {})[0]; if (pg && !('missing' in pg)) hit = { pageid: pg.pageid }; }
+        if (!hit) { el.innerHTML = '<p class="hint">Vikipedijoje atskiro straipsnio apie šį dvarą nėra.</p>'; return; }
+        const q = await fetch(api + `action=query&prop=extracts|pageprops|info|pageimages&explaintext=1&exlimit=1&inprop=url&ppprop=wikibase_item&piprop=thumbnail&pithumbsize=320&pageids=${hit.pageid}`).then(r => r.json());
+        const pg = Object.values(q.query?.pages || {})[0]; if (!pg) return;
+        const txt = (pg.extract || '').split(/\n==/)[0].replace(/\s+/g, ' ').trim();
+        const all = (pg.extract || '').replace(/==[^=]+==/g, ' ').replace(/\s+/g, ' ');
+        const sents = all.match(/[^.!?]+[.!?]+/g) || [];
+        const intro = (txt.match(/[^.!?]+[.!?]+/g) || []).slice(0, 3).join(' ').trim();
+        const OWN = /valdė|valdyt|savinink|priklausė|įsigijo|nupirko|paveldėj|giminė|giminės|dovanoj|perėjo|kraitį|įkūrė/i;
+        const own = sents.filter(x => OWN.test(x) && !intro.includes(x.trim())).slice(0, 5).map(x => x.trim());
+        let wd = '';
+        const qid = pg.pageprops?.wikibase_item;
+        if (qid) try {
+          const w = await fetch(`https://www.wikidata.org/w/api.php?origin=*&format=json&action=wbgetentities&ids=${qid}&props=claims`).then(r => r.json());
+          const ids = (w.entities?.[qid]?.claims?.P127 || []).map(c => c.mainsnak?.datavalue?.value?.id).filter(Boolean).slice(0, 8);
+          if (ids.length) { const L = await fetch(`https://www.wikidata.org/w/api.php?origin=*&format=json&action=wbgetentities&ids=${ids.join('|')}&props=labels&languages=lt|en|pl`).then(r => r.json());
+            wd = ids.map(i => L.entities?.[i]?.labels).filter(Boolean).map(l => (l.lt || l.en || l.pl).value).join(', '); }
+        } catch { }
+        el.innerHTML = `${pg.thumbnail ? `<img class="dv-img" src="${esc(pg.thumbnail.source)}" alt="" loading="lazy">` : ''}<p class="geo-ex">${esc(intro)}</p>
+          ${own.length ? `<p class="geo-ex"><b>Savininkai ir giminės:</b> ${esc(own.join(' '))}</p>` : ''}${wd ? `<p class="geo-ex"><b>Valdytojai (Wikidata):</b> ${esc(wd)}</p>` : ''}
+          <p class="ov-links"><a href="${esc(pg.fullurl)}" target="_blank" rel="noopener">Visas straipsnis Vikipedijoje ↗</a></p>`;
+      } catch { el.innerHTML = '<p class="hint">Vikipedijos aprašo įkelti nepavyko.</p>'; }
     }
     function hover(e, tip) {
       const h = hits(e.point)[0]; if (!h) return false;
