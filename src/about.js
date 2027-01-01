@@ -6,6 +6,7 @@
   const CONTACT_EMAIL = ['lt.zemelapis', 'gmail.com'].join('@');
   const DONATE_URL = '';      // aukų nuoroda (Contribee, Buy Me a Coffee ir pan.) – kai bus sukurta paskyra
   const NEWS = [
+    ['2027-01-01', 'Telefone sudedant teritorijas vėl matomas sudedamų dalių sąrašas ir mygtukai „Išsaugoti kaip brėžinį“ bei „Išvalyti“; kiti įrankiai tuo metu paslepiami, kad liktų daugiau žemėlapio.'],
     ['2027-01-01', 'Savivaldybės kortelėje biudžeto skiltis „Kam išleidžiama“ iš pradžių suskleista – išskleidžiama paspaudus.'],
     ['2026-12-31', 'Telefone: kompaktiškesni meniu, o aerofoto metų juosta ir palyginimas „užuolaida“ priglausti apačioje (gulsčiai – dviejų eilučių juosta).'],
     ['2026-12-31', 'Keliai ir gatvės matomi ir iš toli: atitolinus – magistralės, artinant prisideda krašto, rajoniniai, vietiniai keliai ir galiausiai gatvės bei takai. Telefone laisva ranka piešiama pirštu – žemėlapis nejuda (stumdyti dviem pirštais).'],
