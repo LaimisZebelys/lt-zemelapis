@@ -60,7 +60,7 @@ cov=[polyonly(c) for c in cov]
 # aukštaitėjimo arealai – brūkšniuotės tankis
 dens=cv2.GaussianBlur(red.astype(np.float32),(0,0),9)
 hm=(dens>0.08)&lt
-n,l,st,_=cv2.connectedComponentsWithStats(hm.astype(np.uint8)); hm=np.isin(l,[j for j in range(1,n) if st[j,4]>3000])
+n,l,st,_=cv2.connectedComponentsWithStats(hm.astype(np.uint8)); hm=np.isin(l,[j for j in range(1,n) if st[j,4]>800])
 hz=polyonly(vec(hm).buffer(0.003).buffer(-0.003).intersection(LT).simplify(0.003))
 import pickle; pickle.dump((K,cov,hz),open('/tmp/ez_fin.pkl','wb'))
 for k,c in zip(K,cov): print(k, round(c.area*1e3,2))
@@ -75,4 +75,15 @@ for p in getattr(un,'geoms',[un]):
     if p.area>1e-3 and p.centroid.x>26.2 and p.centroid.y>55.3: j=K.index('IVb')  # Visagino kraštas – originale IVb su brūkšniuote
     cov[j]=polyonly(cov[j].union(p.buffer(1e-6)))
     if p.area>1e-4: print('priskirta', K[j], round(p.area*1e3,2))
+pickle.dump((K,cov,hz),open('/tmp/ez_fin.pkl','wb'))
+
+# aukštaitėjimo arealai – tik kaimyninėse (II ir IV) zonose, prigludę prie Aukštaitijos (III) ribos: be tarpų ir neperžengia ribos
+III=unary_union([c for k,c in zip(K,cov) if k.startswith('III')])
+TG=unary_union([c for k,c in zip(K,cov) if k.startswith('II') and not k.startswith('III') or k.startswith('IV')])
+d=0.035
+band=III.buffer(d).intersection(TG)
+h=hz.intersection(TG).union(hz.buffer(d).intersection(band))
+h=h.buffer(0.004).buffer(-0.004).intersection(TG).intersection(LT)
+hz=polyonly(shapely.make_valid(h.simplify(0.002)))
+print('hatch2', round(hz.area*1e3,2), len(getattr(hz,'geoms',[hz])))
 pickle.dump((K,cov,hz),open('/tmp/ez_fin.pkl','wb'))

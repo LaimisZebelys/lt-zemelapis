@@ -302,6 +302,7 @@ async function init() {
     menuOrder('#netPanel', ['Melioracija', 'Smulkesni tinklai']);
     try { window.OrtoMetai?.init(map); } catch (e) { console.warn('ortometai', e); }
     menuOrder('#histDrop', ['Kultūros paveldas (saugomas)', 'Ortofoto pagal metus', 'Seni žemėlapiai ir nuotraukos', 'Holokausto atmintis', 'Etnografiniai regionai', 'Kraštovaizdžio etnokultūrinės zonos', 'Istoriniai administraciniai vienetai']);
+    regroupHist();
     menuOrder('#lifePanel', ['Švietimas', 'Sveikata', 'Laisvalaikis ir poilsis', 'Saugumas ir civilinė sauga', 'Valstybės įstaigos', 'Eismas']);
     tidyMenu();
     const lg = document.getElementById('lidarGrp');
@@ -1175,6 +1176,26 @@ function demoMoreBind() {
 // skydelio grupių (details.geo-grp) tvarka pagal pavadinimus; nest – kelias grupes sudeda į vieną kaskadinį poskyrį
 // Gamtos poskyrių pertvarka (2026-12-27): sluoksniai iš skirtingų modulių sudedami į bendrus poskyrius.
 // Oro kokybė → „Triukšmas ir oro tarša“; kempingai ir maudyklos → naujas „Poilsis“; potvyniai → „Upės, ežerai ir pakrantės“.
+// Istorijos meniu: mažiau, bet aiškesnių grupių (paveldas ir atmintis; seni žemėlapiai ir aerofoto; etnografija; administracinis suskirstymas)
+function regroupHist() {
+  const root = document.getElementById('histDrop'); if (!root) return;
+  const title = d => d.querySelector(':scope > summary')?.childNodes[0]?.textContent.trim() || '';
+  const grp = t => [...root.querySelectorAll('details.geo-grp')].find(d => title(d).startsWith(t));
+  const rename = (g, t) => { const n = g?.querySelector(':scope > summary')?.childNodes[0]; if (n) n.textContent = t + ' '; };
+  const asTem = g => { g.classList.add('tem-grp'); if (!g.querySelector(':scope > .tem-note')) g.insertAdjacentHTML('beforeend', '<p class="note tem-note" hidden></p>'); };
+  const put = (row, g, first) => { if (!row || !g) return; if (first) { g.querySelector(':scope > summary').after(row); return; } const note = g.querySelector(':scope > .tem-note'); note ? g.insertBefore(row, note) : g.append(row); };
+  const rows = g => g ? [...g.querySelectorAll(':scope > label.row, :scope > .tem-chips')] : [];
+  const drop = g => { if (g && !g.querySelector('label.row')) g.remove(); };
+  const pav = grp('Kultūros paveldas'), hol = grp('Holokausto atmintis'), orto = grp('Ortofoto pagal metus'), old = grp('Seni žemėlapiai'),
+    etn = grp('Etnografiniai regionai'), ez = grp('Kraštovaizdžio etnokultūrinės'), adm = grp('Istoriniai administraciniai'), src = grp('Iš kur šios sienos');
+  if (pav) { rename(pav, 'Paveldas ir atmintis'); rows(hol).forEach(r => put(r, pav)); drop(hol); pav.open = false; }
+  if (old) { rows(orto).reverse().forEach(r => put(r, old, true)); drop(orto); rename(old, 'Seni žemėlapiai ir aerofoto'); old.open = false; }
+  if (ez) { asTem(ez); rows(etn).reverse().forEach(r => put(r, ez, true)); drop(etn); rename(ez, 'Etnografija ir kraštovaizdis'); }
+  if (adm) rename(adm, 'Administracinis suskirstymas');
+  root.addEventListener('change', () => setTimeout(() => root.querySelectorAll('details.geo-grp').forEach(g => { const el = g.querySelector(':scope > summary .geo-n'); if (el) { const n = g.querySelectorAll('input:checked').length; el.textContent = n ? `(${n})` : ''; } }), 0));
+  root.querySelector('.hist-pav-h')?.replaceChildren(document.createTextNode('Sluoksniai'));
+}
+
 function regroupGeo() {
   const root = document.getElementById('geoPanel'); if (!root) return;
   const grpOf = t => [...root.querySelectorAll('details.geo-grp')].find(d => d.querySelector(':scope > summary')?.childNodes[0]?.textContent.trim() === t);
@@ -1216,7 +1237,7 @@ function tidyMenu() {
     rb.remove();
   }
   const hd = document.getElementById('histDrop');
-  if (hd && !hd.querySelector('.hist-pav-h')) { const g = hd.querySelector('details.geo-grp'); g?.insertAdjacentHTML('beforebegin', '<h2 class="sub hist-pav-h">Paveldas ir seni žemėlapiai</h2>'); }
+  if (hd && !hd.querySelector('.hist-pav-h')) { const g = hd.querySelector('details.geo-grp'); g?.insertAdjacentHTML('beforebegin', '<h2 class="sub hist-pav-h">Sluoksniai</h2>'); }
   document.getElementById('cultPanel')?.remove();
   const pop = document.getElementById('basePop');
   if (pop && window.ltMap) {
