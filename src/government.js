@@ -72,7 +72,7 @@ window.Government = (() => {
     'Sveikatos apsauga', 'Aplinkos apsauga', 'Gynyba', 'Viešoji tvarka ir visuomenės apsauga'];
   const EXP_LT = { 'Ekonomika': 'Ekonomika (keliai, transportas ir kt.)', 'Bendros valstybės paslaugos': 'Valdymas, skolos palūkanos', 'Būstas ir komunalinis ūkis': 'Būstas ir komunalinis ūkis' };
 
-  function budgetHtml(name, pop) {
+  function budgetHtml(name, pop, { open = false } = {}) {
     const b = fin?.sav?.[name]; if (!b) return '';
     const years = Object.keys(b.exp).sort(); const y = years[years.length - 1];
     const e = b.exp[y], r = b.rev[y] || {};
@@ -87,7 +87,7 @@ window.Government = (() => {
     return `<section class="gov"><p class="el-h">Biudžetas ${y} m.</p>
       <div class="fsum"><div><span>Išlaidos</span><b>${nf(tot / 1000, 1)} mln. €</b></div><div><span>Pajamos</span><b>${nf(rev / 1000, 1)} mln. €</b></div></div>
       <p class="hint">${per ? per.slice(3) : ''}</p>
-      <details class="party" open><summary><span>Kam išleidžiama</span></summary>${bars(items, tot / 1000, 'mln. €', 1)}</details>
+      <details class="party"${open ? ' open' : ''}><summary><span>Kam išleidžiama</span></summary>${bars(items, tot / 1000, 'mln. €', 1)}</details>
       <details class="party"><summary><span>Iš kur pajamos</span></summary>${bars(revItems, rev / 1000, 'mln. €', 1)}</details>
       <details class="party"><summary><span>Išlaidos per ${years.length} metus</span></summary><div class="ftrend">${trend.map(([yy, v]) => `<div title="${yy}: ${nf(v, 1)} mln. €"><em style="height:${(v / tmax * 100).toFixed(0)}%"></em><small>${yy.slice(2)}</small></div>`).join('')}</div></details>
       <p class="hint">Šaltinis: Valstybės duomenų agentūra, savivaldybių biudžetų vykdymas (CC BY 4.0).</p></section>`;
