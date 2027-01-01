@@ -21,6 +21,21 @@ window.STAT_PRESETS = [
     { id: 'd14', label: 'Vaikų iki 14 m. dalis', t: 's3r0155_m3010203_1_lt', sel: { amzius: 'Iki 14 metų' }, unit: '%' },
     { id: 'senatve', label: 'Senatvės koeficientas', t: 's3r094_m3010221_lt', unit: '', hint: 'Kiek 65 m. ir vyresnių žmonių tenka 100 vaikų iki 15 m. Daugiau nei 100 – senjorų daugiau nei vaikų.' }
   ]},
+  { cat: 'Tautybė, kalba ir tikėjimas', items: [
+    { id: 'tau_lt', label: 'Lietuvių dalis (2021 m.)', t: 's3r778_gbs010301_lt', ratio: { dim: 'tautybe', num: 'Lietuviai', den: 'Iš viso pagal tautybę' }, unit: '%' },
+    { id: 'tau_pl', label: 'Lenkų dalis (2021 m.)', t: 's3r778_gbs010301_lt', ratio: { dim: 'tautybe', num: 'Lenkai', den: 'Iš viso pagal tautybę' }, unit: '%' },
+    { id: 'tau_ru', label: 'Rusų dalis (2021 m.)', t: 's3r778_gbs010301_lt', ratio: { dim: 'tautybe', num: 'Rusai', den: 'Iš viso pagal tautybę' }, unit: '%' },
+    { id: 'tau_by', label: 'Baltarusių dalis (2021 m.)', t: 's3r778_gbs010301_lt', ratio: { dim: 'tautybe', num: 'Baltarusiai', den: 'Iš viso pagal tautybę' }, unit: '%' },
+    { id: 'tau_ua', label: 'Ukrainiečių dalis (2021 m.)', t: 's3r778_gbs010301_lt', ratio: { dim: 'tautybe', num: 'Ukrainiečiai', den: 'Iš viso pagal tautybę' }, unit: '%' },
+    { id: 'tau_pl0', label: 'Lenkų dalis (2001 ir 2011 m.)', t: 's3r778_gbs010302_lt', ratio: { dim: 'tautybe', num: 'Lenkai', den: 'Iš viso pagal tautybę' }, unit: '%' },
+    { id: 'tau_ru0', label: 'Rusų dalis (2001 ir 2011 m.)', t: 's3r778_gbs010302_lt', ratio: { dim: 'tautybe', num: 'Rusai', den: 'Iš viso pagal tautybę' }, unit: '%' },
+    { id: 'kalb_lt', label: 'Lietuvių gimtoji kalba (2021 m.)', t: 's3r778_gbs010509_lt', ratio: { dim: 'gimtoji_kalba', num: 'Lietuvių', den: 'Iš viso pagal gimtąją kalbą' }, unit: '%' },
+    { id: 'kalb_en', label: 'Moka anglų kalbą (2021 m.)', t: 's3r778_gbs010510_lt', ratio: { dim: 'kitu_kalbu_mokejimas', num: 'Anglų', den: 'Iš viso pagal kitų kalbų mokėjimą' }, unit: '%', hint: 'Dalis gyventojų, nurodžiusių, kad moka anglų kalbą (be gimtosios). Vienas žmogus gali nurodyti kelias kalbas.' },
+    { id: 'kalb_ru', label: 'Moka rusų kalbą (2021 m.)', t: 's3r778_gbs010510_lt', ratio: { dim: 'kitu_kalbu_mokejimas', num: 'Rusų', den: 'Iš viso pagal kitų kalbų mokėjimą' }, unit: '%' },
+    { id: 'rel_kat', label: 'Romos katalikai (2001, 2011, 2021 m.)', t: 's3r778_gbs010306_1_lt', ratio: { dim: 'religija', num: 'Romos katalikų', den: 'Iš viso pagal religiją' }, unit: '%' },
+    { id: 'rel_orto', label: 'Stačiatikiai (2001, 2011, 2021 m.)', t: 's3r778_gbs010306_1_lt', ratio: { dim: 'religija', num: 'Stačiatikių (ortodoksų)', den: 'Iš viso pagal religiją' }, unit: '%' },
+    { id: 'rel_ne', label: 'Nepriklauso jokiai religijai (2001, 2011, 2021 m.)', t: 's3r778_gbs010306_1_lt', ratio: { dim: 'religija', num: 'Nė vienai', den: 'Iš viso pagal religiją' }, unit: '%' }
+  ]},
   { cat: 'Gimstamumas', items: [
     { id: 'gim', label: 'Gimusieji', t: 's3r180_m3010501_1_lt', unit: 'asm.' },
     { id: 'gim1000', label: 'Gimusieji 1000 gyventojų', t: 's3r692_m3010501_2_lt', unit: '‰' },

@@ -10,7 +10,6 @@ window.ROADMAP = [
     ['Kadastro vietovių pavadinimai', 'iš RC klasifikatoriaus'],
     ['NT sandorių kainų tendencijos', 'pagal vietoves']] },
   { name: 'Gamta ir aplinka', menu: 'Gamta', items: [
-    ['Legendoje – atskiros varnelės sluoksnio dalims', 'pvz. parkai, rezervatai, draustiniai; Natura 2000 buveinės ir paukščių teritorijos; gamtos paveldo objektai'],
     ['Maudyklų vandens tyrimų rezultatai', ''], ['Leidimai kirsti mišką (biržės)', 'kai Valstybinė miškų tarnyba juos atvers'],
     ['AAA stočių matavimai realiuoju laiku', 'kai AAA atvers duomenis']] },
   { name: 'Keliai ir tinklai', menu: 'Keliai ir tinklai', items: [
@@ -34,7 +33,7 @@ window.ROADMAP = [
     ['Tremties keliai', ''], ['Išnykę kaimai', ''], ['Seni žemėlapiai sluoksniu', '1930-ųjų WIG (1944 m. aerofotos, istoriniai planai ir sovietinis topografinis jau yra)'],
     ['Istorinės savivaldybių ribos', '1990–2000 m.']] },
   { name: 'Kultūra ir paveldas', menu: null, items: [
-    ['Tarmės ir patarmės', ''], ['Etninė sudėtis', '2021 m. ir istoriniai surašymai'], ['Muziejų nuotraukos ir darbo laikas', '']] },
+    ['Tarmės ir patarmės', ''], ['Etninė sudėtis istoriniuose surašymuose', '1897, 1923, 1959–1989 m.; 2001–2021 m. jau yra Statistikoje'], ['Muziejų nuotraukos ir darbo laikas', '']] },
   { name: 'Valstybės paslaugos', menu: null, items: [
     ['Daugiau gyvenimo situacijų', 'su žingsniais ir terminais'], ['Įstaigos žemėlapyje', 'Sodra, VMI, Regitra, seniūnijos ir kt.'],
     ['„Ką daryti su šiuo sklypu“', 'nuorodos į reikiamas paslaugas']] },
