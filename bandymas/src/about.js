@@ -6,6 +6,7 @@
   const CONTACT_EMAIL = ['lt.zemelapis', 'gmail.com'].join('@');
   const DONATE_URL = '';      // aukų nuoroda (Contribee, Buy Me a Coffee ir pan.) – kai bus sukurta paskyra
   const NEWS = [
+    ['2027-01-02', 'Istorijoje – kraštovaizdžio etnokultūrinės zonos: Mažoji Lietuva, Žemaitija, Aukštaitija, Dzūkija, Suvalkija ir 20 jų pozonių (kokie kaimai, sodybos ir žemdirbystė kur susiklostė), taip pat aukštaitėjimo arealai. Ribos perbraižytos iš Etninės kultūros globos tarybos žemėlapio, apytikslės.'],
     ['2027-01-01', 'Statistikoje nauja grupė „Tautybė, kalba ir tikėjimas“: lietuvių, lenkų, rusų, baltarusių, ukrainiečių dalis (2021 m., lenkų ir rusų – ir 2001, 2011 m.), gimtoji kalba, anglų ir rusų kalbos mokėjimas, Romos katalikai, stačiatikiai ir netikintys (2001–2021 m.). Legendoje saugomų teritorijų, Natura 2000, gamtos paveldo, potvynių ir eismo įvykių rūšis galima rodyti ar slėpti atskiromis varnelėmis.'],
     ['2027-01-01', 'Telefone sudedant teritorijas vėl matomas sudedamų dalių sąrašas ir mygtukai „Išsaugoti kaip brėžinį“ bei „Išvalyti“; kiti įrankiai tuo metu paslepiami, kad liktų daugiau žemėlapio.'],
     ['2027-01-01', 'Savivaldybės kortelėje biudžeto skiltis „Kam išleidžiama“ iš pradžių suskleista – išskleidžiama paspaudus.'],
@@ -144,6 +145,7 @@
     ['Administracinės ribos, gyvenamosios vietovės, gatvės, žemės sklypai, kadastro vietovės, kadastro numerių paieška', '© Registrų centras (per govlt/national-boundaries)', 'CC BY 4.0', 'https://github.com/govlt/national-boundaries'],
     ['Žemės verčių zonos ir vidutinės vertės', 'Registrų centras, masinis žemės vertinimas 2025-08-01 (valstybės teritorijos ataskaita, patvirtino NŽT)', 'vieši vertinimo rezultatai', 'https://nzt.lrv.lt/lt/veiklos-sritys/masinio-zemes-vertinimo-dokumentai/'],
     ['Upės, ežerai, pakrantės juostos ir apsaugos zonos', 'Aplinkos apsaugos agentūra (UETK)', 'vieši duomenys', 'https://uetk.biip.lt/'],
+    ['Kraštovaizdžio etnokultūrinės zonos ir pozonės (perbraižyta, apytikslė)', 'Etninės kultūros globos taryba', 'žemėlapis ekgt.lt', 'https://www.ekgt.lt/'],
     ['Melioracija, klimatas, tarpukario suskirstymas, muziejai, etnografiniai regionai, 1944 m. nuotraukos ir kt.', 'geoportal.lt paslaugos (NŽT, ŽŪDC, LNKC, LKI ir kt.)', 'vieši duomenys', 'https://www.geoportal.lt/'],
     ['Miškų kadastras, kirtimų leidimai, plyni kirtimai', 'Valstybinė miškų tarnyba', 'vieši duomenys', 'https://amvmt.lrv.lt/'],
     ['Medžioklės plotų vienetai', 'Medžioklės informacinė sistema (BIIP)', 'vieši duomenys', 'https://medziokle.biip.lt/'],

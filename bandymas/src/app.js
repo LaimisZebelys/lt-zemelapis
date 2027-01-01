@@ -301,7 +301,7 @@ async function init() {
       { title: 'Žemės gelmės', items: ['Geologija', 'Požeminis vanduo', 'Naudingosios iškasenos'] });
     menuOrder('#netPanel', ['Melioracija', 'Smulkesni tinklai']);
     try { window.OrtoMetai?.init(map); } catch (e) { console.warn('ortometai', e); }
-    menuOrder('#histDrop', ['Kultūros paveldas (saugomas)', 'Ortofoto pagal metus', 'Seni žemėlapiai ir nuotraukos', 'Holokausto atmintis', 'Etnografiniai regionai', 'Istoriniai administraciniai vienetai']);
+    menuOrder('#histDrop', ['Kultūros paveldas (saugomas)', 'Ortofoto pagal metus', 'Seni žemėlapiai ir nuotraukos', 'Holokausto atmintis', 'Etnografiniai regionai', 'Kraštovaizdžio etnokultūrinės zonos', 'Istoriniai administraciniai vienetai']);
     menuOrder('#lifePanel', ['Švietimas', 'Sveikata', 'Laisvalaikis ir poilsis', 'Saugumas ir civilinė sauga', 'Valstybės įstaigos', 'Eismas']);
     tidyMenu();
     const lg = document.getElementById('lidarGrp');
