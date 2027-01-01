@@ -18,6 +18,9 @@
     amb: ['Poliklinika, ambulatorija', '#e53935'], lig: ['Ligoninė', '#b71c1c'],
     ugn: ['Ugniagesių komanda', '#ff5722'], pol: ['Policijos komisariatas', '#0d47a1'], gelb: ['Pajūrio gelbėjimo stotis', '#00acc1'], heli: ['Sraigtasparnių aikštelė', '#607d8b'],
     min: ['Ministerija, Vyriausybės įstaiga', '#4e342e'], prd: ['Priedanga (kolektyvinės apsaugos statinys)', '#2e7d32'], sir: ['Perspėjimo sirena', '#d84315'] };
+  // ikonėlės (icons.js): priartinus taškai virsta spalvotais skrituliais su ikonėle
+  const IST_ICO = { dar: 'baby-carriage', mok: 'backpack', nef: 'palette', prof: 'tools', aukst: 'school', svp: 'users', amb: 'stethoscope', lig: 'building-hospital',
+    ugn: 'flame', pol: 'shield', gelb: 'lifebuoy', heli: 'helicopter-landing', min: 'building-estate', prd: 'home-shield', sir: 'speakerphone' };
   const EV = { sus: ['Transporto priemonių susidūrimas', '#e53935'], gyv: ['Susidūrimas su gyvūnu', '#8d6e63'], stov: ['Atsitrenkimas į stovinčią transporto priemonę', '#fb8c00'],
     kl: ['Atsitrenkimas į kliūtį', '#6d4c41'], pes: ['Pėsčiojo partrenkimas', '#8e24aa'], dvi: ['Dviratininko partrenkimas', '#00897b'], moto: ['Su motociklu ar mopedu', '#3949ab'],
     apv: ['Apvirtimas', '#fdd835'], trau: ['Su traukiniu', '#000'], kt: ['Kiti įvykiai', '#9e9e9e'] };
@@ -44,7 +47,7 @@
     { menu: '#geoPanel', group: 'Vanduo ir pavojai', items: [
       { id: 'flood', file: 'potvyniai', noLine: true, label: 'Potvynių grėsmė', hint: 'užliejamos teritorijos', type: 'fill', classes: FLOOD, legToggle: true, legKey: 'r', color: ['match', ['get', 'r'], 10, FLOOD[10][1], 100, FLOOD[100][1], FLOOD[1000][1]],
         about: 'Teritorijos, kurias gali užlieti upių (pavasario, liūčių) ar jūros ir marių potvyniai. „Kartą per 100 metų“ reiškia 1 % tikimybę kasmet. Duomenys – Aplinkos apsaugos agentūros potvynių grėsmės žemėlapiai.' },
-      { id: 'bath', file: 'maudyklos', label: 'Maudyklos', hint: '121 oficiali maudykla', type: 'circle', classes: { m: ['Maudykla', '#00b4d8'] }, color: '#00b4d8', radius: 6,
+      { id: 'bath', file: 'maudyklos', label: 'Maudyklos', hint: '121 oficiali maudykla', type: 'circle', classes: { m: ['Maudykla', '#00b4d8'] }, color: '#00b4d8', radius: 6, ico: { one: ['swimming', '#00b4d8'] },
         about: 'Oficialios maudyklos, kurių vandens kokybę maudymosi sezonu tikrina visuomenės sveikatos specialistai.' }
     ] },
     // chips – rūšys, kurias galima junginėti atskirai (mygtukai vienoje eilutėje); [raktas, trumpas pavadinimas]
@@ -188,17 +191,20 @@
       map.addLayer(w({ id: src + '-c', type: 'circle', source: src, ...(l.heat ? { minzoom: 10 } : {}), paint: {
         'circle-color': l.color, 'circle-radius': rad, 'circle-stroke-color': '#fff', 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 8, 0.3, 14, 1.2],
         ...(l.heat ? { 'circle-opacity': ['interpolate', ['linear'], ['zoom'], 10, 0, 11, 1] } : {}) } }), before());
+      const ico = l.file === 'istaigos' ? { kinds: Object.fromEntries(Object.entries(IST_ICO).map(([k, n]) => [k, [n, IST[k][1]]])) } : l.ico;
+      if (ico && window.LtIcons) LtIcons.attach(map, src + '-c', ico);
     }
     function legend(l, show) {
       if (!window.LegendDock) return;
       const key = 'tem:' + l.id;
       if (!show) { LegendDock.remove(key); return; }
       const ent = l.chips ? l.chips.filter(c => l.active?.has(c[0])).map(c => [c[0], l.classes[c[0]]]) : Object.entries(l.classes);
-      const dot = c => `<i style="background:${c}${l.type === 'circle' ? ';border-radius:50%' : ''}"></i>`;
+      const icoOf = k => l.file === 'istaigos' ? IST_ICO[k] : l.ico?.one?.[0] || l.ico?.kinds?.[k]?.[0];
+      const dot = (c, k) => window.LtIcons && l.type === 'circle' && icoOf(k) ? LtIcons.html(icoOf(k), c) : `<i style="background:${c}${l.type === 'circle' ? ';border-radius:50%' : ''}"></i>`;
       // dviem stulpeliais, bet skaitoma iš viršaus žemyn: kairysis stulpelis – pirma pusė, dešinysis – antra
       const html = `<ul class="geo-sw${l.legToggle ? ' geo-sw-tg' : ''}" style="--rows:${Math.ceil(ent.length / 2)}">${ent.map(([k, [t, c]]) => l.legToggle
-        ? `<li><label title="Rodyti / slėpti šią rūšį"><input type="checkbox" data-tem-l="${l.id}" data-tem-off="${esc(String(k))}"${l.off?.has(String(k)) ? '' : ' checked'}>${dot(c)}${esc(t)}</label></li>`
-        : `<li>${dot(c)}${esc(t)}</li>`).join('')}</ul>`;
+        ? `<li><label title="Rodyti / slėpti šią rūšį"><input type="checkbox" data-tem-l="${l.id}" data-tem-off="${esc(String(k))}"${l.off?.has(String(k)) ? '' : ' checked'}>${dot(c, k)}${esc(t)}</label></li>`
+        : `<li>${dot(c, k)}${esc(t)}</li>`).join('')}</ul>`;
       LegendDock.set(key, { match: `^tem-${l.id}(-|$)`, title: l.chips ? l.chips.filter(c => l.active?.has(c[0])).map(c => c[1]).join(', ') : l.label, html, about: l.about });
     }
 

@@ -83,7 +83,10 @@ TG=unary_union([c for k,c in zip(K,cov) if k.startswith('II') and not k.startswi
 d=0.035
 band=III.buffer(d).intersection(TG)
 h=hz.intersection(TG).union(hz.buffer(d).intersection(band))
-h=h.buffer(0.004).buffer(-0.004).intersection(TG).intersection(LT)
+h=h.buffer(0.03).buffer(-0.03)   # užpildo kišenes ir įlankas
+h=h.buffer(-0.01).buffer(0.01)   # nuima siauras atplaišas
+h=shapely.make_valid(h).intersection(TG).intersection(LT)
+h=unary_union([Polygon(p.exterior) for p in getattr(h,'geoms',[h]) if isinstance(p,Polygon) and p.area>2e-4]).intersection(TG)
 hz=polyonly(shapely.make_valid(h.simplify(0.002)))
 print('hatch2', round(hz.area*1e3,2), len(getattr(hz,'geoms',[hz])))
 pickle.dump((K,cov,hz),open('/tmp/ez_fin.pkl','wb'))

@@ -1208,3 +1208,4 @@ body.si-open #map > :not(.maplibregl-canvas-container):not(canvas){display:none!
   #histDrop .hist-eras button small{font-size:10px}
   #histDrop .hist-opts label{font-size:13px}
 }
+.geo-sw .lt-ico,.ov-leg .lt-ico{flex:none;vertical-align:-3px;margin-right:6px}

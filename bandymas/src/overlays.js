@@ -71,7 +71,7 @@
         attr: 'Mel_DR2LT – melioruotos žemės ir melioracijos statinių duomenys, savivaldybės (geoportal.lt)', about: 'Detalūs melioracijos statiniai iš savivaldybių Mel_DR2LT duomenų: drenažo rinktuvai ir sausintuvai, grioviai, pylimai, sistemų ribos. Duomenys rodomi savivaldybei, kuri matoma žemėlapio centre. Prieš kasant – būtinai pasitikslinti savivaldybėje.' }
     ] },
     { panel: '#lifePanel', id: 'ovCult', title: 'Lankytinos vietos', items: [
-      { id: 'muz', t: 'Muziejai', pts: 'muz', col: '#7e57c2', attr: 'Lietuvos muziejų žemėlapis (geoportal.lt)', about: 'Lietuvos muziejai ir jų padaliniai. Paspaudus – pavadinimas, adresas, paslaugos ir nuoroda.' }
+      { id: 'muz', t: 'Muziejai', pts: 'muz', col: '#7e57c2', ico: 'building-bank', attr: 'Lietuvos muziejų žemėlapis (geoportal.lt)', about: 'Lietuvos muziejai ir jų padaliniai. Paspaudus – pavadinimas, adresas, paslaugos ir nuoroda.' }
     ] },
     { panel: '#histDrop', id: 'ovMem', title: 'Holokausto atmintis', items: [
       { id: 'hol', t: 'Holokausto vietos', d: 'žudynių vietos ir getai', pts: 'hol,get', col: '#424242', attr: 'Holokausto vietos Lietuvoje (geoportal.lt)', about: 'Holokausto aukų žudynių vietos ir getai Lietuvoje 1941–1944 m.' }
@@ -246,7 +246,7 @@
           const j = await (await fetch(`${it.arc}/MapServer/legend?f=json`)).json();
           const show = it.show ? it.show.split(',').map(Number) : null;
           h = (j.layers || []).filter(l => !show || show.includes(l.layerId)).map(l => `<div class="ov-leg"><b>${esc(l.layerName)}</b>${l.legend.slice(0, 14).map(e => `<span><img alt="" src="data:${e.contentType};base64,${e.imageData}">${esc(e.label || '')}</span>`).join('')}</div>`).join('');
-        } else if (it.pts) h = `<div class="ov-leg"><span><i style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${it.col};border:2px solid #fff;margin-right:6px"></i>${esc(it.t)}</span></div><p class="ld-txt">Paspaudus – aprašymas ir nuorodos. Pavadinimai rodomi priartinus.</p>`;
+        } else if (it.pts) h = `<div class="ov-leg"><span>${it.ico && window.LtIcons ? LtIcons.html(it.ico, it.col) : `<i style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${it.col};border:2px solid #fff;margin-right:6px"></i>`}${esc(it.t)}</span></div><p class="ld-txt">Paspaudus – aprašymas ir nuorodos. Pavadinimai rodomi priartinus.</p>`;
         else if (it.gj) h = `<label class="row"><input type="checkbox" class="tarp-fill"${tarpFill ? ' checked' : ''}> Spalvinti apskritis</label><div class="ov-leg"><span><i style="display:inline-block;width:18px;height:0;border-top:3px solid #ffb74d;margin-right:6px;vertical-align:middle"></i>apskričių ribos</span><span><i style="display:inline-block;width:18px;height:0;border-top:1px solid #fff3d6;margin-right:6px;vertical-align:middle"></i>valsčių ribos (pavadinimai – priartinus)</span></div><p class="ld-txt">Paspaudus – valsčius ir apskritis. Klaipėdos krašto valsčių duomenyse nėra.</p>`;
         else if (it.pm) h = '<div class="ov-leg"><span><i style="display:inline-block;width:14px;height:10px;border:2px solid #e8590c;margin-right:6px"></i>medžioklės plotų vieneto riba</span></div>';
         else if (it.live === 'aq') h = '<div class="ov-leg">' + EAQI.map((e, i) => `<span><i style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${e[1]};margin-right:6px"></i>${e[2]} (${i ? EAQI[i - 1][0] : 0}${e[0] < 1e8 ? '–' + e[0] : '+'})</span>`).join('') + '</div>';
@@ -397,6 +397,8 @@
           paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 4, 15, 7], 'circle-color': ['match', ['get', 'k'], ...Object.entries(T_KIND).flatMap(([k, v]) => [k, v[1]]), '#666'], 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5 } });
         map.addLayer({ id: 'ov-tur-l', type: 'symbol', source: 'ov-tur', minzoom: 12, filter: ['==', ['geometry-type'], 'Point'], layout: { 'text-field': ['get', 'n'], 'text-size': 11, 'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-font': ['Noto Sans Regular'], 'text-optional': true },
           paint: { 'text-color': '#2b2b2b', 'text-halo-color': '#fff', 'text-halo-width': 1.3 } });
+        const TI = { camp_site: 'tent', caravan_site: 'caravan', picnic_site: 'picnic-table', viewpoint: 'binoculars', tower: 'building-lighthouse', alpine_hut: 'home', wilderness_hut: 'home', shelter: 'home' };
+        if (window.LtIcons) { LtIcons.attach(map, 'ov-tur', { kinds: Object.fromEntries(Object.entries(TI).filter(([k]) => T_KIND[k]).map(([k, n]) => [k, [n, T_KIND[k][1]]])) }); map.setLayoutProperty('ov-tur-l', 'text-offset', [0, 1.4]); }
       }
       if (need.length && tiles.some(([x, y]) => !turCache.has(x + '/' + y))) setTimeout(turLoad, 400);
     }
@@ -458,6 +460,7 @@
         map.addLayer({ id: id + '-l', type: 'symbol', source: 'ov-cult', minzoom: 12, filter: ['in', ['get', 'k'], ['literal', ks]],
           layout: { 'text-field': ['get', 'n'], 'text-size': 11, 'text-font': ['Noto Sans Medium'], 'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-max-width': 12, 'text-optional': true },
           paint: { 'text-color': '#fff', 'text-halo-color': it.col, 'text-halo-width': 1.6 } });
+        if (it.ico && window.LtIcons) { LtIcons.attach(map, id, { one: [it.ico, it.col] }); map.setLayoutProperty(id + '-l', 'text-offset', [0, 1.4]); }
         return;
       }
       if (it.gj) {
