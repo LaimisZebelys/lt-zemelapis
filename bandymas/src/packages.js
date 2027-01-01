@@ -1375,7 +1375,7 @@ window.Packages = function (A) {
         <p class="src">Gyventojai – 2021 m. surašymo 1 km gardelė, perskaičiuota seniūnijoms (VDA).</p>`;
     }));
     if (lvl === 'savivaldybes' && window.Government) jobs.push(section(w, 'Valdžia ir biudžetas', async () => {
-      await Government.load(); return Government.leadHtml(p.name) + Government.councilHtml(p.name) + Government.budgetHtml(p.name, p.gyventojai);
+      await Government.load(); return Government.leadHtml(p.name) + Government.councilHtml(p.name) + Government.budgetHtml(p.name, p.gyventojai, { open: true });
     }));
     jobs.push(section(w, '2024 m. Seimo rinkimai (daugiamandatė)', async () => {
       const [r, apl] = await Promise.all([gz('data/rinkimai/2024-seimas.json.gz'), gz('data/rinkimai/apylinkes.json.gz')]);
