@@ -1,5 +1,6 @@
 # Didžiųjų giminių valdos – apytiksliai, pagal tarpukario valsčių ribas (data/istorija/tarpukaris.json, k='v')
 import json, gzip, shapely
+import numpy as np
 from shapely.geometry import shape, mapping
 from shapely.ops import unary_union
 T = json.load(open('../../data/istorija/tarpukaris.json'))
@@ -8,7 +9,7 @@ for f in T['features']:
     if f['properties'].get('k') == 'v': V.setdefault(f['properties']['n'], []).append(shape(f['geometry']))
 G = {'rad': ['Radvilos', '#7b2d8b'], 'tis': ['Tiškevičiai', '#1f6fb2'], 'zub': ['Zubovai', '#c0392b'], 'ogi': ['Oginskiai', '#d4a017'], 'cho': ['Chodkevičiai', '#2e8b57'],
      'val': ['Valstybės (karaliaus) valda', '#6d6d6d'], 'rop': ['Ropai (von der Ropp)', '#8e5a2b'], 'kar': ['Karpiai', '#16a085'], 'tyz': ['Tyzenhauzai, Pšezdzieckiai', '#d35400'],
-     'gor': ['Gorskiai', '#5d6d7e'], 'pac': ['Pacai', '#a93226'], 'kom': ['Komarai', '#e84393'], 'vas': ['Vasilčikovai', '#00838f'], 'bur': ['Burbos', '#7cb342']}
+     'gor': ['Gorskiai', '#5d6d7e'], 'pac': ['Pacai', '#a93226'], 'kom': ['Komarai', '#e84393'], 'vas': ['Vasilčikovai', '#00838f'], 'bur': ['Burbos', '#7cb342'], 'sap': ['Sapiegos', '#283593'], 'olk': ['Olelkaičiai', '#8d6e63'], 'ilj': ['Iljiničiai', '#78909c']}
 D = [
  ('rad', 'Biržų kunigaikštystė', '1547–1811', ['Biržų', 'Papilio', 'Nemunėlio-Radviliškio', 'Pabiržės'], 'Biržai',
   'Radvilų Biržų–Dubingių šakos privati valda (majoratas), 1547 m. gavusi kunigaikštystės statusą. 1811 m. Dominykas Radvila ją pardavė grafui Mykolui Tiškevičiui – valda tapo Tiškevičių ordinacija.'),
@@ -58,6 +59,38 @@ for g, n, y, vs, c, d in D:
     miss |= {v for v in vs if v not in V}
     geom = shapely.make_valid(unary_union(geoms)).simplify(0.003)
     out.append({'type': 'Feature', 'properties': {'k': g, 'g': G[g][0], 'n': n, 'y': y, 'c': c, 'd': d, 'v': ', '.join(v + ' v.' for v in vs), 'y0': YR[y][0], 'y1': YR[y][1]}, 'geometry': mapping(shapely.set_precision(geom, 1e-5))})
+
+# Valdos už dabartinės Lietuvos ribų (LDK teritorijoje): valsčių duomenų nėra – rodomas apskritimas aplink centrą (spindulys km)
+LDK = [
+ ('rad', 'Nesvyžiaus ordinacija', '1586–1939', (26.6914, 53.2228), 30, 'Nesvyžius', 'Nedaloma Radvilų valda (ordinacija), įsteigta 1586 m.; ją valdė 17 ordinatų iki 1939 m. Pilis – svarbiausia katalikiškos Radvilų šakos rezidencija, dabar UNESCO paveldas. 1813 m. valda buvo konfiskuota, vėliau grąžinta.'),
+ ('rad', 'Klecko ordinacija', '1586–XIX a.', (26.6370, 53.0656), 22, 'Kleckas', 'Viena iš trijų 1586 m. Mikalojaus Radvilos Juodojo sūnų įsteigtų Radvilų ordinacijų.'),
+ ('ilj', 'Myriaus valda', '1486–1568', (26.4731, 53.4513), 18, 'Myrius', 'Nuo 1486 m. Myrių valdė Jurijus Iljiničius; jo laikais statyta Myriaus pilis. Iljiničių giminei išmirus, valda atiteko Radviloms.'),
+ ('rad', 'Myriaus ordinacija', '1568–1828', (26.4731, 53.4513), 18, 'Myrius', 'Radvilų valda su Myriaus pilimi, vėliau paversta ordinacija; 1813 m. konfiskuota, vėliau per paveldėjimą perėjo kitoms giminėms.'),
+ ('olk', 'Slucko kunigaikštystė', 'XIV a. pab.–1612', (27.5597, 53.0274), 35, 'Sluckas', 'Gediminaičių Olelkaičių kunigaikščių valda; paskutinei giminės atstovei Sofijai Olelkaitei ištekėjus už Jonušo Radvilos, Sluckas atiteko Radvilams.'),
+ ('rad', 'Slucko valda', '1612–1795', (27.5597, 53.0274), 35, 'Sluckas', 'Po Sofijos Olelkaitės vedybų su Jonušu Radvila Sluckas tapo viena žymiausių Radvilų rezidencijų.'),
+ ('rad', 'Dubingių valda', 'XVI–XVII a.', (25.4500, 55.0580), 10, 'Dubingiai', 'Radvilų Biržų–Dubingių šakos rezidencija su pilimi ant Asvejos ežero kranto; šakai išmirus (1695 m.) valda perėjo kitiems.'),
+ ('rad', 'Koidanavos valda', 'XVII–XVIII a.', (27.1333, 53.6833), 15, 'Koidanava (Dziaržynskas)', 'Viena žymiausių Radvilų rezidencijų.'),
+ ('sap', 'Ružanų valda', '1598–1831', (24.8860, 52.8660), 20, 'Ružanai', '1598 m. Leonas Sapiega nupirko Ružanus ir įkūrė giminės rezidenciją; 1784–1786 m. pilis perstatyta į prabangius baroko rūmus. Pabaigos data apytikslė.'),
+ ('sap', 'Slanimo seniūnija', 'XVII a.', (25.3192, 53.0933), 20, 'Slanimas', 'Leono Sapiegos svarbiausia rezidencija – Slanimas (valdė Slanimo seniūniją).'),
+ ('sap', 'Alšėnų valda', 'XVII a.', (26.0100, 54.2590), 12, 'Alšėnai', 'Sapiegos apie 1610 m. pastatė Alšėnų pilį; XVIII a. pradžioje ją nuniokojo švedai.'),
+ ('ogi', 'Slanimo rezidencija', '1761–1795', (25.3192, 53.0933), 20, 'Slanimas', 'Mykolas Kazimieras Oginskis Slanime įkūrė savo rezidenciją su teatru; jo lėšomis kastas Oginskio kanalas.'),
+ ('ogi', 'Zalesės valda', '1802–1833', (26.5275, 54.4786), 12, 'Zalesė', 'Kompozitoriaus Mykolo Kleopo Oginskio dvaras prie Smurgainių, kur gimė polonezas „Atsisveikinimas su Tėvyne“. Po jo mirties sūnus Irenėjus rezidenciją perkėlė į Rietavą.'),
+ ('tis', 'Lahoisko valda', 'XVII a.–1939', (27.8531, 54.2061), 18, 'Lahoiskas', 'Viena pagrindinių Tiškevičių valdų dabartinėje Baltarusijoje.'),
+ ('cho', 'Liachavičių valda', '1572–1640', (26.2656, 53.0386), 15, 'Liachavičiai', 'Liachavičių dvaras 1572 m. perėjo Chodkevičiams. Pabaigos data apytikslė.'),
+ ('val', 'Gardino ekonomija', '1589–1795', (23.8299, 53.6779), 45, 'Gardinas', 'LDK valstybinė žemės valda abipus Nemuno; buvo LDK ekonomijų centras, labiausiai supramoninta – A. Tyzenhauzas čia steigė manufaktūras ir mokyklas. Panaikinta po III padalijimo.'),
+ ('val', 'Brastos–Kobrino ekonomija', '1589–1795', (24.0500, 52.1500), 45, 'Brasta, Kobrinas', 'LDK valstybinė žemės valda; 1589 m. sudarytos Brastos ir Kobrino ekonomijos XVIII a. pradžioje sujungtos. Ją nuomojo Chodkevičiai, Sapiegos, Pacai, Oginskiai.'),
+ ('val', 'Mogiliavo ekonomija', '1589–1772', (30.3300, 53.9000), 40, 'Mogiliavas', 'Įkurta 1589 m. iš Mogiliavo seniūnijos žemių; pirmasis administratorius – L. Sapiega. 1772 m. prijungta prie Rusijos, Jekaterina II žemes išdalijo artimiesiems.'),
+]
+YR.update({'1586–1939': (1586, 1939), '1586–XIX a.': (1586, 1850), '1486–1568': (1486, 1568), '1568–1828': (1568, 1828), 'XIV a. pab.–1612': (1395, 1612), '1612–1795': (1612, 1795),
+  'XVI–XVII a.': (1500, 1695), 'XVII–XVIII a.': (1600, 1795), '1598–1831': (1598, 1831), '1761–1795': (1761, 1795), '1802–1833': (1802, 1833), 'XVII a.–1939': (1600, 1939), '1572–1640': (1572, 1640),
+  '1589–1795': (1589, 1795), '1589–1772': (1589, 1772)})
+from shapely.geometry import Point
+from pyproj import Transformer
+_t = Transformer.from_crs(4326, 3035, always_xy=True); _i = Transformer.from_crs(3035, 4326, always_xy=True)
+for g, n, y, (lo, la), r, c, d in LDK:
+    x, yy = _t.transform(lo, la); circ = Point(x, yy).buffer(r * 1000, quad_segs=12)
+    geom = shapely.transform(circ, lambda a: np.stack(_i.transform(a[:, 0], a[:, 1]), 1))
+    out.append({'type': 'Feature', 'properties': {'k': g, 'g': G[g][0], 'n': n, 'y': y, 'c': c, 'd': d, 'v': f'apskritimas ~{r} km aplink centrą – tikslių ribų nėra', 'y0': YR[y][0], 'y1': YR[y][1], 'ldk': 1}, 'geometry': mapping(shapely.set_precision(geom, 1e-4))})
 print('nėra:', miss)
 s = json.dumps({'type': 'FeatureCollection', 'features': out}, ensure_ascii=False, separators=(',', ':'))
 open('../../data/tem/gimines.gz.json', 'wb').write(gzip.compress(s.encode(), 9)); print(len(out), len(s))

@@ -50,6 +50,8 @@
   // rodomi tik dvarai su žinoma pradžios data (be datų – masinis „atsiradimas“ 1795 m. klaidintų)
   const expr = { dvar: y => ['all', ['has', 'y0'], ['<=', ['get', 'y0'], y], ['>', ['coalesce', ['get', 'y1'], DEF1], y]],
                  gim: y => ['all', ['<=', ['get', 'y0'], y], ['>', ['get', 'y1'], y]] };
+  // istorijos sluoksniai (geltona LDK ir kt.) pridedami vėliau – valdas ir dvarus iškeliame virš jų
+  function raise() { const m = window.ltMap; if (!m) return; for (const id of ['tem-gim-f', 'tem-gim-l', 'tem-dvar-c', 'tem-dvar-c-i']) if (m.getLayer(id)) m.moveLayer(id); }
   function setMenu(id, v) { const i = document.querySelector(`[data-tem="${id}"]`); if (i && i.checked !== v) { i.checked = v; i.dispatchEvent(new Event('change', { bubbles: true })); } }
   document.addEventListener('lt-hist', e => {
     const T = window.ltThemes; if (!T) return;
@@ -59,6 +61,7 @@
       if (want) {
         window.LT_TEM_YEAR[id] = expr[id](y);
         if (!T.isOn(id)) { mine[id] = true; setMenu(id, true); } else T.refilter(id);
+        setTimeout(raise, 50); setTimeout(raise, 1500);
         if (id === 'dvar' && !enriching) enriching = wikidata().then(rows => T.setData('dvar', fc => { const n = match(fc, rows); console.info('dvarų datos iš Wikidata:', n); })).then(() => T.refilter('dvar')).catch(er => console.warn('dvarų datos', er));
       } else {
         if (window.LT_TEM_YEAR[id]) { delete window.LT_TEM_YEAR[id]; T.refilter(id); }
