@@ -36,13 +36,17 @@ D = [
  ('gor', 'Kelmės valda', 'XVII–XX a.', ['Kelmės'], 'Kelmė', 'Kelmės dvarą kelis šimtmečius valdė Gorskių giminė; dvaro sodyboje dabar Kelmės krašto muziejus.'),
  ('pac', 'Jiezno valda', 'XVII a.', ['Jėzno'], 'Jieznas', 'Jieznas XVII a. priklausė Pacams, kurie pastatė Jiezno bažnyčią; Kristupas Pacas įkūrė ir Pažaislio kamaldulių vienuolyną prie Kauno.'),
 ]
+# laikotarpiai metais (istoriniam režimui); šimtmečiai – apytiksliai
+YR = {'1547–1811': (1547, 1811), 'XVII a.': (1600, 1700), '1811–1940': (1811, 1940), '1819–XX a. pr.': (1819, 1920), 'XIX a.–1940': (1800, 1940), '1850–1939': (1850, 1939),
+      'XVI a. pab.–1795': (1589, 1795), '1795–1940': (1795, 1940), '1806–1873': (1806, 1873), '1873–1940': (1873, 1940), '1812–1940': (1812, 1940), '1786–1940': (1786, 1940),
+      '1723–1940': (1723, 1940), 'XVIII–XX a.': (1700, 1940), 'XVII–XX a.': (1600, 1940)}
 out = []
 miss = set()
 for g, n, y, vs, c, d in D:
     geoms = [x for v in vs for x in V.get(v, [])]
     miss |= {v for v in vs if v not in V}
     geom = shapely.make_valid(unary_union(geoms)).simplify(0.003)
-    out.append({'type': 'Feature', 'properties': {'k': g, 'g': G[g][0], 'n': n, 'y': y, 'c': c, 'd': d, 'v': ', '.join(v + ' v.' for v in vs)}, 'geometry': mapping(shapely.set_precision(geom, 1e-5))})
+    out.append({'type': 'Feature', 'properties': {'k': g, 'g': G[g][0], 'n': n, 'y': y, 'c': c, 'd': d, 'v': ', '.join(v + ' v.' for v in vs), 'y0': YR[y][0], 'y1': YR[y][1]}, 'geometry': mapping(shapely.set_precision(geom, 1e-5))})
 print('nėra:', miss)
 s = json.dumps({'type': 'FeatureCollection', 'features': out}, ensure_ascii=False, separators=(',', ':'))
 open('../../data/tem/gimines.gz.json', 'wb').write(gzip.compress(s.encode(), 9)); print(len(out), len(s))

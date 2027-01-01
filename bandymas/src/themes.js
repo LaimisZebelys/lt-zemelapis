@@ -78,7 +78,7 @@
     { menu: '#histDrop', group: 'Dvarai ir giminės', items: [
       { id: 'dvar', file: 'dvarai', label: 'Dvarai', hint: '612 dvarų ir dvarviečių', type: 'circle', classes: DVAR, color: K(DVAR), radius: 6, legToggle: true,
         ico: { kinds: { d: ['dvaras', DVAR.d[1]], v: ['dvaras', DVAR.v[1]] } },
-        about: 'Dvarai ir dvarvietės iš Kultūros vertybių registro – po vieną tašką kiekvienam dvarui (visi jo registruoti pastatai ir parkas kartu). Paspaudus – registro duomenys ir, jei yra, Vikipedijos aprašas su savininkais ir giminėmis.' },
+        about: 'Dvarai ir dvarvietės iš Kultūros vertybių registro – po vieną tašką kiekvienam dvarui (visi jo registruoti pastatai ir parkas kartu). Paspaudus – registro duomenys ir, jei yra, Vikipedijos aprašas su savininkais ir giminėmis. Istoriniame režime (varnelė „Dvarai“) dvarai rodomi pagal gyvavimo metus: pradžia – Wikidata įkūrimo data ar pirmasis žinomas savininkas, jei nežinoma – nuo 1795 m.; pabaiga – panaikinimo data arba 1940 m. sovietinė nacionalizacija.' },
       { id: 'gim', file: 'gimines', label: 'Didžiųjų giminių valdos', hint: 'Radvilos, Tiškevičiai, Zubovai, Oginskiai…', type: 'fill', classes: GIM, color: K(GIM), legToggle: true, opacity: 0.28, pattern: true,
         about: 'Didžiausios giminių ir valstybės (karaliaus) žemės valdos Lietuvoje XVI–XX a. Ribos apytikslės – nubrėžtos pagal tarpukario valsčius, kurie dažnai susiformavo iš buvusių dvarų valdų; ta pati vieta skirtingais laikotarpiais galėjo priklausyti kelioms giminėms. Paspaudus – valdos istorija.' }
     ] },
@@ -141,7 +141,9 @@
     const lid = l => 'tem-' + l.id;
     const keysOf = l => l.chips ? l.chips.map(c => c[0]) : null;
     const offFilt = l => l.off?.size ? ['!', ['in', ['to-string', ['get', l.legKey || 'k']], ['literal', [...l.off]]]] : null;
-    const filt = l => l.chips ? ['in', ['get', 'k'], ['literal', [...(l.active || [])]]] : offFilt(l);
+    const baseFilt = l => l.chips ? ['in', ['get', 'k'], ['literal', [...(l.active || [])]]] : offFilt(l);
+    // istorinis režimas gali pridėti metų filtrą (window.LT_TEM_YEAR[id] – išraiška), pvz. dvarai pagal gyvavimo metus
+    const filt = l => { const a = baseFilt(l), y = window.LT_TEM_YEAR?.[l.id]; return a && y ? ['all', a, y] : (a || y || null); };
     // legendoje – varnelė kiekvienai rūšiai (parkai, rezervatai, draustiniai; BAST ir PAST ir kt.)
     document.addEventListener('change', e => {
       const k = e.target.dataset?.temOff; if (k == null) return;
@@ -226,7 +228,7 @@
         ${p.c ? `<p class="hint"><a href="https://natura2000.eea.europa.eu/Natura2000/SDF.aspx?site=${encodeURIComponent(p.c)}" target="_blank" rel="noopener">Teritorijos aprašas (EEA) ↗</a></p>` : ''}`,
       gpo: p => `<h3>${esc(p.n)}</h3>${row('Rūšis', esc(GPO[p.k]?.[0] || ''))}${row('Saugo', p.s === 'v' ? 'valstybė' : 'savivaldybė')}${row('Paskelbta', p.y)}${p.d ? ex(p.d) : ''}`,
       unesco: p => `<h3>${esc(p.n)}</h3>${ex(p.d)}`,
-      dvar: p => `<h3>${esc(p.n)}</h3>${row('Registre', esc(p.m || ''))}${p.p ? row('Registruotų objektų', p.p) : ''}${p.d ? `<p class="hint">Dar: ${esc(p.d)}</p>` : ''}
+      dvar: p => `<h3>${esc(p.n)}</h3>${row('Gyvavo', p.y0 ? `${p.y0}–${p.y1 || 1940}${p.y1 ? '' : ' (nacionalizuota)'}` : (p.y1 ? `?–${p.y1}` : ''))}${row('Registre', esc(p.m || ''))}${p.own ? `<p class="geo-ex"><b>Savininkai (Wikidata):</b> ${esc(p.own)}</p>` : ''}${p.p ? row('Registruotų objektų', p.p) : ''}${p.d ? `<p class="hint">Dar: ${esc(p.d)}</p>` : ''}
         <div class="dv-wiki" data-n="${esc(p.n)}"><p class="hint">Ieškoma Vikipedijoje…</p></div>
         <p class="ov-links">${p.c ? `<a href="https://kvr.kpd.lt/heritage/Pages/KVRDetail.aspx?lang=lt&MC=${encodeURIComponent(p.c)}" target="_blank" rel="noopener">Kultūros vertybių registre ↗</a>` : ''}</p>`,
       gim: p => `<h3>${esc(p.n)}</h3>${row('Giminė', esc(p.g))}${row('Laikotarpis', esc(p.y))}${row('Centras', esc(p.c))}${ex(p.d)}<p class="hint">Ribos apytikslės – pagal tarpukario valsčius (${esc(p.v)}).</p>`,
@@ -322,6 +324,12 @@
     }
     // įjungti / išjungti iš kito meniu (pvz. Statistika → „Tankis detaliau“)
     function toggle(id, show) { const l = ALL.find(x => x.id === id); if (l && show !== on.has(l)) set(l, show); }
-    return { click, hover, toggle, active: () => on.size > 0 };
+    // perpiešti filtrą (pvz. pasikeitus istorijos metams) ir pakeisti duomenis (pvz. papildytus datomis)
+    function refilter(id) { const l = ALL.find(x => x.id === id); if (!l) return; for (const lid2 of layerIds(l)) if (map.getLayer(lid2)) map.setFilter(lid2, filt(l)); }
+    const isOn = id => [...on].some(l => l.id === id);
+    async function setData(id, fn) { const l = ALL.find(x => x.id === id); if (!l) return; const fc = await load(l.file); fn(fc); map.getSource(lid(l))?.setData(fc); }
+    const api = { click, hover, toggle, refilter, isOn, setData, active: () => on.size > 0 };
+    window.ltThemes = api;
+    return api;
   };
 })();

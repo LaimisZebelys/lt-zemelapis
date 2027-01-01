@@ -224,7 +224,8 @@ window.History = (map) => {
     const e = EP[idx];
     $('#histYear').textContent = label(); $('#histTitle').textContent = e.t; $('#histDesc').textContent = e.d;
     markers.forEach(m => m.remove()); markers = [];
-    if (!on || !data) return;
+    const ev0 = y => document.dispatchEvent(new CustomEvent('lt-hist', { detail: { on: on && !!data, y } }));
+    if (!on || !data) { ev0(null); return; }
     // Lenkija rodoma tik tada, kai ją su Lietuva sieja unija ir bendras valdovas:
     // 1385–1430 (Jogaila; Vytautas – jo vietininkas), 1447–1492 (Kazimieras), nuo 1501 m. (Aleksandras, Žygimantai, ATR)
     const union = y => (y >= 1385 && y < 1430) || (y >= 1447 && y < 1492) || y >= 1501;
@@ -287,6 +288,7 @@ window.History = (map) => {
     const ev = pois.filter(p => (p.t === 'battle' || p.t === 'event') && (ERAS[era].yearly ? (p.from <= year && p.to >= year - 2 && p.from >= year - 2) || (p.from !== p.to && p.from <= year && p.to >= year) : (p.from >= e.w[0] && p.from < e.w[1])));
     $('#histEvents').innerHTML = ev.length ? `<p class="hp-sub">Šiuo laikotarpiu</p>` + ev.map((p, i) => `<button class="hp-ev" data-i="${pois.indexOf(p)}"><span>${POI_ICON[p.t]}</span>${esc(p.n)} <small>${p.from}${p.to !== p.from ? '–' + p.to : ''}</small></button>`).join('') : '';
     $$('#histEvents .hp-ev').forEach(b => b.onclick = () => { const p = pois[+b.dataset.i]; map.flyTo({ center: p.ll, zoom: Math.max(map.getZoom(), 6) }); const m = markers.find(m => m._lngLat.lng === p.ll[0] && m._lngLat.lat === p.ll[1] && m.getPopup()); if (m && !m.getPopup().isOpen()) m.togglePopup(); });
+    ev0(yy);  // kiti moduliai (pvz. dvarai) persipiešia pagal metus
   }
   async function toggle(v) {
     on = v; if (on) await ensure();
@@ -353,7 +355,7 @@ window.History = (map) => {
   $('#histClose').onclick = () => { $('#lyr-hist').checked = false; toggle(false); };
   sl.oninput = () => { const e = ERAS[era]; year = e.yearly ? +sl.value : EP[e.keys[+sl.value]].y; go(); };
   $('#lyr-hist').onchange = e => toggle(e.target.checked);
-  for (const id of ['#histNb', '#histPoi', '#histUnits']) if ($(id)) $(id).onchange = () => draw();
+  for (const id of ['#histNb', '#histPoi', '#histUnits', '#histDvar', '#histGim']) if ($(id)) $(id).onchange = () => draw();
   renderEra(); eraJump(); draw(); $('#histModern').innerHTML = rulersHtml(year) + modernInfo(year);
   return { toggle, active: () => on, redraw: () => on && draw(), year: () => ERAS[era].yearly ? year : null };
 };
