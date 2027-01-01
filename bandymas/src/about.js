@@ -6,6 +6,7 @@
   const CONTACT_EMAIL = ['lt.zemelapis', 'gmail.com'].join('@');
   const DONATE_URL = '';      // aukų nuoroda (Contribee, Buy Me a Coffee ir pan.) – kai bus sukurta paskyra
   const NEWS = [
+    ['2027-01-02', 'Telefone (stačiai) kortelė, istorija, legenda, braižymas ir rodiklių sąrašas nebeužkloja vienas kito: jie sudėti į vieną apatinį lapą su skirtukais – tarp jų keiti braukdamas pirštu į šonus, rodyklėmis arba paspaudęs skirtuką; uždarius kortelę grįžtama į ankstesnį langą.'],
     ['2027-01-02', 'Istoriniame režime – varnelės „Dvarai“ ir „Giminių valdos“: einant per laikotarpius dvarai ir valdos atsiranda ir išnyksta pagal savo gyvavimo metus (dvarų datos ir savininkai – iš Wikidata; jei data nežinoma – nuo 1795 m. iki 1940 m. nacionalizacijos).'],
     ['2027-01-02', 'Istorijoje nauja grupė „Dvarai ir giminės“: 612 dvarų ir dvarviečių (po vieną tašką kiekvienam dvarui, paspaudus – registro duomenys, Vikipedijos aprašas su savininkais ir giminėmis) ir 17 didžiųjų giminių bei valstybės valdų (Radvilos, Tiškevičiai, Zubovai, Oginskiai, Chodkevičiai, Ropai, Karpiai ir kt.) su istorija. Gyvenimo sluoksniuose, muziejuose ir turizmo objektuose priartinus rodomos ikonėlės.'],
     ['2027-01-02', 'Istorijoje – kraštovaizdžio etnokultūrinės zonos: Mažoji Lietuva, Žemaitija, Aukštaitija, Dzūkija, Suvalkija ir 20 jų pozonių (kokie kaimai, sodybos ir žemdirbystė kur susiklostė), taip pat aukštaitėjimo arealai. Ribos perbraižytos iš Etninės kultūros globos tarybos žemėlapio, apytikslės.'],

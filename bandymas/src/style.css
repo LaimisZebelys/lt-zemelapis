@@ -1210,3 +1210,18 @@ body.si-open #map > :not(.maplibregl-canvas-container):not(canvas){display:none!
 }
 .geo-sw .lt-ico,.ov-leg .lt-ico{flex:none;vertical-align:-3px;margin-right:6px}
 .dv-img{width:100%;max-height:170px;object-fit:cover;border-radius:8px;margin:6px 0}
+/* telefonas stačiai: apatiniai langai – vienas lapas su puslapiais (sheets.js) */
+#sheetTabs{display:none}
+@media (max-width:600px) and (orientation:portrait){
+  body:not(.hist-on) #card:not([hidden]) ~ #legendDock:not([hidden]){display:block}
+  .sheet-off{visibility:hidden!important;pointer-events:none!important}
+  body.sheets-multi #card,body.sheets-multi #histPanel,body.sheets-multi #legendDock,body.sheets-multi #drawPanel,body.sheets-multi #catPanel{left:0!important;right:0!important;bottom:0!important;border-radius:0!important}
+  #sheetTabs:not([hidden]){display:flex;position:absolute;left:0;right:0;z-index:8;align-items:stretch;gap:4px;padding:5px 6px 4px;background:var(--bg);border-radius:14px 14px 0 0;border-bottom:1px solid var(--line);box-shadow:0 -4px 14px rgba(0,0,0,.28)}
+  #sheetTabs .st-tabs{flex:1;display:flex;gap:4px;justify-content:center;overflow:hidden}
+  #sheetTabs .st-tabs button{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:999px;padding:4px 11px;font:600 12.5px var(--font)}
+  #sheetTabs .st-tabs button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  #sheetTabs .st-arr{flex:none;display:flex;align-items:center;gap:3px;min-width:44px;border:0;background:var(--soft,rgba(255,255,255,.06));color:var(--ink);border-radius:10px;padding:0 8px;font:700 22px/1 var(--font)}
+  #sheetTabs .st-arr small{font:600 11px var(--font);color:var(--muted)}
+  #sheetTabs .st-arr:disabled{opacity:.25}
+  #sheetTabs.st-many .st-arr small{display:none}
+}
