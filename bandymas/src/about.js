@@ -151,6 +151,7 @@
     ['Dvarai (taškai)', 'Kultūros paveldo departamentas, Kultūros vertybių registras; aprašai – lietuviškoji Vikipedija, Wikidata', 'vieši duomenys; CC BY-SA', 'https://kvr.kpd.lt/'],
     ['Didžiųjų giminių valdos (apytikslė rekonstrukcija)', 'Visuotinė lietuvių enciklopedija, Vikipedija, dvarų istorijos; ribos – tarpukario valsčiai', 'projekto rekonstrukcija', 'https://www.vle.lt/'],
     ['Ikonėlės', 'Tabler Icons', 'MIT', 'https://tabler.io/icons'],
+    ['Giminių herbai', 'Wikimedia Commons (pagal T. Gajl „Herbarz polski“; Vytis – LDK herbas)', 'CC BY-SA 3.0 / vieša nuosavybė', 'https://commons.wikimedia.org/wiki/Category:Coats_of_arms_of_Polish_noble_families'],
     ['Kraštovaizdžio etnokultūrinės zonos ir pozonės (perbraižyta, apytikslė)', 'Etninės kultūros globos taryba', 'žemėlapis ekgt.lt', 'https://www.ekgt.lt/'],
     ['Melioracija, klimatas, tarpukario suskirstymas, muziejai, etnografiniai regionai, 1944 m. nuotraukos ir kt.', 'geoportal.lt paslaugos (NŽT, ŽŪDC, LNKC, LKI ir kt.)', 'vieši duomenys', 'https://www.geoportal.lt/'],
     ['Miškų kadastras, kirtimų leidimai, plyni kirtimai', 'Valstybinė miškų tarnyba', 'vieši duomenys', 'https://amvmt.lrv.lt/'],

@@ -51,7 +51,7 @@
   const expr = { dvar: y => ['all', ['has', 'y0'], ['<=', ['get', 'y0'], y], ['>', ['coalesce', ['get', 'y1'], DEF1], y]],
                  gim: y => ['all', ['<=', ['get', 'y0'], y], ['>', ['get', 'y1'], y]] };
   // istorijos sluoksniai (geltona LDK ir kt.) pridedami vėliau – valdas ir dvarus iškeliame virš jų
-  function raise() { const m = window.ltMap; if (!m) return; for (const id of ['tem-gim-f', 'tem-gim-l', 'tem-dvar-c', 'tem-dvar-c-i']) if (m.getLayer(id)) m.moveLayer(id); }
+  function raise() { const m = window.ltMap; if (!m) return; for (const id of ['tem-gim-f', 'tem-gim-l', 'tem-gim-s', 'tem-dvar-c', 'tem-dvar-c-i']) if (m.getLayer(id)) m.moveLayer(id); }
   function setMenu(id, v) { const i = document.querySelector(`[data-tem="${id}"]`); if (i && i.checked !== v) { i.checked = v; i.dispatchEvent(new Event('change', { bubbles: true })); } }
   document.addEventListener('lt-hist', e => {
     const T = window.ltThemes; if (!T) return;

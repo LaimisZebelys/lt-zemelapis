@@ -44,5 +44,20 @@
   }
   // legendai: mažas apskritimas su ikonėle (HTML)
   const html = (name, color, px = 16) => `<svg class="lt-ico" width="${px}" height="${px}" viewBox="-3 -3 30 30" aria-hidden="true"><circle cx="12" cy="12" r="14.5" fill="#fff"/><circle cx="12" cy="12" r="13" fill="${color}"/><g transform="translate(3.5 3.5) scale(.71)" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${P[name] || P.home}</g></svg>`;
-  window.LtIcons = { attach, html, names: Object.keys(P) };
+  // herbas skydelyje: balta apvali plokštelė su giminės spalvos apvadu; kol herbas kraunasi (ar neįkeliamas) – pirmoji raidė
+  function herb(map, id, url, color, letter) {
+    if (map.hasImage(id)) return;
+    const S = 72, draw = im => { const c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
+      g.beginPath(); g.arc(S / 2, S / 2, 34, 0, Math.PI * 2); g.fillStyle = color; g.fill();
+      g.beginPath(); g.arc(S / 2, S / 2, 29, 0, Math.PI * 2); g.fillStyle = '#fff'; g.fill();
+      if (im) { const k = Math.min(44 / im.width, 46 / im.height), w = im.width * k, h = im.height * k; g.drawImage(im, (S - w) / 2, (S - h) / 2, w, h); }
+      else { g.fillStyle = color; g.font = '700 30px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(letter, S / 2, S / 2 + 1); }
+      return g.getImageData(0, 0, S, S); };
+    map.addImage(id, draw(null), { pixelRatio: 2 });
+    if (!url) return;
+    const im = new Image(); im.crossOrigin = 'anonymous';
+    im.onload = () => { try { map.updateImage(id, draw(im)); } catch { } };
+    im.src = url;
+  }
+  window.LtIcons = { attach, html, herb, names: Object.keys(P) };
 })();

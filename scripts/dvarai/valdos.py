@@ -77,9 +77,9 @@ LDK = [
  ('ogi', 'Zalesės valda', '1802–1833', (26.5275, 54.4786), 12, 'Zalesė', 'Kompozitoriaus Mykolo Kleopo Oginskio dvaras prie Smurgainių, kur gimė polonezas „Atsisveikinimas su Tėvyne“. Po jo mirties sūnus Irenėjus rezidenciją perkėlė į Rietavą.'),
  ('tis', 'Lahoisko valda', 'XVII a.–1939', (27.8531, 54.2061), 18, 'Lahoiskas', 'Viena pagrindinių Tiškevičių valdų dabartinėje Baltarusijoje.'),
  ('cho', 'Liachavičių valda', '1572–1640', (26.2656, 53.0386), 15, 'Liachavičiai', 'Liachavičių dvaras 1572 m. perėjo Chodkevičiams. Pabaigos data apytikslė.'),
- ('val', 'Gardino ekonomija', '1589–1795', (23.8299, 53.6779), 45, 'Gardinas', 'LDK valstybinė žemės valda abipus Nemuno; buvo LDK ekonomijų centras, labiausiai supramoninta – A. Tyzenhauzas čia steigė manufaktūras ir mokyklas. Panaikinta po III padalijimo.'),
- ('val', 'Brastos–Kobrino ekonomija', '1589–1795', (24.0500, 52.1500), 45, 'Brasta, Kobrinas', 'LDK valstybinė žemės valda; 1589 m. sudarytos Brastos ir Kobrino ekonomijos XVIII a. pradžioje sujungtos. Ją nuomojo Chodkevičiai, Sapiegos, Pacai, Oginskiai.'),
- ('val', 'Mogiliavo ekonomija', '1589–1772', (30.3300, 53.9000), 40, 'Mogiliavas', 'Įkurta 1589 m. iš Mogiliavo seniūnijos žemių; pirmasis administratorius – L. Sapiega. 1772 m. prijungta prie Rusijos, Jekaterina II žemes išdalijo artimiesiems.'),
+ ('val', 'Gardino ekonomija', '1589–1795', (23.8299, 53.6779), 22, 'Gardinas', 'LDK valstybinė žemės valda abipus Nemuno; buvo LDK ekonomijų centras, labiausiai supramoninta – A. Tyzenhauzas čia steigė manufaktūras ir mokyklas. Panaikinta po III padalijimo.'),
+ ('val', 'Brastos–Kobrino ekonomija', '1589–1795', (24.0500, 52.1500), 20, 'Brasta, Kobrinas', 'LDK valstybinė žemės valda; 1589 m. sudarytos Brastos ir Kobrino ekonomijos XVIII a. pradžioje sujungtos. Ją nuomojo Chodkevičiai, Sapiegos, Pacai, Oginskiai.'),
+ ('val', 'Mogiliavo ekonomija', '1589–1772', (30.3300, 53.9000), 20, 'Mogiliavas', 'Įkurta 1589 m. iš Mogiliavo seniūnijos žemių; pirmasis administratorius – L. Sapiega. 1772 m. prijungta prie Rusijos, Jekaterina II žemes išdalijo artimiesiems.'),
 ]
 YR.update({'1586–1939': (1586, 1939), '1586–XIX a.': (1586, 1850), '1486–1568': (1486, 1568), '1568–1828': (1568, 1828), 'XIV a. pab.–1612': (1395, 1612), '1612–1795': (1612, 1795),
   'XVI–XVII a.': (1500, 1695), 'XVII–XVIII a.': (1600, 1795), '1598–1831': (1598, 1831), '1761–1795': (1761, 1795), '1802–1833': (1802, 1833), 'XVII a.–1939': (1600, 1939), '1572–1640': (1572, 1640),
@@ -90,7 +90,11 @@ _t = Transformer.from_crs(4326, 3035, always_xy=True); _i = Transformer.from_crs
 for g, n, y, (lo, la), r, c, d in LDK:
     x, yy = _t.transform(lo, la); circ = Point(x, yy).buffer(r * 1000, quad_segs=12)
     geom = shapely.transform(circ, lambda a: np.stack(_i.transform(a[:, 0], a[:, 1]), 1))
-    out.append({'type': 'Feature', 'properties': {'k': g, 'g': G[g][0], 'n': n, 'y': y, 'c': c, 'd': d, 'v': f'apskritimas ~{r} km aplink centrą – tikslių ribų nėra', 'y0': YR[y][0], 'y1': YR[y][1], 'ldk': 1}, 'geometry': mapping(shapely.set_precision(geom, 1e-4))})
+    out.append({'type': 'Feature', 'properties': {'k': g, 'g': G[g][0], 'n': n, 'y': y, 'c': c, 'd': d, 'v': f'apskritimas ~{r} km spinduliu aplink centrą – tikslių ribų nėra' + (' (plotas atitinka žinomą valdos dydį)' if n in ('Gardino ekonomija', 'Brastos–Kobrino ekonomija') else ' (dydis – tik orientacinis)'), 'y0': YR[y][0], 'y1': YR[y][1], 'ldk': 1}, 'geometry': mapping(shapely.set_precision(geom, 1e-4))})
+# herbų taškai: kiekvienos valdos centras (ribotoms – vidinis taškas, apskritimams – centras)
+for f in list(out):
+    g = shape(f['geometry']); p = g.representative_point() if not f['properties'].get('ldk') else g.centroid
+    out.append({'type': 'Feature', 'properties': {**f['properties'], 'pt': 1}, 'geometry': {'type': 'Point', 'coordinates': [round(p.x, 4), round(p.y, 4)]}})
 print('nėra:', miss)
 s = json.dumps({'type': 'FeatureCollection', 'features': out}, ensure_ascii=False, separators=(',', ':'))
 open('../../data/tem/gimines.gz.json', 'wb').write(gzip.compress(s.encode(), 9)); print(len(out), len(s))
