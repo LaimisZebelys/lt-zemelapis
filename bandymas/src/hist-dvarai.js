@@ -51,7 +51,21 @@
   const expr = { dvar: y => ['all', ['has', 'y0'], ['<=', ['get', 'y0'], y], ['>', ['coalesce', ['get', 'y1'], DEF1], y]],
                  gim: y => ['all', ['<=', ['get', 'y0'], y], ['>', ['get', 'y1'], y]] };
   // istorijos sluoksniai (geltona LDK ir kt.) pridedami vėliau – valdas ir dvarus iškeliame virš jų
-  function raise() { const m = window.ltMap; if (!m) return; for (const id of ['tem-gim-f', 'tem-gim-l', 'tem-gim-s', 'tem-dvar-c', 'tem-dvar-c-i']) if (m.getLayer(id)) m.moveLayer(id); }
+  function raise() {
+    const m = window.ltMap; if (!m) return;
+    const ids = m.getStyle().layers.map(l => l.id), top = Math.max(ids.indexOf('hist-fill'), ids.indexOf('hist-line'), ids.indexOf('hist-units-line'));
+    const mine = ['tem-gim-f', 'tem-gim-l', 'tem-gim-s', 'tem-dvar-c', 'tem-dvar-c-i'].filter(id => m.getLayer(id));
+    if (mine.every(id => ids.indexOf(id) > top)) return;  // jau viršuje – nejudinti (kitaip mirksi)
+    for (const id of mine) m.moveLayer(id);
+  }
+  // mirksėjimas: filtrą keičiame tik tada, kai pasikeičia matomų objektų rinkinys
+  const lastKey = {};
+  async function changed(id, y) {
+    const T = window.ltThemes; let fc; try { fc = await T.getData?.(id); } catch { } if (!fc) return true;
+    const ok = id === 'gim' ? p => p.y0 <= y && p.y1 > y : p => p.y0 != null && p.y0 <= y && (p.y1 ?? DEF1) > y;
+    const key = fc.features.map((f, i) => ok(f.properties) ? i : '').join(',');
+    if (key === lastKey[id]) return false; lastKey[id] = key; return true;
+  }
   function setMenu(id, v) { const i = document.querySelector(`[data-tem="${id}"]`); if (i && i.checked !== v) { i.checked = v; i.dispatchEvent(new Event('change', { bubbles: true })); } }
   document.addEventListener('lt-hist', e => {
     const T = window.ltThemes; if (!T) return;
@@ -59,12 +73,13 @@
     for (const [id, box] of [['dvar', '#histDvar'], ['gim', '#histGim']]) {
       const want = on && y != null && $(box)?.checked;
       if (want) {
+        const first = !T.isOn(id);
         window.LT_TEM_YEAR[id] = expr[id](y);
-        if (!T.isOn(id)) { mine[id] = true; setMenu(id, true); } else T.refilter(id);
-        setTimeout(raise, 50); setTimeout(raise, 1500);
-        if (id === 'dvar' && !enriching) enriching = wikidata().then(rows => T.setData('dvar', fc => { const n = match(fc, rows); console.info('dvarų datos iš Wikidata:', n); })).then(() => T.refilter('dvar')).catch(er => console.warn('dvarų datos', er));
+        if (first) { mine[id] = true; lastKey[id] = null; setMenu(id, true); setTimeout(raise, 50); setTimeout(raise, 1500); }
+        else changed(id, y).then(c => { if (c && window.LT_TEM_YEAR[id]) { window.LT_TEM_YEAR[id] = expr[id](y); T.refilter(id); } raise(); });
+        if (id === 'dvar' && !enriching) enriching = wikidata().then(rows => T.setData('dvar', fc => { const n = match(fc, rows); console.info('dvarų datos iš Wikidata:', n); })).then(() => { lastKey.dvar = null; T.refilter('dvar'); }).catch(er => console.warn('dvarų datos', er));
       } else {
-        if (window.LT_TEM_YEAR[id]) { delete window.LT_TEM_YEAR[id]; T.refilter(id); }
+        if (window.LT_TEM_YEAR[id]) { delete window.LT_TEM_YEAR[id]; lastKey[id] = null; T.refilter(id); }
         if (mine[id]) { mine[id] = false; setMenu(id, false); }
       }
     }

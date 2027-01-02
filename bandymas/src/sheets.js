@@ -3,7 +3,8 @@
 // Naujai atsidaręs langas (pvz. kortelė) tampa aktyvus; užsidarius – grįžtama į ankstesnį. Kompiuteryje ir gulsčiame telefone nieko nekeičia.
 (function () {
   const PAGES = [['card', 'Kortelė'], ['histPanel', 'Istorija'], ['legendDock', 'Legenda'], ['drawPanel', 'Braižymas'], ['catPanel', 'Rodikliai']];
-  const mq = matchMedia('(max-width:600px) and (orientation:portrait)');
+  const mq = matchMedia('(max-width:600px) and (orientation:portrait), (orientation:landscape) and (max-height:500px)');
+  const land = matchMedia('(orientation:landscape) and (max-height:500px)');
   const els = () => PAGES.map(([id, t]) => ({ id, t, el: document.getElementById(id) })).filter(p => p.el);
   let active = null, stack = [], prevVis = new Set();
   const bar = document.createElement('nav'); bar.id = 'sheetTabs'; bar.hidden = true; bar.setAttribute('aria-label', 'Apatiniai langai');
@@ -29,6 +30,7 @@
   }
   function place() {
     if (bar.hidden || !active) return;
+    if (land.matches) { bar.style.bottom = ''; return; }
     const el = document.getElementById(active), host = bar.offsetParent || bar.parentElement;
     const top = el.getBoundingClientRect().top - host.getBoundingClientRect().top;
     bar.style.bottom = Math.max(0, host.clientHeight - top) + 'px';
