@@ -83,6 +83,7 @@ TG=unary_union([c for k,c in zip(K,cov) if k.startswith('II') and not k.startswi
 d=0.035
 band=III.buffer(d).intersection(TG)
 h=hz.intersection(TG).union(hz.buffer(d).intersection(band))
+h=h.union(III.buffer(0.09).intersection(TG).intersection(h.buffer(0.08)))  # įlankos tarp juostos ir zonos ribos
 h=h.buffer(0.03).buffer(-0.03)   # užpildo kišenes ir įlankas
 h=h.buffer(-0.01).buffer(0.01)   # nuima siauras atplaišas
 h=shapely.make_valid(h).intersection(TG).intersection(LT)
