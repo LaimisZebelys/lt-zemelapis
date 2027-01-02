@@ -86,13 +86,16 @@ YR.update({'1586–1939': (1586, 1939), '1586–XIX a.': (1586, 1850), '1486–1
   '1589–1795': (1589, 1795), '1589–1772': (1589, 1772)})
 from shapely.geometry import Point
 from pyproj import Transformer
+only_pt = []
 _t = Transformer.from_crs(4326, 3035, always_xy=True); _i = Transformer.from_crs(3035, 4326, always_xy=True)
 for g, n, y, (lo, la), r, c, d in LDK:
     x, yy = _t.transform(lo, la); circ = Point(x, yy).buffer(r * 1000, quad_segs=12)
     geom = shapely.transform(circ, lambda a: np.stack(_i.transform(a[:, 0], a[:, 1]), 1))
-    out.append({'type': 'Feature', 'properties': {'k': g, 'g': G[g][0], 'n': n, 'y': y, 'c': c, 'd': d, 'v': f'apskritimas ~{r} km spinduliu aplink centrą – tikslių ribų nėra' + (' (plotas atitinka žinomą valdos dydį)' if n in ('Gardino ekonomija', 'Brastos–Kobrino ekonomija') else ' (dydis – tik orientacinis)'), 'y0': YR[y][0], 'y1': YR[y][1], 'ldk': 1}, 'geometry': mapping(shapely.set_precision(geom, 1e-4))})
+    known = n in ('Gardino ekonomija', 'Brastos–Kobrino ekonomija')  # tik žinomo ploto valdos – apskritimu; kitos – tik herbas centre
+    (out if known else only_pt).append({'type': 'Feature', 'properties': {'k': g, 'g': G[g][0], 'n': n, 'y': y, 'c': c, 'd': d, 'v': f'apskritimas ~{r} km spinduliu aplink centrą – tikslių ribų nėra' + ' (plotas atitinka žinomą valdos dydį)', 'y0': YR[y][0], 'y1': YR[y][1], 'ldk': 1}, 'geometry': mapping(shapely.set_precision(geom, 1e-4))})
 # herbų taškai: kiekvienos valdos centras (ribotoms – vidinis taškas, apskritimams – centras)
-for f in list(out):
+for f in only_pt: f['properties']['v'] = 'tikslių ribų ir ploto nėra – rodomas tik valdos centras'
+for f in list(out) + only_pt:
     g = shape(f['geometry']); p = g.representative_point() if not f['properties'].get('ldk') else g.centroid
     out.append({'type': 'Feature', 'properties': {**f['properties'], 'pt': 1}, 'geometry': {'type': 'Point', 'coordinates': [round(p.x, 4), round(p.y, 4)]}})
 print('nėra:', miss)
