@@ -55,9 +55,12 @@
       return g.getImageData(0, 0, S, S); };
     map.addImage(id, draw(null), { pixelRatio: 2 });
     if (!url) return;
-    const im = new Image(); im.crossOrigin = 'anonymous';
-    im.onload = () => { try { map.updateImage(id, draw(im)); } catch { } };
-    im.src = url;
+    // Wikimedia leidžia tik standartinius miniatiūrų dydžius – bandome kelis, paskui originalą per Special:FilePath
+    const file = decodeURIComponent((url.match(/\/px-|\/\d+px-(.+)\.png$/) || [])[1] || '');
+    const tries = [url, url.replace(/\/\d+px-/, '/250px-'), file ? 'https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(file) + '?width=120' : null].filter(Boolean);
+    const next = i => { if (i >= tries.length) return; const im = new Image(); im.crossOrigin = 'anonymous';
+      im.onload = () => { try { map.updateImage(id, draw(im)); } catch { } }; im.onerror = () => next(i + 1); im.src = tries[i]; };
+    next(0);
   }
   window.LtIcons = { attach, html, herb, names: Object.keys(P) };
 })();
