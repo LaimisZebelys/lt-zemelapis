@@ -38,13 +38,16 @@
     const now = Date.now();
     if (now - lastTap < 320) { set(k, get(k) > maxV(k) - 5 ? DEF[k] : maxV(k)); lastTap = 0; e.preventDefault(); return; }  // dukart – visas ekranas / įprastas
     lastTap = now;
-    drag = { k, y: e.clientY, h0: get(k) * vh, vh, moved: false, el: h, raf: 0, v: null };
+    // pradinis aukštis – tikrasis lango aukštis (ne nustatytas maksimumas), kitaip trumpas langas nejuda, kol nepatempi kelių cm
+    const panel = h.closest('#legendDock, .drop, #drawPanel, #card, #histPanel, #catPanel');
+    const real = panel ? panel.getBoundingClientRect().height : 0;
+    drag = { k, y: e.clientY, h0: real > 20 ? real : get(k) * vh, vh, moved: false, el: h, raf: 0, v: null };
     h.classList.add('on'); e.preventDefault();
     h.setPointerCapture?.(e.pointerId);
   });
   document.addEventListener('pointermove', e => {
     if (!drag) return;
-    const dy = e.clientY - drag.y; if (Math.abs(dy) > 4) drag.moved = true;
+    const dy = e.clientY - drag.y; if (Math.abs(dy) > 2) drag.moved = true;
     if (!drag.moved) return;
     e.preventDefault();
     const hpx = drag.k === 'drop' ? drag.h0 + dy : drag.h0 - dy;

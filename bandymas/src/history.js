@@ -263,7 +263,7 @@ window.History = (map) => {
     const interwar = ['1918', '1920', '1923', '1939b'].includes(e.k);
     if (uOn && interwar && !tarp) loadTarp().then(() => { if (on) draw(); });
     let unitF = !uOn ? [] : interwar ? (tarp || []).filter(f => f.properties.k === 'a' || f.properties.k === 'v') : (e.y >= 1795 && e.y < 1918) ? (e.y >= 1867 ? data._gub1867 : e.y >= 1843 ? data._gub1843 : data._gub1795) || [] : (data['u_' + e.k] || []);
-    if (interwar && unitF.length) {
+    if (interwar && unitF.length && e.k !== '1918') {  // 1918–1919 m. (iki Lenkijos okupacijos) rodomi visi, taip pat Vilniaus krašto, vienetai
       // be Lenkijos valdyto Vilniaus krašto (iki 1939 m. spalio) ir Lenkijos valdytų Augustavo, Suvalkų ir Gardino apskr.
       const occ = e.k !== '1939b' ? data._vilnius_reg?.[0] : null;
       const polA = (tarp || []).filter(f => f.properties.k === 'a' && /^(Augustavo|Suvalkų|Gardino)/.test(f.properties.n || ''));
