@@ -185,11 +185,11 @@ window.History = (map) => {
     map.addLayer({ id: 'hist-line', type: 'line', source: 'hist', filter: ['!=', ['get', 'lt'], 8], paint: { 'line-color': ['match', ['get', 'lt'], 6, '#5a4a2a', 7, '#7a7a7a', 2, '#8e3431', 3, '#a8650c', 5, '#1b5e20', 4, ['match', ['get', 'pw'], 'ru', '#8e0000', 'pr', '#263238', 'au', '#b07800', '#555'], '#b8860b'],
       'line-width': ['match', ['get', 'lt'], 6, 1.3, 7, 0, 2, 2, 3, 1.6, 4, 1.6, 5, 2.2, 2.6], 'line-dasharray': ['match', ['get', 'lt'], 6, ['literal', [1, 0]], 7, ['literal', [3, 2]], 3, ['literal', [4, 2]], 5, ['literal', [2, 1.5]], ['literal', [1, 0]]] } });
     map.addSource('hist-units', { type: 'geojson', data: fc, attribution: HA });
-    map.addLayer({ id: 'hist-units-case', type: 'line', source: 'hist-units', filter: ['!=', ['get', 'k'], 'v'], paint: { 'line-color': '#fffbe8', 'line-width': 4, 'line-opacity': 0.75 } });
-    map.addLayer({ id: 'hist-units-line', type: 'line', source: 'hist-units', filter: ['!=', ['get', 'k'], 'v'], paint: { 'line-color': '#6b3f00', 'line-width': 1.8, 'line-dasharray': [3, 2] } });
+    map.addLayer({ id: 'hist-units-case', type: 'line', source: 'hist-units', filter: ['!=', ['get', 'k'], 'v'], paint: { 'line-color': '#fffbe8', 'line-width': 2.6, 'line-opacity': 0.35 } });
+    map.addLayer({ id: 'hist-units-line', type: 'line', source: 'hist-units', filter: ['!=', ['get', 'k'], 'v'], paint: { 'line-color': '#6b3f00', 'line-width': 1.3, 'line-opacity': 0.75, 'line-dasharray': [3, 2] } });
     // tarpukario valsčiai – ištisinė šviesi linija su tamsiu kraštu, kad matytųsi ir ant palydovinio vaizdo, ir ant šviesaus pagrindo
-    map.addLayer({ id: 'hist-vals-case', type: 'line', source: 'hist-units', filter: ['==', ['get', 'k'], 'v'], paint: { 'line-color': '#3a2a10', 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 1.4, 11, 2.6], 'line-opacity': 0.55 } }, 'hist-units-case');
-    map.addLayer({ id: 'hist-vals-line', type: 'line', source: 'hist-units', filter: ['==', ['get', 'k'], 'v'], paint: { 'line-color': '#fff1c9', 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 0.6, 11, 1.3], 'line-opacity': 0.95 } }, 'hist-units-case');
+    map.addLayer({ id: 'hist-vals-case', type: 'line', source: 'hist-units', filter: ['==', ['get', 'k'], 'v'], minzoom: 7, paint: { 'line-color': '#3a2a10', 'line-width': ['interpolate', ['linear'], ['zoom'], 7, 0.8, 11, 2], 'line-opacity': ['interpolate', ['linear'], ['zoom'], 7, 0.12, 10, 0.3] } }, 'hist-units-case');
+    map.addLayer({ id: 'hist-vals-line', type: 'line', source: 'hist-units', filter: ['==', ['get', 'k'], 'v'], minzoom: 7, paint: { 'line-color': '#fff1c9', 'line-width': ['interpolate', ['linear'], ['zoom'], 7, 0.4, 11, 1], 'line-opacity': ['interpolate', ['linear'], ['zoom'], 7, 0.3, 10, 0.7] } }, 'hist-units-case');
     map.addLayer({ id: 'hist-occ-fill', type: 'fill', source: 'hist-occ', paint: { 'fill-color': '#c1121f', 'fill-opacity': 0.08 } });
     map.addLayer({ id: 'hist-occ-line', type: 'line', source: 'hist-occ', paint: { 'line-color': '#c1121f', 'line-width': 1.6, 'line-dasharray': [2, 1.5] } });
   }
@@ -262,10 +262,17 @@ window.History = (map) => {
     const uOn = $('#histUnits')?.checked !== false;
     const interwar = ['1918', '1920', '1923', '1939b'].includes(e.k);
     if (uOn && interwar && !tarp) loadTarp().then(() => { if (on) draw(); });
-    const unitF = !uOn ? [] : interwar ? (tarp || []).filter(f => f.properties.k === 'a' || f.properties.k === 'v') : (e.y >= 1795 && e.y < 1918) ? (e.y >= 1867 ? data._gub1867 : e.y >= 1843 ? data._gub1843 : data._gub1795) || [] : (data['u_' + e.k] || []);
+    let unitF = !uOn ? [] : interwar ? (tarp || []).filter(f => f.properties.k === 'a' || f.properties.k === 'v') : (e.y >= 1795 && e.y < 1918) ? (e.y >= 1867 ? data._gub1867 : e.y >= 1843 ? data._gub1843 : data._gub1795) || [] : (data['u_' + e.k] || []);
+    if (interwar && unitF.length) {
+      // be Lenkijos valdyto Vilniaus krašto (iki 1939 m. spalio) ir Lenkijos valdytų Augustavo, Suvalkų ir Gardino apskr.
+      const occ = e.k !== '1939b' ? data._vilnius_reg?.[0] : null;
+      const polA = (tarp || []).filter(f => f.properties.k === 'a' && /^(Augustavo|Suvalkų|Gardino)/.test(f.properties.n || ''));
+      const out = f => { let c; try { c = turf.pointOnFeature(f); } catch { return false; } return (occ && turf.booleanPointInPolygon(c, occ)) || polA.some(a => turf.booleanPointInPolygon(c, a)); };
+      unitF = unitF.filter(f => !(f._out ??= out(f)));
+    }
     const gub = unitF.length > 0 && !interwar;
     setData('hist-units', unitF);
-    if (interwar) for (const f of (tarp || []).filter(f => uOn && f.properties.k === 'ap')) addMarker(esc(f.properties.n + ' apskr.'), f.geometry.coordinates, 'hist-label unit');
+    if (interwar) for (const f of (tarp || []).filter(f => uOn && f.properties.k === 'ap' && !unitF.every(u => u.properties.n !== f.properties.n || u.properties.k !== 'a'))) addMarker(esc(f.properties.n + ' apskr.'), f.geometry.coordinates, 'hist-label unit');
     if (gub) for (const f of unitF) addMarker(esc(f.properties.n === 'Užnemunė' ? (e.y < 1807 ? 'Užnemunė (Prūsija)' : e.y < 1815 ? 'Užnemunė (Varšuvos kunigaikštystė)' : 'Užnemunė (Lenkijos Karalystė)') : f.properties.n), turf.pointOnFeature(f).geometry.coordinates, 'hist-label unit', null, turf.area(f));
     const uk = Object.keys(UNITS).map(Number).filter(k => k <= e.y).pop();
     if ($('#histUnits')?.checked !== false && e.y < 1918 && !gub) for (const [n, lon, lat] of UNITS[uk] || []) addMarker(esc(n), [lon, lat], 'hist-label unit');
@@ -298,7 +305,7 @@ window.History = (map) => {
       if (map.getLayer('valstybe-line')) { map.setPaintProperty('valstybe-line', 'line-dasharray', [1, 0]); map.setPaintProperty('valstybe-line', 'line-opacity', 0.95); map.setPaintProperty('valstybe-line', 'line-width', ['interpolate', ['linear'], ['zoom'], 6, 2.6, 12, 5]); window.themeLines?.(window.currentBase?.()); }
       window.syncAdminVisibility?.();
     }
-    draw(); fit();
+    draw(); if (v && map.getZoom() < 4) fit();  // tik įjungiant, jei žemėlapis labai nutolintas
   }
   function fit() {
     if (!on) return;
@@ -346,7 +353,7 @@ window.History = (map) => {
   function go(refit) {
     eraJump();
     const prev = EP[idx].k; idx = epFor(year);
-    if (!on) { $('#lyr-hist').checked = true; toggle(true); } else { draw(); if (refit || prev !== EP[idx].k) fit(); }
+    if (!on) { $('#lyr-hist').checked = true; toggle(true); } else { draw(); }  // vaizdas nebejudinamas savaime (erzino žiūrint iš arti)
     const nextY = ERAS[era].yearly ? null : Math.min(ERAS[era].to, ...EP.filter(x => x.y > EP[idx].y).map(x => x.y));
     $('#histModern').innerHTML = (ERAS[era].yearly ? rulersHtml(year) : rulersHtml(EP[idx].y, nextY)) + modernInfo(year);
   }
