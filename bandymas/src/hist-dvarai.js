@@ -41,8 +41,8 @@
       }
       if (!best) continue;
       const ys = [best.y0, ...best.own.map(o => o[1])].filter(x => x != null && x > 1200 && x < 1941);
-      if (ys.length) { p.y0 = Math.min(...ys); p.yk = 1; n++; }
-      if (best.y1 && best.y1 < 1941) p.y1 = best.y1;
+      if (ys.length) { const m = Math.min(...ys); if (p.y0 == null || m < p.y0) { p.y0 = m; p.yk = 1; } n++; }
+      if (best.y1 && best.y1 < 1941 && best.y1 > p.y0 && !p.y1) p.y1 = best.y1;
       if (best.own.length) p.own = best.own.sort((a, b) => (a[1] ?? 9999) - (b[1] ?? 9999)).slice(0, 8).map(([nm, s, e]) => nm + (s || e ? ` (${s || '?'}–${e || '?'})` : '')).join('; ');
     }
     return n;

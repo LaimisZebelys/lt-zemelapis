@@ -50,7 +50,7 @@
   const loadImg = u => new Promise((ok, no) => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => ok(im); im.onerror = no; im.src = u; });
   function resolve(key, url, q) {
     return resolving[key] ||= (async () => {
-      const tries = url ? [url.replace(/\/\d+px-/, '/250px-'), url] : [];
+      const tries = url ? [...new Set([url.replace(/\/\d+px-/, '/250px-'), url])] : [];
       for (const u of tries) { try { const im = await loadImg(u); src[key] = u; return im; } catch { } }
       if (!q) return null;
       try {
@@ -73,8 +73,17 @@
       else { g.beginPath(); g.arc(S / 2, S / 2, 44, 0, Math.PI * 2); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 10; g.strokeStyle = color; g.stroke();
         g.fillStyle = color; g.font = '700 44px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(letter, S / 2, S / 2 + 2); }
       return g.getImageData(0, 0, S, S); };
-    map.addImage(id, draw(null), { pixelRatio: 2 });
-    resolve(id, url, q).then(im => { if (im) try { map.updateImage(id, draw(im)); document.dispatchEvent(new CustomEvent('lt-herb', { detail: id })); } catch { } });
+    // greitis: paruoštas herbas laikomas naršyklėje (localStorage) – kitą kartą rodomas iškart, be Commons užklausų
+    const CK = 'ltz-herb1-' + id;
+    let cached = null; try { cached = localStorage.getItem(CK); } catch { }
+    if (cached) { const d = new Image(); d.onload = () => { const c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'); g.drawImage(d, 0, 0);
+        try { map.hasImage(id) ? map.updateImage(id, g.getImageData(0, 0, S, S)) : map.addImage(id, g.getImageData(0, 0, S, S), { pixelRatio: 2 }); } catch { } };
+      d.src = cached; src[id] = cached; }
+    if (!map.hasImage(id)) map.addImage(id, draw(null), { pixelRatio: 2 });
+    if (cached) return;
+    resolve(id, url, q).then(im => { if (!im) return; try { const data = draw(im); map.updateImage(id, data);
+      try { const c = document.createElement('canvas'); c.width = c.height = S; c.getContext('2d').putImageData(data, 0, 0); localStorage.setItem(CK, c.toDataURL('image/webp', 0.9)); } catch { }
+      document.dispatchEvent(new CustomEvent('lt-herb', { detail: id })); } catch { } });
   }
   window.LtIcons = { attach, html, herb, herbSrc: k => src[k], names: Object.keys(P) };
 })();

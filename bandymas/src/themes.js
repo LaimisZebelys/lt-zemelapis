@@ -251,8 +251,8 @@
         ${p.c ? `<p class="hint"><a href="https://natura2000.eea.europa.eu/Natura2000/SDF.aspx?site=${encodeURIComponent(p.c)}" target="_blank" rel="noopener">Teritorijos aprašas (EEA) ↗</a></p>` : ''}`,
       gpo: p => `<h3>${esc(p.n)}</h3>${row('Rūšis', esc(GPO[p.k]?.[0] || ''))}${row('Saugo', p.s === 'v' ? 'valstybė' : 'savivaldybė')}${row('Paskelbta', p.y)}${p.d ? ex(p.d) : ''}`,
       unesco: p => `<h3>${esc(p.n)}</h3>${ex(p.d)}`,
-      dvar: p => `<h3>${esc(p.n)}</h3>${row('Gyvavo', p.y0 ? `${p.y0}–${p.y1 || 1940}${p.y1 ? '' : ' (nacionalizuota)'}` : (p.y1 ? `?–${p.y1}` : ''))}${row('Registre', esc(p.m || ''))}${p.own ? `<p class="geo-ex"><b>Savininkai (Wikidata):</b> ${esc(p.own)}</p>` : ''}${p.p ? row('Registruotų objektų', p.p) : ''}${p.d ? `<p class="hint">Dar: ${esc(p.d)}</p>` : ''}
-        <div class="dv-wiki" data-n="${esc(p.n)}"><p class="hint">Ieškoma Vikipedijoje…</p></div>
+      dvar: p => `<h3>${esc(p.n)}</h3>${row('Gyvavo', p.y0 ? `${p.y0}–${p.y1 || 1940}${p.y1 ? '' : ' (nacionalizuota)'}` : (p.y1 ? `?–${p.y1}` : ''))}${p.y0 ? `<p class="hint">Pradžia – ankstyviausias žinomas paminėjimas (${p.yk === 1 ? 'Wikidata' : 'pagal Vikipedijos straipsnį, apytiksliai'}).</p>` : ''}${''}${row('Registre', esc(p.m || ''))}${p.own ? `<p class="geo-ex"><b>Savininkai (Wikidata):</b> ${esc(p.own)}</p>` : ''}${p.p ? row('Registruotų objektų', p.p) : ''}${p.d ? `<p class="hint">Dar: ${esc(p.d)}</p>` : ''}
+        <div class="dv-wiki" data-n="${esc(p.n)}" data-wt="${esc(p.wt || '')}"><p class="hint">Ieškoma Vikipedijoje…</p></div>
         <p class="ov-links">${p.c ? `<a href="https://kvr.kpd.lt/heritage/Pages/KVRDetail.aspx?lang=lt&MC=${encodeURIComponent(p.c)}" target="_blank" rel="noopener">Kultūros vertybių registre ↗</a>` : ''}</p>`,
       gim: p => `<h3>${esc(p.n)}</h3>${row('Giminė', esc(p.g) + (herbSrc(p.k) ? ` <img src="${herbSrc(p.k)}" alt="" style="height:22px;vertical-align:middle;margin-left:6px"> <small>herbas ${esc(HERB[p.k][0])}</small>` : ''))}${row('Laikotarpis', esc(p.y))}${row('Centras', esc(p.c))}${ex(p.d)}<p class="hint">${p.ldk ? 'Plotas apytikslis: ' + esc(p.v) + '.' : 'Ribos apytikslės – pagal tarpukario valsčius (' + esc(p.v) + ').'}</p>`,
       etz: p => `<h3>${esc(p.k)} – ${esc(p.n)}</h3>${row('Etnokultūrinė zona', esc(p.z || ''))}<p class="hint">Ribos apytikslės – perbraižytos iš žemėlapio, tikslumas keli kilometrai.</p>`,
@@ -308,12 +308,15 @@
     }
     // dvaro aprašas ir savininkai: lietuviškoji Vikipedija (straipsnis šalia taško) ir Wikidata „savininkas“ (P127)
     async function dvarWiki(el, ll) {
-      const n = el.dataset.n; el.removeAttribute('data-n');
+      const n = el.dataset.n, wt = el.dataset.wt; el.removeAttribute('data-n');
       const api = 'https://lt.wikipedia.org/w/api.php?origin=*&format=json&';
       const stem = n.split(' ')[0].toLowerCase().slice(0, Math.max(4, n.split(' ')[0].length - 3));
       try {
-        const geo = await fetch(api + `action=query&list=geosearch&gscoord=${ll.lat}|${ll.lng}&gsradius=4000&gslimit=40`).then(r => r.json());
-        let hit = (geo.query?.geosearch || []).find(x => /dvar|palivark/i.test(x.title) && x.title.toLowerCase().startsWith(stem));
+        if (wt === '-') { el.innerHTML = '<p class="hint">Vikipedijoje atskiro straipsnio apie šį dvarą nėra.</p>'; return; }
+        let hit = null;
+        if (wt) { const t = await fetch(api + `action=query&titles=${encodeURIComponent(wt)}&redirects=1`).then(r => r.json()); const pg = Object.values(t.query?.pages || {})[0]; if (pg && !('missing' in pg)) hit = { pageid: pg.pageid }; }
+        const geo = hit ? {} : await fetch(api + `action=query&list=geosearch&gscoord=${ll.lat}|${ll.lng}&gsradius=4000&gslimit=40`).then(r => r.json());
+        if (!hit) hit = (geo.query?.geosearch || []).find(x => /dvar|palivark/i.test(x.title) && x.title.toLowerCase().startsWith(stem));
         if (!hit) { const t = await fetch(api + `action=query&titles=${encodeURIComponent(n)}&redirects=1`).then(r => r.json()); const pg = Object.values(t.query?.pages || {})[0]; if (pg && !('missing' in pg)) hit = { pageid: pg.pageid }; }
         if (!hit) { el.innerHTML = '<p class="hint">Vikipedijoje atskiro straipsnio apie šį dvarą nėra.</p>'; return; }
         const q = await fetch(api + `action=query&prop=extracts|pageprops|info|pageimages&explaintext=1&exlimit=1&inprop=url&ppprop=wikibase_item&piprop=thumbnail&pithumbsize=320&pageids=${hit.pageid}`).then(r => r.json());
