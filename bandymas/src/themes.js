@@ -195,8 +195,10 @@
           if (l.herbs) { map.setFilter(src + '-f', fOf(l, src + '-f')); map.setFilter(src + '-l', fOf(l, src + '-l')); }
           if (window.LtIcons) for (const [k, [nm, c]] of Object.entries(l.classes)) LtIcons.herb(map, 'herb:' + k, HERB[k]?.[1], c === '#ffffff' ? '#7a6a2a' : c, nm[0]);
           map.addLayer({ id: src + '-s', type: 'symbol', source: src, filter: fOf(l, src + '-s'), minzoom: 5,
-            layout: { 'icon-image': ['concat', 'herb:', ['get', 'k']], 'icon-size': ['interpolate', ['linear'], ['zoom'], 5, 0.5, 8, 0.75, 11, 0.95], 'icon-allow-overlap': false, 'icon-padding': 1,
-              'text-field': ['step', ['zoom'], '', 7.5, ['get', 'n']], 'text-size': 11, 'text-offset': [0, 1.6], 'text-anchor': 'top', 'text-optional': true, 'text-font': ['Noto Sans Medium'], 'text-max-width': 9 },
+            layout: { 'icon-image': ['concat', 'herb:', ['get', 'k']], 'icon-size': ['interpolate', ['linear'], ['zoom'], 5, 0.26, 7, 0.34, 9, 0.55, 11, 0.85, 13, 1.1], 'icon-allow-overlap': false, 'icon-padding': 1,
+              'text-field': ['step', ['zoom'], '', 7.5, ['format', ['get', 'n'], {}, '\n', {}, ['get', 'g'], { 'font-scale': 0.88 }]], 'text-size': 11,
+              'text-offset': ['interpolate', ['linear'], ['zoom'], 7.5, ['literal', [0, 1.8]], 9, ['literal', [0, 2.7]], 11, ['literal', [0, 4.2]], 13, ['literal', [0, 5.6]]],
+              'text-anchor': 'top', 'text-optional': true, 'text-font': ['Noto Sans Medium'], 'text-max-width': 10 },
             paint: { 'text-color': '#1a1a1a', 'text-halo-color': '#fff', 'text-halo-width': 1.4 } });
         }
         return;

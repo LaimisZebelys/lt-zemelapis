@@ -47,17 +47,18 @@
   // herbas skydelyje: balta apvali plokštelė su giminės spalvos apvadu; kol herbas kraunasi (ar neįkeliamas) – pirmoji raidė
   function herb(map, id, url, color, letter) {
     if (map.hasImage(id)) return;
-    const S = 72, draw = im => { const c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
-      g.beginPath(); g.arc(S / 2, S / 2, 34, 0, Math.PI * 2); g.fillStyle = color; g.fill();
-      g.beginPath(); g.arc(S / 2, S / 2, 29, 0, Math.PI * 2); g.fillStyle = '#fff'; g.fill();
-      if (im) { const k = Math.min(44 / im.width, 46 / im.height), w = im.width * k, h = im.height * k; g.drawImage(im, (S - w) / 2, (S - h) / 2, w, h); }
-      else { g.fillStyle = color; g.font = '700 30px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(letter, S / 2, S / 2 + 1); }
+    // be fono – vien herbas (didelės raiškos, kad priartinus matytųsi detalės); kol neįkeltas – giminės spalvos skritulys su raide
+    const S = 192, draw = im => { const c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
+      if (im) { const k = Math.min((S - 8) / im.width, (S - 8) / im.height), w = im.width * k, h = im.height * k;
+        g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 6; g.drawImage(im, (S - w) / 2, (S - h) / 2, w, h); }
+      else { g.beginPath(); g.arc(S / 2, S / 2, 44, 0, Math.PI * 2); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 10; g.strokeStyle = color; g.stroke();
+        g.fillStyle = color; g.font = '700 44px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(letter, S / 2, S / 2 + 2); }
       return g.getImageData(0, 0, S, S); };
     map.addImage(id, draw(null), { pixelRatio: 2 });
     if (!url) return;
     // Wikimedia leidžia tik standartinius miniatiūrų dydžius – bandome kelis, paskui originalą per Special:FilePath
-    const file = decodeURIComponent((url.match(/\/px-|\/\d+px-(.+)\.png$/) || [])[1] || '');
-    const tries = [url, url.replace(/\/\d+px-/, '/250px-'), file ? 'https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(file) + '?width=120' : null].filter(Boolean);
+    const file = decodeURIComponent((url.match(/\/\d+px-(.+)\.png$/) || [])[1] || '');
+    const tries = [url.replace(/\/\d+px-/, '/250px-'), url, file ? 'https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(file) + '?width=250' : null].filter(Boolean);
     const next = i => { if (i >= tries.length) return; const im = new Image(); im.crossOrigin = 'anonymous';
       im.onload = () => { try { map.updateImage(id, draw(im)); } catch { } }; im.onerror = () => next(i + 1); im.src = tries[i]; };
     next(0);
