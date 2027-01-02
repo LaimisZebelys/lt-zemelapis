@@ -83,7 +83,7 @@
       { id: 'dvar', file: 'dvarai', label: 'Dvarai', hint: '612 dvarų ir dvarviečių', type: 'circle', classes: DVAR, color: K(DVAR), radius: 6, legToggle: true,
         ico: { kinds: { d: ['dvaras', DVAR.d[1]], v: ['dvaras', DVAR.v[1]] } },
         about: 'Dvarai ir dvarvietės iš Kultūros vertybių registro – po vieną tašką kiekvienam dvarui (visi jo registruoti pastatai ir parkas kartu). Paspaudus – registro duomenys ir, jei yra, Vikipedijos aprašas su savininkais ir giminėmis. Istoriniame režime (varnelė „Dvarai“) dvarai rodomi pagal gyvavimo metus: pradžia – Wikidata įkūrimo data ar pirmasis žinomas savininkas, dvarai be žinomos pradžios datos nerodomi; pabaiga – panaikinimo data arba 1940 m. sovietinė nacionalizacija.' },
-      { id: 'gim', file: 'gimines', label: 'Didžiųjų giminių valdos', hint: '44 valdos visoje LDK: Radvilos, Sapiegos, Tiškevičiai…', type: 'fill', classes: GIM, color: K(GIM), legToggle: true, opacity: ['case', ['has', 'ldk'], ['match', ['get', 'k'], 'val', 0.6, 0.55], ['match', ['get', 'k'], 'val', 0.8, 0.88]], herbs: true, lineW: ['case', ['has', 'ldk'], ['interpolate', ['linear'], ['zoom'], 5, 1.6, 9, 2.6], ['interpolate', ['linear'], ['zoom'], 5, 2.4, 8, 3.2, 11, 4]], line: ['case', ['has', 'ldk'], ['match', ['get', 'k'], 'val', '#5a4a1a', K(GIM)], '#111111'],
+      { id: 'gim', file: 'gimines', label: 'Didžiųjų giminių valdos', hint: '44 valdos visoje LDK: Radvilos, Sapiegos, Tiškevičiai…', type: 'fill', classes: GIM, color: K(GIM), legToggle: true, opacity: ['case', ['has', 'ldk'], ['match', ['get', 'k'], 'val', 0.6, 0.55], ['match', ['get', 'k'], 'val', 0.8, 0.88]], herbs: true, lineW: ['interpolate', ['linear'], ['zoom'], 5, ['case', ['has', 'ldk'], 1.6, 2.4], 8, ['case', ['has', 'ldk'], 2.2, 3.2], 11, ['case', ['has', 'ldk'], 2.6, 4]], line: ['case', ['has', 'ldk'], ['match', ['get', 'k'], 'val', '#5a4a1a', K(GIM)], '#111111'],
         about: 'Didžiausios giminių ir valstybės (karaliaus) žemės valdos LDK ir Lietuvoje XIV–XX a. Dabartinėje Lietuvoje ribos apytikslės – nubrėžtos pagal tarpukario valsčius, kurie dažnai susiformavo iš buvusių dvarų valdų; už jos ribų (Baltarusijoje) – tik herbas valdos centre (Gardino ir Brastos–Kobrino ekonomijos – žinomo ploto apskritimu); ta pati vieta skirtingais laikotarpiais galėjo priklausyti kelioms giminėms. Paspaudus – valdos istorija.' }
     ] },
     { menu: '#histDrop', group: 'Kraštovaizdžio etnokultūrinės zonos', items: [
@@ -205,7 +205,7 @@
           // istorijos metai – per globalią būseną ir permatomumą (filtro keitimas perpiešdavo visą sluoksnį ir valdos mirksėdavo)
           try { if (map.getGlobalState?.().histY == null) { map.setGlobalStateProperty('histOn', false); map.setGlobalStateProperty('histY', 0); } } catch { }
           const YR = ['any', ['!', ['to-boolean', ['global-state', 'histOn']]], ['all', ['<=', ['get', 'y0'], ['to-number', ['global-state', 'histY']]], ['>', ['get', 'y1'], ['to-number', ['global-state', 'histY']]]]];
-          const wrap = (id, prop, dflt) => { const v = map.getPaintProperty(id, prop) ?? dflt; map.setPaintProperty(id, prop, ['case', YR, v, 0]); };
+          const wrap = (id, prop, dflt) => { if (!map.getLayer(id)) return; const v = map.getPaintProperty(id, prop) ?? dflt; map.setPaintProperty(id, prop, ['case', YR, v, 0]); };
           wrap(src + '-f', 'fill-opacity', 0.5); wrap(src + '-l', 'line-opacity', 1); wrap(src + '-s', 'icon-opacity', 1); wrap(src + '-s', 'text-opacity', 1);
         }
         return;
