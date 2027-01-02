@@ -70,7 +70,12 @@
   document.addEventListener('lt-hist', e => {
     const T = window.ltThemes; if (!T) return;
     const { on, y } = e.detail; window.LT_TEM_YEAR ||= {};
-    for (const [id, box] of [['dvar', '#histDvar'], ['gim', '#histGim']]) {
+    // valdos: metai per globalią būseną (be filtro keitimo – nemirksi)
+    const m = window.ltMap, gOn = on && y != null && $('#histGim')?.checked;
+    try { m?.setGlobalStateProperty('histOn', !!gOn); if (gOn) m?.setGlobalStateProperty('histY', y); } catch { }
+    if (gOn) { if (!T.isOn('gim')) { mine.gim = true; setMenu('gim', true); setTimeout(raise, 50); setTimeout(raise, 1500); } else raise(); }
+    else if (mine.gim) { mine.gim = false; setMenu('gim', false); }
+    for (const [id, box] of [['dvar', '#histDvar']]) {
       const want = on && y != null && $(box)?.checked;
       if (want) {
         const first = !T.isOn(id);

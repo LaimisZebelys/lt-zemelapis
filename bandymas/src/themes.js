@@ -202,6 +202,11 @@
               'text-offset': ['interpolate', ['linear'], ['zoom'], 7.5, ['literal', [0, 1.8]], 9, ['literal', [0, 2.7]], 11, ['literal', [0, 4.2]], 13, ['literal', [0, 5.6]]],
               'text-anchor': 'top', 'text-optional': true, 'text-font': ['Noto Sans Medium'], 'text-max-width': 10 },
             paint: { 'text-color': '#1a1a1a', 'text-halo-color': '#fff', 'text-halo-width': 1.4 } });
+          // istorijos metai – per globalią būseną ir permatomumą (filtro keitimas perpiešdavo visą sluoksnį ir valdos mirksėdavo)
+          try { if (map.getGlobalState?.().histY == null) { map.setGlobalStateProperty('histOn', false); map.setGlobalStateProperty('histY', 0); } } catch { }
+          const YR = ['any', ['!', ['to-boolean', ['global-state', 'histOn']]], ['all', ['<=', ['get', 'y0'], ['to-number', ['global-state', 'histY']]], ['>', ['get', 'y1'], ['to-number', ['global-state', 'histY']]]]];
+          const wrap = (id, prop, dflt) => { const v = map.getPaintProperty(id, prop) ?? dflt; map.setPaintProperty(id, prop, ['case', YR, v, 0]); };
+          wrap(src + '-f', 'fill-opacity', 0.5); wrap(src + '-l', 'line-opacity', 1); wrap(src + '-s', 'icon-opacity', 1); wrap(src + '-s', 'text-opacity', 1);
         }
         return;
       }
@@ -280,6 +285,7 @@
       for (const h of hs) {
         const l = ALL.find(x => h.layer.id.startsWith(lid(x) + '-') && h.layer.id.length - lid(x).length === 2);
         if (!l) continue;
+        if (l.herbs) { const g = map.getGlobalState?.() || {}; if (g.histOn && !(h.properties.y0 <= g.histY && h.properties.y1 > g.histY)) continue; }
         const key = l.id + ':' + (l.herbs ? h.properties.n + '|' + h.properties.y : h.id); if (seen.has(key)) continue; seen.add(key);
         (byL.get(l) || byL.set(l, []).get(l)).push(h.properties);
       }
