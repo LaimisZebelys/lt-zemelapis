@@ -45,7 +45,26 @@
   // legendai: mažas apskritimas su ikonėle (HTML)
   const html = (name, color, px = 16) => `<svg class="lt-ico" width="${px}" height="${px}" viewBox="-3 -3 30 30" aria-hidden="true"><circle cx="12" cy="12" r="14.5" fill="#fff"/><circle cx="12" cy="12" r="13" fill="${color}"/><g transform="translate(3.5 3.5) scale(.71)" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${P[name] || P.home}</g></svg>`;
   // herbas skydelyje: balta apvali plokštelė su giminės spalvos apvadu; kol herbas kraunasi (ar neįkeliamas) – pirmoji raidė
-  function herb(map, id, url, color, letter) {
+  // herbo paveikslėlio adresas: tiesioginė Commons miniatiūra, jei neįsikrauna – paieška Commons pagal pavadinimą (q)
+  const src = {}, resolving = {};
+  const loadImg = u => new Promise((ok, no) => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => ok(im); im.onerror = no; im.src = u; });
+  function resolve(key, url, q) {
+    return resolving[key] ||= (async () => {
+      const tries = url ? [url.replace(/\/\d+px-/, '/250px-'), url] : [];
+      for (const u of tries) { try { const im = await loadImg(u); src[key] = u; return im; } catch { } }
+      if (!q) return null;
+      try {
+        const api = 'https://commons.wikimedia.org/w/api.php?origin=*&format=json&action=query&generator=search&gsrnamespace=6&gsrlimit=6&prop=imageinfo&iiprop=url&iiurlwidth=250&gsrsearch=' + encodeURIComponent('intitle:"' + q + '"');
+        const j = await fetch(api).then(r => r.json());
+        const pages = Object.values(j.query?.pages || {}).sort((a, b) => (a.index || 0) - (b.index || 0));
+        const want = q.toLowerCase();
+        const pg = pages.find(p => p.title.toLowerCase().replace(/^file:/, '').replace(/\.(svg|png)$/, '') === want) || pages.find(p => p.title.toLowerCase().includes(want));
+        const u = pg?.imageinfo?.[0]?.thumburl; if (!u) return null;
+        const im = await loadImg(u); src[key] = u; return im;
+      } catch { return null; }
+    })();
+  }
+  function herb(map, id, url, color, letter, q) {
     if (map.hasImage(id)) return;
     // be fono – vien herbas (didelės raiškos, kad priartinus matytųsi detalės); kol neįkeltas – giminės spalvos skritulys su raide
     const S = 192, draw = im => { const c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
@@ -55,13 +74,7 @@
         g.fillStyle = color; g.font = '700 44px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(letter, S / 2, S / 2 + 2); }
       return g.getImageData(0, 0, S, S); };
     map.addImage(id, draw(null), { pixelRatio: 2 });
-    if (!url) return;
-    // Wikimedia leidžia tik standartinius miniatiūrų dydžius – bandome kelis, paskui originalą per Special:FilePath
-    const file = decodeURIComponent((url.match(/\/\d+px-(.+)\.png$/) || [])[1] || '');
-    const tries = [url.replace(/\/\d+px-/, '/250px-'), url, file ? 'https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(file) + '?width=250' : null].filter(Boolean);
-    const next = i => { if (i >= tries.length) return; const im = new Image(); im.crossOrigin = 'anonymous';
-      im.onload = () => { try { map.updateImage(id, draw(im)); } catch { } }; im.onerror = () => next(i + 1); im.src = tries[i]; };
-    next(0);
+    resolve(id, url, q).then(im => { if (im) try { map.updateImage(id, draw(im)); document.dispatchEvent(new CustomEvent('lt-herb', { detail: id })); } catch { } });
   }
-  window.LtIcons = { attach, html, herb, names: Object.keys(P) };
+  window.LtIcons = { attach, html, herb, herbSrc: k => src[k], names: Object.keys(P) };
 })();
